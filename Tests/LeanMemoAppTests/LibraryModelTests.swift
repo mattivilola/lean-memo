@@ -110,7 +110,7 @@ final class FakeCommands: LibraryCommands {
             let model = fixture.model()
             model.open(selecting: nil)
             model.setFilter("beta")
-            #expect(model.sections.flatMap(\.rows).map(\.title) == ["Beta"])
+            #expect(await eventually { model.sections.flatMap(\.rows).map(\.title) == ["Beta"] })
             model.open(selecting: first)
             #expect(model.filter.isEmpty)
             #expect(model.selectedID == first)
@@ -126,10 +126,181 @@ final class FakeCommands: LibraryCommands {
             let model = fixture.model()
             model.open(selecting: nil)
             model.setFilter("CAFE")
-            #expect(model.sections.flatMap(\.rows).map(\.title) == ["Café planning"])
+            #expect(await eventually { model.sections.flatMap(\.rows).map(\.title) == ["Café planning"] })
             model.setFilter("nothing")
-            #expect(model.sections.isEmpty)
+            #expect(await eventually { model.sections.isEmpty })
             #expect(model.hasSessions)
+            model.close()
+        }
+    }
+
+    private func saveTranscript(_ fixture: Fixture, _ id: Int64, _ texts: [String]) throws {
+        let segments = texts.enumerated().map { index, text in segment(index.isMultiple(of: 2) ? .microphone : .system, index * 5_000, text) }
+        try fixture.store.saveTranscript(for: id, segments: segments, language: "en", model: "m")
+    }
+
+    private func visibleIDs(_ model: LibraryModel) -> [Int64] { model.sections.flatMap(\.rows).map(\.id) }
+
+    @Test func aSearchFindsTranscriptsAndTitlesAndTheLatestTextWins() async throws {
+        try await withFixture { fixture in
+            let budget = try fixture.session("Budget kickoff", at: 0)
+            let said = try fixture.session("Weekly call", at: 10_000)
+            let other = try fixture.session("Other", at: 20_000)
+            try saveTranscript(fixture, said, ["We went over the budget and the schedule", "Something else entirely"])
+            try saveTranscript(fixture, other, ["Nothing relevant"])
+            let model = fixture.model()
+            model.open(selecting: nil)
+            model.setFilter("budget")
+            #expect(await eventually { visibleIDs(model) == [said, budget] })
+            #expect(model.matches[said]?.count == 1)
+            #expect(model.matches[said]?.firstText == "We went over the budget and the schedule")
+            #expect(model.query.indexedTerms == ["budget"])
+            // Typing on: the older text's answer never replaces the newer one.
+            model.setFilter("budget sched")
+            model.setFilter("budget schedule")
+            #expect(await eventually { visibleIDs(model) == [said] })
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(visibleIDs(model) == [said])
+            #expect(model.filter == "budget schedule")
+            model.close()
+        }
+    }
+
+    @Test func aFilterOfOnlyShortTermsFiltersTitlesAtOnce() async throws {
+        try await withFixture { fixture in
+            _ = try fixture.session("Q4 plan", at: 0)
+            let other = try fixture.session("Other", at: 10_000)
+            try saveTranscript(fixture, other, ["q4 is mentioned here"])
+            let model = fixture.model()
+            model.open(selecting: nil)
+            model.setFilter("q4")
+            #expect(model.sections.flatMap(\.rows).map(\.title) == ["Q4 plan"])
+            #expect(model.matches.isEmpty)
+            model.close()
+        }
+    }
+
+    @Test func noMatchesLeavesTheListEmptyAndClearingRestoresIt() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try saveTranscript(fixture, id, ["Hello there"])
+            let model = fixture.model()
+            model.open(selecting: nil)
+            model.setFilter("zebra")
+            #expect(await eventually { model.sections.isEmpty && model.query.indexedTerms == ["zebra"] })
+            #expect(model.hasSessions)
+            model.setFilter("")
+            #expect(visibleIDs(model) == [id])
+            #expect(model.matches.isEmpty)
+            #expect(model.query.isEmpty)
+            #expect(model.detail?.search == nil)
+            model.close()
+        }
+    }
+
+    @Test func theSearchRunsAgainWhenATranscriptIsSavedOrASessionIsDeleted() async throws {
+        try await withFixture { fixture in
+            let first = try fixture.session("First", at: 0)
+            let second = try fixture.session("Second", at: 10_000)
+            let model = fixture.model()
+            model.open(selecting: nil)
+            model.setFilter("budget")
+            #expect(await eventually { model.query.indexedTerms == ["budget"] })
+            #expect(model.sections.isEmpty)
+            try saveTranscript(fixture, first, ["The budget is ready"])
+            #expect(await eventually { visibleIDs(model) == [first] })
+            try saveTranscript(fixture, second, ["Another budget"])
+            #expect(await eventually { visibleIDs(model) == [second, first] })
+            try fixture.store.deleteSession(id: second)
+            #expect(await eventually { visibleIDs(model) == [first] })
+            model.close()
+        }
+    }
+
+    @Test func theSelectedTranscriptMarksItsMatchingParagraphsAndSteppingWrapsAround() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try saveTranscript(fixture, id, ["The budget is ready", "Nothing here", "Budget again", "Other words", "One more budget"])
+            let model = fixture.model()
+            model.open(selecting: id)
+            #expect(model.detail?.search == nil)
+            #expect(!model.canStepMatch)
+            model.setFilter("budget")
+            #expect(await eventually { model.detail?.search != nil })
+            var search = try #require(model.detail?.search)
+            #expect(search.terms == ["budget"])
+            #expect(search.count == 3)
+            #expect(search.currentIndex == 0)
+            #expect(model.canStepMatch)
+            model.actions.nextMatch()
+            #expect(model.detail?.search?.currentIndex == 1)
+            model.actions.nextMatch()
+            model.actions.nextMatch()
+            #expect(model.detail?.search?.currentIndex == 0)
+            model.actions.previousMatch()
+            search = try #require(model.detail?.search)
+            #expect(search.currentIndex == 2)
+            #expect(search.currentID == search.paragraphIDs[2])
+            model.actions.previousMatch()
+            #expect(model.detail?.search?.currentIndex == 1)
+            // A new text starts again from the first match.
+            model.setFilter("budget again")
+            #expect(await eventually { model.detail?.search?.count == 1 })
+            #expect(model.detail?.search?.currentIndex == 0)
+            model.close()
+        }
+    }
+
+    @Test func clearingTheFieldRemovesTheHighlightsAndTheStepper() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try saveTranscript(fixture, id, ["The budget is ready"])
+            let model = fixture.model()
+            model.open(selecting: id)
+            model.setFilter("budget")
+            #expect(await eventually { model.detail?.search != nil })
+            model.setFilter("")
+            #expect(model.detail?.search == nil)
+            #expect(!model.canStepMatch)
+            model.actions.nextMatch()
+            #expect(model.detail?.search == nil)
+            model.close()
+        }
+    }
+
+    @Test func selectingAnotherSessionStartsFromItsFirstMatch() async throws {
+        try await withFixture { fixture in
+            let first = try fixture.session("First", at: 0)
+            let second = try fixture.session("Second", at: 10_000)
+            try saveTranscript(fixture, first, ["budget one", "budget two"])
+            try saveTranscript(fixture, second, ["budget three", "budget four"])
+            let model = fixture.model()
+            model.open(selecting: first)
+            model.setFilter("budget")
+            #expect(await eventually { model.detail?.search?.count == 2 })
+            model.actions.nextMatch()
+            #expect(model.detail?.search?.currentIndex == 1)
+            model.select(second)
+            #expect(await eventually { model.detail?.search?.count == 2 })
+            #expect(model.detail?.search?.currentIndex == 0)
+            model.close()
+        }
+    }
+
+    @Test func closingTheWindowEndsTheSearch() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try saveTranscript(fixture, id, ["The budget is ready"])
+            let model = fixture.model()
+            model.open(selecting: id)
+            model.setFilter("budget")
+            #expect(await eventually { !model.matches.isEmpty })
+            model.close()
+            #expect(model.filter.isEmpty)
+            #expect(model.query.isEmpty)
+            #expect(model.matches.isEmpty)
+            model.open(selecting: nil)
+            #expect(visibleIDs(model) == [id])
             model.close()
         }
     }
@@ -281,7 +452,7 @@ final class FakeCommands: LibraryCommands {
             let elapsed = clock.measure { model.open(selecting: nil) }
             #expect(model.sections.flatMap(\.rows).count == 5_000)
             #expect(elapsed < .milliseconds(250))
-            let filtered = clock.measure { model.setFilter("meeting 49") }
+            let filtered = clock.measure { model.setFilter("me") }
             #expect(filtered < .milliseconds(50))
             model.close()
         }

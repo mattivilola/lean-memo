@@ -275,9 +275,9 @@
 "library.empty.title" = "No recordings yet";
 "library.empty.message" = "Start a note from the menu-bar icon, or let Lean Memo record your next meeting.";
 "library.noMatches" = "No recordings match “%@”";
-"library.filter" = "Filter";
-"library.filter.accessibility" = "Filter recordings by name";
-"library.filter.clear" = "Clear filter";
+"library.search" = "Search";
+"library.search.accessibility" = "Search recordings and transcripts";
+"library.search.clear" = "Clear search";
 "library.yesterday" = "Yesterday";
 "library.noAudio" = "Audio deleted";
 "library.rename.hint" = "Click to rename";
@@ -340,12 +340,6 @@
 "network.update.purpose" = "Update check and download";
 "network.update.trigger" = "Once a day, and when you click Check for Updates. Can be switched off.";
 "network.update.sent" = "Nothing about you. GitHub sees your IP address and the app’s version.";
-"network.gitHub.purpose" = "Speech model download";
-"network.gitHub.trigger" = "When you click Download";
-"network.gitHub.sent" = "Nothing about you. GitHub sees your IP address.";
-"network.gitHubDownloads.purpose" = "Speech model download";
-"network.gitHubDownloads.trigger" = "When you click Download";
-"network.gitHubDownloads.sent" = "Nothing about you. GitHub sees your IP address.";
 
 /* Welcome guide */
 "welcome.window.title" = "Welcome to Lean Memo";
@@ -396,3 +390,11 @@
 "welcome.ready.title" = "Lean Memo is in your menu bar.";
 "welcome.ready.shortcut" = "Start a note any time with %@.";
 "welcome.ready.noShortcut" = "Start a note any time from the menu bar.";
+
+/* Search */
+"library.match.position" = "%d of %d";
+"library.match.accessibility" = "Match %d of %d";
+"library.match.next" = "Next Match";
+"library.match.previous" = "Previous Match";
+"menu.findNext" = "Find Next";
+"menu.findPrevious" = "Find Previous";

@@ -96,6 +96,15 @@ public final class AppDatabase: Sendable {
             try db.create(index: "screenshot_on_sessionID", on: "screenshot", columns: ["sessionID"])
             try db.create(index: "screenshot_on_takenAt", on: "screenshot", columns: ["takenAt"])
         }
+        // Substring search over the transcripts. A trigram index finds `budjet` in `budjetissa` without a stemmer, which matters for
+        // inflected languages such as Finnish. The text is not stored twice: the index reads it from `segment`, and triggers keep it in step.
+        migrator.registerMigration("v4") { db in
+            try db.create(virtualTable: "segment_fts", using: FTS5()) { t in
+                t.synchronize(withTable: "segment")
+                t.tokenizer = FTS5TokenizerDescriptor(components: ["trigram", "case_sensitive", "0", "remove_diacritics", "1"])
+                t.column("text")
+            }
+        }
         return migrator
     }
 }

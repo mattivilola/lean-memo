@@ -275,9 +275,9 @@
 "library.empty.title" = "Ei vielä tallenteita";
 "library.empty.message" = "Aloita muistiinpano valikkorivin kuvakkeesta tai anna Lean Memon tallentaa seuraava palaverisi.";
 "library.noMatches" = "Ei tallenteita haulla “%@”";
-"library.filter" = "Suodata";
-"library.filter.accessibility" = "Suodata tallenteita nimen mukaan";
-"library.filter.clear" = "Tyhjennä suodatin";
+"library.search" = "Haku";
+"library.search.accessibility" = "Hae tallenteista ja litteraateista";
+"library.search.clear" = "Tyhjennä haku";
 "library.yesterday" = "Eilen";
 "library.noAudio" = "Ääni poistettu";
 "library.rename.hint" = "Nimeä uudelleen napsauttamalla";
@@ -340,12 +340,6 @@
 "network.update.purpose" = "Päivitysten tarkistus ja lataus";
 "network.update.trigger" = "Kerran päivässä sekä kun valitset Tarkista päivitykset. Voidaan poistaa käytöstä.";
 "network.update.sent" = "Ei mitään sinusta. GitHub näkee IP-osoitteesi ja sovelluksen version.";
-"network.gitHub.purpose" = "Puheentunnistusmallin lataus";
-"network.gitHub.trigger" = "Kun napsautat Lataa";
-"network.gitHub.sent" = "Ei mitään sinusta. GitHub näkee IP-osoitteesi.";
-"network.gitHubDownloads.purpose" = "Puheentunnistusmallin lataus";
-"network.gitHubDownloads.trigger" = "Kun napsautat Lataa";
-"network.gitHubDownloads.sent" = "Ei mitään sinusta. GitHub näkee IP-osoitteesi.";
 
 /* Welcome guide */
 "welcome.window.title" = "Tervetuloa käyttämään Lean Memoa";
@@ -396,3 +390,11 @@
 "welcome.ready.title" = "Lean Memo on valikkorivilläsi.";
 "welcome.ready.shortcut" = "Aloita muistiinpano milloin tahansa painamalla %@.";
 "welcome.ready.noShortcut" = "Aloita muistiinpano milloin tahansa valikkorivin kautta.";
+
+/* Search */
+"library.match.position" = "%d / %d";
+"library.match.accessibility" = "Osuma %d / %d";
+"library.match.next" = "Seuraava osuma";
+"library.match.previous" = "Edellinen osuma";
+"menu.findNext" = "Etsi seuraava";
+"menu.findPrevious" = "Etsi edellinen";

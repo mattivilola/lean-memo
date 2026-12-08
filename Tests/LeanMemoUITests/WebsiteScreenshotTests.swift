@@ -138,42 +138,54 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
         for scheme in [ColorScheme.light, .dark] {
             let playback = PlaybackState(
                 sessionID: LibraryFixtures.planning.id, isPlaying: true, position: 66, duration: 2_520, paragraphs: LibraryFixtures.paragraphs)
-            let titleBar = 44.0
-            let state = LibraryFixtures.state()
-            let library = VStack(spacing: 0) {
-                // The window's title bar is not part of the view; its buttons and title stand in for it.
-                ZStack {
-                    Text("Lean Memo").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
-                    HStack(spacing: 8) {
-                        ForEach([Color(red: 1, green: 0.37, blue: 0.34), Color(red: 1, green: 0.74, blue: 0.18), Color(red: 0.16, green: 0.79, blue: 0.25)], id: \.self) {
-                            Circle().fill($0).frame(width: 12, height: 12)
-                        }
-                        Spacer()
+            try renderLibrary(LibraryFixtures.state(), playback: playback, as: "library-transcript", scheme: scheme)
+        }
+    }
+
+    /// The Library window with "budget" typed into the search field: sessions found by title and by what was said.
+    @Test func renderLibrarySearchImages() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            let paragraphs = TranscriptParagraph.merging(LibraryFixtures.searchTranscripts[LibraryFixtures.planning.id] ?? [])
+            let playback = PlaybackState(sessionID: LibraryFixtures.planning.id, position: 0, duration: 2_520, paragraphs: paragraphs)
+            try renderLibrary(LibraryFixtures.searchState(filter: "budget", currentMatch: 1), playback: playback, as: "library-search", scheme: scheme)
+        }
+    }
+
+    private func renderLibrary(_ state: LibraryState, playback: PlaybackState, as name: String, scheme: ColorScheme) throws {
+        let titleBar = 44.0
+        let library = VStack(spacing: 0) {
+            // The window's title bar is not part of the view; its buttons and title stand in for it.
+            ZStack {
+                Text("Lean Memo").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    ForEach([Color(red: 1, green: 0.37, blue: 0.34), Color(red: 1, green: 0.74, blue: 0.18), Color(red: 0.16, green: 0.79, blue: 0.25)], id: \.self) {
+                        Circle().fill($0).frame(width: 12, height: 12)
                     }
-                    .padding(.leading, 18)
+                    Spacer()
                 }
-                .frame(height: titleBar)
+                .padding(.leading, 18)
+            }
+            .frame(height: titleBar)
+            Divider()
+            // The two columns without the split view, whose translucent sidebar only draws on screen.
+            HStack(spacing: 0) {
+                SessionList(state: state, actions: LibraryFixtures.noActions, rename: { _ in }, askToDelete: { _ in })
+                    .frame(width: 280)
+                    .background(Color.primary.opacity(0.05))
                 Divider()
-                // The two columns without the split view, whose translucent sidebar only draws on screen.
-                HStack(spacing: 0) {
-                    SessionList(state: state, actions: LibraryFixtures.noActions, rename: { _ in }, askToDelete: { _ in })
-                        .frame(width: 280)
-                        .background(Color.primary.opacity(0.05))
-                    Divider()
-                    if let detail = state.detail {
-                        SessionDetail(
-                            detail: detail, state: state, actions: LibraryFixtures.noActions, playback: playback, isRenaming: .constant(false),
-                            askToDelete: { _ in })
-                    }
+                if let detail = state.detail {
+                    SessionDetail(
+                        detail: detail, state: state, actions: LibraryFixtures.noActions, playback: playback, isRenaming: .constant(false),
+                        askToDelete: { _ in })
                 }
             }
-            .frame(width: LibraryView.defaultSize.width, height: LibraryView.defaultSize.height)
-                .background(Color(nsColor: .windowBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            try SnapshotRenderer.render(
-                library, to: outputDirectory, as: "library-transcript-\(scheme == .dark ? "dark" : "light").png", scheme: scheme, language: "en",
-                transparent: true, asActiveWindow: true)
         }
+        .frame(width: LibraryView.defaultSize.width, height: LibraryView.defaultSize.height)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        try SnapshotRenderer.render(
+            library, to: outputDirectory, as: "\(name)-\(scheme == .dark ? "dark" : "light").png", scheme: scheme, language: "en",
+            transparent: true, asActiveWindow: true)
     }
 
     private func render(_ view: some View, as name: String, scheme: ColorScheme) throws {

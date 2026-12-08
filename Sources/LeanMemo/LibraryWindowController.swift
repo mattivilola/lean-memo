@@ -105,6 +105,14 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         model.focusFilter()
     }
 
+    @objc private func findNext(_ sender: Any?) {
+        model.stepMatch(by: 1)
+    }
+
+    @objc private func findPrevious(_ sender: Any?) {
+        model.stepMatch(by: -1)
+    }
+
     @objc private func togglePlayback(_ sender: Any?) {
         model.togglePlayback()
     }
@@ -142,6 +150,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         switch item.action {
         case #selector(exportMarkdown(_:)), #selector(showInFinder(_:)):
             return model.selectedSession != nil && (item.action == #selector(showInFinder(_:)) || model.selectedSession?.status != .recording)
+        case #selector(findNext(_:)), #selector(findPrevious(_:)):
+            return model.canStepMatch
         case #selector(togglePlayback(_:)), #selector(skipBack(_:)), #selector(skipForward(_:)):
             return !isTyping && model.detail?.player == .ready
         default:
@@ -196,6 +206,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
             item("menu.selectAll", #selector(NSText.selectAll(_:)), "a"),
             .separator(),
             item("menu.find", #selector(focusFilter(_:)), "f", target: self),
+            item("menu.findNext", #selector(findNext(_:)), "g", target: self),
+            item("menu.findPrevious", #selector(findPrevious(_:)), "g", [.command, .shift], target: self),
         ])
         add(L10n.string("menu.control"), [
             item("menu.playPause", #selector(togglePlayback(_:)), " ", [], target: self),

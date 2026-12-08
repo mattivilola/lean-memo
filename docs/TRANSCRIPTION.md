@@ -79,6 +79,29 @@ Every finished recording becomes a transcript without anything to click, once th
 - **The worker** is `Contents/MacOS/LeanMemoWorker` in the app. `script/package_app.py` signs it with the hardened runtime
   and no entitlements before it signs the app, so the app's signature seals it.
 
+## Search
+
+The Library's search field looks in session titles and in transcripts.
+
+- **The index** is an SQLite FTS5 table, `segment_fts`, over `segment.text` (migration `v4`). It is an external-content table:
+  the text is not stored a second time, and triggers on `segment` keep the index in step when segments are inserted, changed
+  or deleted. Deleting a session removes its segments through the foreign key, and so its entries. Opening a database from
+  before `v4` fills the index from the segments it already has.
+- **Trigram tokenizer**, case-insensitive and diacritic-insensitive. A search matches any part of a word, so `budjet` finds
+  `budjetissa` without a stemmer, which Finnish needs because its words inflect. `resume` finds `résumé`.
+- **What matches.** The text is split into terms at whitespace. A session is listed when every term is in its title, or when
+  one transcript segment contains every term. The terms are not looked for in different segments of the same session, and
+  their order does not matter. In the open transcript, a paragraph (merged segments, as it is read) matches when its text
+  contains every term, and the match stepper and the highlights follow those paragraphs. The count on a row is the number of
+  matching segments, so it can be larger than the number of matching paragraphs.
+- **The 3-character rule.** A trigram index cannot answer a term shorter than three characters, so such terms are left out of
+  the transcript search; they still have to be in the title for a title match. A search made only of short terms is a title
+  search.
+- **Queries are never SQL.** Each term goes to FTS5 as a quoted string, so characters such as `"`, `*` or `AND` are plain text.
+- **Speed.** On an Apple M3 Max, with 1,000 sessions and 500,000 segments, a search takes about 30 to 100 ms, depending on how
+  many segments match. Building the index for those segments takes about 4 s, once. `LEANMEMO_SEARCH_BENCHMARK=1 swift test
+  --filter TranscriptSearchSpeedTests` runs the measurement.
+
 ## Model files
 
 The worker takes both paths from the job; nothing downloads at run time. The app downloads the two files from Settings →

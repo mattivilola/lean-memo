@@ -43,6 +43,11 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("empty", Fixtures.state(selected: nil, rows: []), none, ["en", "fi", "es"]),
             ("no-matches", Fixtures.state(selected: nil, filter: "xyz"), none, ["en", "fi"]),
             ("filtered", Fixtures.state(selected: Fixtures.sessions[2], filter: "pla"), none, ["en"]),
+            ("search", Fixtures.searchState(filter: "budget", currentMatch: 1), none, ["en", "fi", "es"]),
+            ("search-first-match", Fixtures.searchState(filter: "budget"), none, ["en"]),
+            ("search-two-terms", Fixtures.searchState(filter: "budget q1"), none, ["en"]),
+            ("search-title-only", Fixtures.searchState(filter: "kickoff", selected: Fixtures.sessions[7]), PlaybackState(sessionID: 2, duration: 2_100), ["en", "fi"]),
+            ("search-no-matches", Fixtures.searchState(filter: "zebra", selected: nil), none, ["en", "fi", "es"]),
         ]
     }
 

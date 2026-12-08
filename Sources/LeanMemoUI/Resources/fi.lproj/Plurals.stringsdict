@@ -68,5 +68,21 @@
             <string>%d tallennetta odottaa puheentunnistusmallia</string>
         </dict>
     </dict>
+    <key>library.matches</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>d</string>
+            <key>one</key>
+            <string>%d osuma</string>
+            <key>other</key>
+            <string>%d osumaa</string>
+        </dict>
+    </dict>
 </dict>
 </plist>
