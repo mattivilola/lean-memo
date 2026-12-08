@@ -100,6 +100,20 @@ import Testing
         }
     }
 
+    @Test func markInterruptedClosesOpenMarkers() throws {
+        try withStore { store, _ in
+            let session = try create(store)
+            let id = try #require(session.id)
+            try store.openMarker(sessionID: id, kind: .mute, startMs: 1_000)
+            try store.markInterrupted(id: id, endedAt: date(30))
+            let stored = try #require(try store.session(id: id))
+            #expect(stored.status == .interrupted)
+            #expect(stored.endedAt == date(30))
+            #expect(try store.markers(for: id).map(\.endMs) == [30_000])
+            #expect(throws: SessionStoreError.sessionNotFound(42)) { try store.markInterrupted(id: 42, endedAt: date()) }
+        }
+    }
+
     @Test func deleteRemovesFolderAndRowAndCascadesMarkers() throws {
         try withStore { store, location in
             let session = try create(store)

@@ -2,11 +2,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import AppKit
+import LeanMemoCapture
 import LeanMemoCore
+import LeanMemoUI
+import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let settings = AppSettings()
+    private var coordinator: CaptureCoordinator?
+    private var processMonitor: AudioProcessMonitor?
     private var statusItemController: StatusItemController?
+    private var popoverController: PopoverController?
+    private var overlayController: OverlayController?
+    private var terminationSignal: DispatchSourceSignal?
+    private var retentionTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: AppIdentity.bundleIdentifier)
@@ -15,6 +25,88 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
-        statusItemController = StatusItemController()
+        compose()
+    }
+
+    /// A normal quit finishes the recording in progress, so a file is never left unfinalised.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let coordinator else { return .terminateNow }
+        coordinator.send(.stop)
+        Task {
+            await coordinator.idle()
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
+    private func compose() {
+        let storage = StorageLocation(root: settings.storageRootPath.map { URL(filePath: $0, directoryHint: .isDirectory) } ?? StorageLocation.defaultRoot)
+        let store = openStore(at: storage)
+        let recorder = RecorderAdapter { [weak self] event in
+            switch event {
+            case .failed: self?.coordinator?.recorderFailed()
+            case .systemAudioSilent(let silent): self?.coordinator?.systemAudioSilent(silent)
+            }
+        }
+        let coordinator = CaptureCoordinator(
+            store: store, settings: settings, recorder: recorder, scheduler: TimerScheduler(), now: { .now }, calendar: .current,
+            ownBundleID: AppIdentity.bundleIdentifier, noteTitle: L10n.string("note.title"), freeSpace: Self.freeSpace)
+        self.coordinator = coordinator
+
+        let commands = AppCommands(coordinator: coordinator, store: store, settings: settings, storageRoot: storage.root)
+        let meterDriver = MeterDriver(recorder: recorder)
+        let artwork = MenuBarArtwork.image(named: "idle", isTemplate: true).map {
+            BrandArtwork(appIcon: Image(nsImage: NSApp.applicationIconImage), symbol: Image(nsImage: $0))
+        }
+        let popover = PopoverController(
+            coordinator: coordinator, store: store, settings: settings, meterDriver: meterDriver, artwork: artwork,
+            actions: commands.popoverActions)
+        let statusItem = StatusItemController(coordinator: coordinator, commands: commands) { popover.toggle(relativeTo: $0) }
+        let overlay = OverlayController(
+            coordinator: coordinator, settings: settings, commands: commands, meterDriver: meterDriver,
+            artwork: artwork, isStatusItemOnScreen: { [weak statusItem] in statusItem?.isOnScreen ?? false })
+        statusItem.onVisibilityChange = { [weak overlay] in overlay?.update() }
+        popoverController = popover
+        statusItemController = statusItem
+        overlayController = overlay
+
+        let monitor = AudioProcessMonitor { [weak coordinator] clients in coordinator?.micClientsChanged(clients) }
+        processMonitor = monitor
+        coordinator.start()
+        monitor.start()
+        scheduleRetention(coordinator)
+        installTerminationSignal()
+    }
+
+    private func openStore(at storage: StorageLocation) -> SessionStore? {
+        do {
+            try FileManager.default.createDirectory(at: storage.root, withIntermediateDirectories: true)
+            return SessionStore(database: try AppDatabase(url: storage.databaseURL), storage: storage)
+        } catch {
+            AppLog.app.error("could not open the storage location: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
+    private static func freeSpace(at url: URL) -> Int64? {
+        (try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?.volumeAvailableCapacity.map(Int64.init)
+    }
+
+    private func scheduleRetention(_ coordinator: CaptureCoordinator) {
+        let timer = Timer(timeInterval: 86_400, repeats: true) { [weak coordinator] _ in
+            MainActor.assumeIsolated { coordinator?.runRetention() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        retentionTimer = timer
+    }
+
+    /// SIGTERM goes through the normal quit path, so the recording in progress is finalised.
+    /// The quit runs from a run-loop block: a quit started inside the main dispatch queue would block the queue the stop needs.
+    private func installTerminationSignal() {
+        signal(SIGTERM, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        source.setEventHandler { RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
+        source.resume()
+        terminationSignal = source
     }
 }

@@ -309,6 +309,33 @@ import Testing
         #expect(machine.phase == .recording(capture(.meeting(zoom), at: 2)))
     }
 
+    @Test func recordLiveMeetingRecordsTheSkippedCallAsAMeeting() {
+        var machine = CaptureStateMachine(isEnabled: true)
+        send(&machine, .meetingStarted(zoom), at: 0)
+        send(&machine, .skip, at: 1)
+        #expect(send(&machine, .recordLiveMeeting, at: 10) == [.startRecording(.meeting(zoom), startedAt: date(10))])
+        #expect(machine.phase == .recording(capture(.meeting(zoom), at: 10)))
+        #expect(machine.suppressedMeeting == nil)
+        #expect(send(&machine, .meetingEnded, at: 20) == [.schedule(.grace, at: date(20 + CaptureStateMachine.grace))])
+    }
+
+    @Test func recordLiveMeetingWorksWithAutoRecordOff() {
+        var machine = CaptureStateMachine(isEnabled: true)
+        send(&machine, .meetingStarted(zoom), auto: false, at: 0)
+        #expect(send(&machine, .recordLiveMeeting, auto: false, at: 3) == [.startRecording(.meeting(zoom), startedAt: date(3))])
+    }
+
+    @Test func recordLiveMeetingIgnoredWithoutALiveCallOrWhenBusy() {
+        var idle = CaptureStateMachine(isEnabled: true)
+        #expect(send(&idle, .recordLiveMeeting, at: 0).isEmpty)
+        var note = recordingNote()
+        send(&note, .meetingStarted(zoom), at: 1)
+        #expect(send(&note, .recordLiveMeeting, at: 2).isEmpty)
+        var disabled = CaptureStateMachine(isEnabled: false)
+        send(&disabled, .meetingStarted(zoom), at: 0)
+        #expect(send(&disabled, .recordLiveMeeting, at: 1).isEmpty)
+    }
+
     @Test func startNoteIgnoredWhenRecordingPausedOrDisabled() {
         var machine = recordingZoom()
         #expect(send(&machine, .startNote, at: 9).isEmpty)

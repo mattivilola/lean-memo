@@ -1,0 +1,66 @@
+// SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import Foundation
+import Testing
+@testable import LeanMemoUI
+
+@Suite struct LocalizationTests {
+    private static let languages = ["en", "fi", "es"]
+
+    private func table(_ language: String) throws -> [String: String] {
+        let path = try #require(UIResources.bundle.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: language))
+        return try #require(NSDictionary(contentsOfFile: path) as? [String: String])
+    }
+
+    @Test(arguments: languages) func keysMatchEnglishAndValuesAreNotEmpty(language: String) throws {
+        let english = try table("en")
+        let other = try table(language)
+        #expect(Set(other.keys) == Set(english.keys))
+        #expect(!other.isEmpty)
+        for (key, value) in other {
+            #expect(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(language): \(key)")
+        }
+    }
+
+    @Test(arguments: languages) func placeholdersMatchEnglish(language: String) throws {
+        let english = try table("en")
+        let other = try table(language)
+        for (key, value) in english {
+            #expect(Self.placeholders(in: other[key] ?? "") == Self.placeholders(in: value), "\(language): \(key)")
+        }
+    }
+
+    @Test func stringsResolveForTheRequestedLocale() {
+        #expect(L10n.string("action.stop", locale: Locale(identifier: "en")) == "Stop")
+        #expect(L10n.string("action.stop", locale: Locale(identifier: "fi")) == "Lopeta")
+        #expect(L10n.string("action.stop", locale: Locale(identifier: "es_ES")) == "Detener")
+        #expect(L10n.string("status.detected", "Zoom", locale: Locale(identifier: "es")) == "Llamada de Zoom detectada")
+        #expect(L10n.string("banner.countdown", 3, locale: Locale(identifier: "fi")) == "Tallennus alkaa 3 s kuluttua")
+    }
+
+    @Test func unsupportedLocalesFallBackToEnglish() {
+        #expect(L10n.string("action.stop", locale: Locale(identifier: "de")) == "Stop")
+    }
+
+    @Test func everyKeyUsedInSourcesExists() throws {
+        let english = try table("en")
+        let sources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Sources", directoryHint: .isDirectory)
+        let enumerator = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+        var checked = 0
+        for case let file as URL in enumerator where file.pathExtension == "swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for match in text.matches(of: /\b(?:t|L10n\.string)\("([A-Za-z]+(?:\.[A-Za-z]+)+)"/) {
+                let key = String(match.output.1)
+                #expect(english[key] != nil, "\(file.lastPathComponent): missing key \(key)")
+                checked += 1
+            }
+        }
+        #expect(checked > 40)
+    }
+
+    private static func placeholders(in string: String) -> [String] {
+        string.matches(of: /%[0-9$]*[@d]/).map { String($0.output) }.sorted()
+    }
+}

@@ -1,0 +1,113 @@
+// SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import AppKit
+import LeanMemoCore
+import LeanMemoUI
+
+/// Everything a person can ask the app to do, shared by the status item, the popover and the panels.
+@MainActor
+final class AppCommands {
+    private let coordinator: CaptureCoordinator
+    private let store: SessionStore?
+    private let settings: AppSettings
+    private let storageRoot: URL
+
+    init(coordinator: CaptureCoordinator, store: SessionStore?, settings: AppSettings, storageRoot: URL) {
+        self.coordinator = coordinator
+        self.store = store
+        self.settings = settings
+        self.storageRoot = storageRoot
+    }
+
+    func startNote() { coordinator.send(.startNote) }
+    func stop() { coordinator.send(.stop) }
+    func pause() { coordinator.send(.pause) }
+    func resume() { coordinator.send(.resume) }
+    func toggleMicrophoneMute() { coordinator.send(.toggleMicMute) }
+    func setEnabled(_ enabled: Bool) { coordinator.send(.setEnabled(enabled)) }
+    func quit() { NSApp.terminate(nil) }
+
+    func openRecordingsFolder() {
+        NSWorkspace.shared.open(storageRoot)
+    }
+
+    func showAbout() {
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(nil)
+    }
+
+    func openPrivacySettings(for item: AttentionItem) {
+        let pane = item == .systemAudioSilent ? "Privacy_AudioCapture" : "Privacy_Microphone"
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func copyConsentLine() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(settings.effectiveConsentLine, forType: .string)
+        guard let id = coordinator.activeSession?.id else { return }
+        perform("saving the consent line state") { try store?.setConsentLineCopied(id: id) }
+    }
+
+    func showInFinder(sessionID: Int64) {
+        guard let session = try? store?.session(id: sessionID), let store else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([store.storage.url(forRelativePath: session.folderPath)])
+    }
+
+    func rename(sessionID: Int64, to title: String) {
+        perform("renaming a session") { try store?.renameSession(id: sessionID, title: title) }
+    }
+
+    func delete(sessionID: Int64) {
+        guard sessionID != coordinator.activeSession?.id else { return }
+        perform("deleting a session") { try store?.deleteSession(id: sessionID) }
+    }
+
+    private func perform(_ description: String, _ work: () throws -> Void) {
+        do {
+            try work()
+        } catch {
+            AppLog.app.error("\(description, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    // MARK: Actions for the views
+
+    var popoverActions: PopoverActions {
+        PopoverActions(
+            startNote: { [self] in startNote() },
+            recordLiveCall: { [coordinator] in coordinator.send(.recordLiveMeeting) },
+            stop: { [self] in stop() },
+            pause: { [self] in pause() },
+            resume: { [self] in resume() },
+            toggleMicrophoneMute: { [self] in toggleMicrophoneMute() },
+            turnOn: { [self] in setEnabled(true) },
+            turnOff: { [self] in setEnabled(false) },
+            quit: { [self] in quit() },
+            openRecordingsFolder: { [self] in openRecordingsFolder() },
+            openPrivacySettings: { [self] in openPrivacySettings(for: $0) },
+            // The Settings window arrives with part 2; its storage section opens from here.
+            showFolderSetting: {},
+            dismiss: { [coordinator] in coordinator.dismiss($0) },
+            showInFinder: { [self] in showInFinder(sessionID: $0) },
+            rename: { [self] in rename(sessionID: $0, to: $1) },
+            delete: { [self] in delete(sessionID: $0) })
+    }
+
+    var bannerActions: BannerActions {
+        BannerActions(
+            skip: { [coordinator] in coordinator.send(.skip) },
+            recordNow: { [self] in startNote() },
+            neverRecord: { [coordinator] in coordinator.send(.neverRecordApp) },
+            copyConsentLine: { [self] in copyConsentLine() },
+            close: { [coordinator] in coordinator.bannerDismissed() })
+    }
+
+    var indicatorActions: RecordingIndicatorActions {
+        RecordingIndicatorActions(
+            stop: { [self] in stop() }, pause: { [self] in pause() }, resume: { [self] in resume() },
+            toggleMicrophoneMute: { [self] in toggleMicrophoneMute() })
+    }
+}

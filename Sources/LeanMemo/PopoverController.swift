@@ -1,0 +1,115 @@
+// SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import AppKit
+import LeanMemoCore
+import LeanMemoUI
+import Observation
+import SwiftUI
+
+/// Today's sessions, kept current only while the popover is open.
+@MainActor @Observable
+final class TodaySessions {
+    private(set) var rows: [SessionRowState] = []
+    @ObservationIgnored private let store: SessionStore?
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    init(store: SessionStore?) {
+        self.store = store
+    }
+
+    func start() {
+        task?.cancel()
+        guard let store else { return }
+        let calendar = Calendar.current
+        rows = ((try? store.sessions(onDayContaining: .now, calendar: calendar)) ?? []).compactMap(SessionRowState.init)
+        task = Task { [weak self] in
+            do {
+                for try await sessions in store.observeSessions(onDayContaining: .now, calendar: calendar) {
+                    self?.rows = sessions.compactMap(SessionRowState.init)
+                }
+            } catch {
+                AppLog.app.error("observing today's sessions failed: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+    }
+}
+
+private struct PopoverHost: View {
+    let coordinator: CaptureCoordinator
+    let today: TodaySessions
+    let settings: AppSettings
+    let meter: LiveMeter
+    let actions: PopoverActions
+    let artwork: BrandArtwork?
+
+    var body: some View {
+        PopoverView(state: state, actions: actions, meter: meter)
+            .environment(\.brandArtwork, artwork)
+    }
+
+    private var state: PopoverState {
+        let status: PopoverState.Status
+        switch coordinator.phase {
+        case .disabled: status = .disabled
+        case .idle: status = .idle(autoRecord: settings.autoRecordMeetings)
+        case .countdown(let meeting, _): status = .detected(app: meeting.appName)
+        case .recording(let capture): status = .recording(app: capture.origin.appName, isMicrophoneMuted: capture.isMicMuted)
+        case .paused: status = .paused
+        }
+        var liveCall: String?
+        if case .idle = coordinator.phase { liveCall = coordinator.liveMeeting?.appName }
+        return PopoverState(
+            status: status, liveCall: liveCall, attention: AttentionItem.allCases.filter(coordinator.attention.contains),
+            sessions: today.rows)
+    }
+}
+
+private extension SessionOrigin {
+    var appName: String? {
+        switch self {
+        case .meeting(let meeting): meeting.appName
+        case .note: nil
+        }
+    }
+}
+
+@MainActor
+final class PopoverController: NSObject, NSPopoverDelegate {
+    private let popover = NSPopover()
+    private let today: TodaySessions
+    private let meterDriver: MeterDriver
+
+    init(coordinator: CaptureCoordinator, store: SessionStore?, settings: AppSettings, meterDriver: MeterDriver, artwork: BrandArtwork?, actions: PopoverActions) {
+        today = TodaySessions(store: store)
+        self.meterDriver = meterDriver
+        super.init()
+        let host = NSHostingController(
+            rootView: PopoverHost(coordinator: coordinator, today: today, settings: settings, meter: meterDriver.meter, actions: actions, artwork: artwork))
+        host.sizingOptions = .preferredContentSize
+        popover.contentViewController = host
+        popover.behavior = .transient
+        popover.delegate = self
+    }
+
+    func toggle(relativeTo button: NSStatusBarButton) {
+        if popover.isShown {
+            popover.performClose(nil)
+        } else {
+            today.start()
+            meterDriver.setVisible(true, for: .popover)
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            NSApp.activate()
+        }
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        today.stop()
+        meterDriver.setVisible(false, for: .popover)
+    }
+}

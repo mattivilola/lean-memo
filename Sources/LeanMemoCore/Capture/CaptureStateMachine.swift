@@ -39,6 +39,8 @@ public enum CaptureEvent: Equatable, Sendable {
     case skip
     case neverRecordApp
     case startNote, stop, pause, resume, toggleMicMute
+    /// Record the call that is live but not being recorded (auto-record off, skipped or stopped).
+    case recordLiveMeeting
     case recorderFailed
 }
 
@@ -96,6 +98,10 @@ public struct CaptureStateMachine: Equatable, Sendable {
             default:
                 return []
             }
+        case .recordLiveMeeting:
+            guard phase == .idle, let meeting = liveMeeting else { return [] }
+            suppressedMeeting = nil
+            return beginRecording(.meeting(meeting), now: now)
         case .stop:
             guard let capture = activeCapture else { return [] }
             return endCapture(capture, effect: .stopRecording(endedAt: now))

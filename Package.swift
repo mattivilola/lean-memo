@@ -6,6 +6,7 @@ import PackageDescription
 
 let package = Package(
     name: "LeanMemo",
+    defaultLocalization: "en",
     platforms: [.macOS(.v26)],
     products: [
         .library(name: "LeanMemoCapture", targets: ["LeanMemoCapture"])
@@ -16,9 +17,11 @@ let package = Package(
     targets: [
         .target(name: "LeanMemoCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift")]),
         .target(name: "LeanMemoCapture", dependencies: ["LeanMemoCore"]),
-        .executableTarget(name: "LeanMemo", dependencies: ["LeanMemoCore"]),
+        .target(name: "LeanMemoUI", dependencies: ["LeanMemoCore"], resources: [.process("Resources")]),
+        .executableTarget(name: "LeanMemo", dependencies: ["LeanMemoCore", "LeanMemoCapture", "LeanMemoUI"]),
         .testTarget(name: "LeanMemoCoreTests", dependencies: ["LeanMemoCore"]),
-        .testTarget(name: "LeanMemoCaptureTests", dependencies: ["LeanMemoCapture", "LeanMemoCore"])
+        .testTarget(name: "LeanMemoCaptureTests", dependencies: ["LeanMemoCapture", "LeanMemoCore"]),
+        .testTarget(name: "LeanMemoUITests", dependencies: ["LeanMemoUI", "LeanMemoCore"])
     ],
     swiftLanguageModes: [.v6]
 )

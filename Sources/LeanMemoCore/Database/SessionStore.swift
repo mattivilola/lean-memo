@@ -65,6 +65,16 @@ public final class SessionStore: Sendable {
         )
     }
 
+    public func markInterrupted(id: Int64, endedAt: Date) throws {
+        try database.writer.write { db in
+            guard var session = try Session.fetchOne(db, key: id) else { throw SessionStoreError.sessionNotFound(id) }
+            session.status = .interrupted
+            session.endedAt = endedAt
+            try session.update(db)
+            try Self.closeOpenMarkers(db, session: session, endedAt: endedAt)
+        }
+    }
+
     public func markInterruptedSessions(endedAt: Date) throws -> [Session] {
         try database.writer.write { db in
             var interrupted = try Session.filter(Column("status") == Session.Status.recording.rawValue).order(Column("id")).fetchAll(db)

@@ -45,6 +45,32 @@ with lock_path.open('rb') as lock:
     executable.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(root / '.build/release' / product, executable)
     shutil.copy2(root / 'LICENSE', resources / 'LICENSE.txt')
+
+    def replace_tree(source, destination):
+        if not source.is_dir():
+            raise SystemExit(f'{source} is missing; the release build did not produce it.')
+        if destination.exists():
+            shutil.rmtree(destination)
+        shutil.copytree(source, destination, symlinks=True)
+
+    replace_tree(root / 'branding/approved/menubar', resources / 'menubar')
+    for leftover in (resources / 'menubar').glob('*.svg'):
+        leftover.unlink()
+    replace_tree(root / '.build/release/LeanMemo_LeanMemoUI.bundle', resources / 'LeanMemo_LeanMemoUI.bundle')
+    languages = {
+        'en': ('Lean Memo records your microphone during meetings and notes you start, and keeps the recording on this Mac.',
+               'Lean Memo records the audio of your calls so both sides are in the recording. It stays on this Mac.'),
+        'fi': ('Lean Memo tallentaa mikrofonisi äänen kokousten ja aloittamiesi muistiinpanojen aikana ja säilyttää tallenteen tällä Macilla.',
+               'Lean Memo tallentaa puheluidesi äänen, jotta molemmat osapuolet ovat tallenteessa. Tallenne pysyy tällä Macilla.'),
+        'es': ('Lean Memo graba tu micrófono durante las reuniones y las notas que inicias, y guarda la grabación en este Mac.',
+               'Lean Memo graba el audio de tus llamadas para que ambas partes queden en la grabación. Se queda en este Mac.'),
+    }
+    for language, (microphone, audio_capture) in languages.items():
+        folder = resources / f'{language}.lproj'
+        folder.mkdir(exist_ok=True)
+        (folder / 'InfoPlist.strings').write_text(
+            f'"NSMicrophoneUsageDescription" = "{microphone}";\n"NSAudioCaptureUsageDescription" = "{audio_capture}";\n',
+            encoding='utf-8')
     info = {
         'CFBundleExecutable': product, 'CFBundleIdentifier': identifier,
         'CFBundleName': name, 'CFBundleDisplayName': name,
@@ -54,10 +80,9 @@ with lock_path.open('rb') as lock:
         'NSPrincipalClass': 'NSApplication', 'NSHighResolutionCapable': True,
         'LSApplicationCategoryType': 'public.app-category.productivity',
         'NSHumanReadableCopyright': 'Copyright © 2026 ILO Applications S.L. Licensed under AGPL-3.0-or-later.',
-        'NSMicrophoneUsageDescription': 'Lean Memo records your microphone during meetings and notes you start, '
-                                        'and keeps the recording on this Mac.',
-        'NSAudioCaptureUsageDescription': 'Lean Memo records the audio of your calls so both sides are in the recording. '
-                                          'It stays on this Mac.',
+        'CFBundleDevelopmentRegion': 'en', 'CFBundleLocalizations': list(languages),
+        'NSMicrophoneUsageDescription': languages['en'][0],
+        'NSAudioCaptureUsageDescription': languages['en'][1],
     }
     icon = root / 'branding/approved/crt-family/lean-memo/LeanMemo.icns'
     if icon.exists():

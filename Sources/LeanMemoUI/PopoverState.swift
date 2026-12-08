@@ -1,0 +1,118 @@
+// SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import Foundation
+import LeanMemoCore
+
+public struct PopoverState: Equatable, Sendable {
+    public enum Status: Equatable, Sendable {
+        case disabled
+        case idle(autoRecord: Bool)
+        case detected(app: String)
+        /// `app` is nil for a note.
+        case recording(app: String?, isMicrophoneMuted: Bool)
+        case paused
+    }
+
+    /// Display strings for the global shortcuts, shown in tooltips.
+    public struct Shortcuts: Equatable, Sendable {
+        public var toggleNote: String?
+        public var pause: String?
+        public var muteMicrophone: String?
+
+        public init(toggleNote: String? = nil, pause: String? = nil, muteMicrophone: String? = nil) {
+            self.toggleNote = toggleNote
+            self.pause = pause
+            self.muteMicrophone = muteMicrophone
+        }
+    }
+
+    public var status: Status
+    /// The app of a call that is live but not being recorded.
+    public var liveCall: String?
+    public var attention: [AttentionItem]
+    public var sessions: [SessionRowState]
+    public var shortcuts: Shortcuts
+
+    public init(
+        status: Status, liveCall: String? = nil, attention: [AttentionItem] = [], sessions: [SessionRowState] = [],
+        shortcuts: Shortcuts = Shortcuts()
+    ) {
+        self.status = status
+        self.liveCall = liveCall
+        self.attention = attention
+        self.sessions = sessions
+        self.shortcuts = shortcuts
+    }
+}
+
+public struct SessionRowState: Equatable, Identifiable, Sendable {
+    public var id: Int64
+    public var title: String
+    public var startedAt: Date
+    /// Nil while the session is being recorded.
+    public var duration: TimeInterval?
+    public var isInterrupted: Bool
+
+    public init(id: Int64, title: String, startedAt: Date, duration: TimeInterval?, isInterrupted: Bool = false) {
+        self.id = id
+        self.title = title
+        self.startedAt = startedAt
+        self.duration = duration
+        self.isInterrupted = isInterrupted
+    }
+
+    public init?(_ session: Session) {
+        guard let id = session.id else { return nil }
+        self.init(
+            id: id, title: session.title, startedAt: session.startedAt,
+            duration: session.endedAt.map { $0.timeIntervalSince(session.startedAt) },
+            isInterrupted: session.status == .interrupted)
+    }
+}
+
+public struct PopoverActions {
+    public var startNote: () -> Void
+    public var recordLiveCall: () -> Void
+    public var stop: () -> Void
+    public var pause: () -> Void
+    public var resume: () -> Void
+    public var toggleMicrophoneMute: () -> Void
+    public var turnOn: () -> Void
+    public var turnOff: () -> Void
+    public var quit: () -> Void
+    public var openRecordingsFolder: () -> Void
+    public var openPrivacySettings: (AttentionItem) -> Void
+    public var showFolderSetting: () -> Void
+    public var dismiss: (AttentionItem) -> Void
+    public var showInFinder: (Int64) -> Void
+    public var rename: (Int64, String) -> Void
+    public var delete: (Int64) -> Void
+
+    public init(
+        startNote: @escaping () -> Void, recordLiveCall: @escaping () -> Void, stop: @escaping () -> Void,
+        pause: @escaping () -> Void, resume: @escaping () -> Void, toggleMicrophoneMute: @escaping () -> Void,
+        turnOn: @escaping () -> Void, turnOff: @escaping () -> Void, quit: @escaping () -> Void,
+        openRecordingsFolder: @escaping () -> Void, openPrivacySettings: @escaping (AttentionItem) -> Void,
+        showFolderSetting: @escaping () -> Void, dismiss: @escaping (AttentionItem) -> Void,
+        showInFinder: @escaping (Int64) -> Void, rename: @escaping (Int64, String) -> Void,
+        delete: @escaping (Int64) -> Void
+    ) {
+        self.startNote = startNote
+        self.recordLiveCall = recordLiveCall
+        self.stop = stop
+        self.pause = pause
+        self.resume = resume
+        self.toggleMicrophoneMute = toggleMicrophoneMute
+        self.turnOn = turnOn
+        self.turnOff = turnOff
+        self.quit = quit
+        self.openRecordingsFolder = openRecordingsFolder
+        self.openPrivacySettings = openPrivacySettings
+        self.showFolderSetting = showFolderSetting
+        self.dismiss = dismiss
+        self.showInFinder = showInFinder
+        self.rename = rename
+        self.delete = delete
+    }
+}
