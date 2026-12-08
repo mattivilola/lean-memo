@@ -4,6 +4,9 @@
 
 import PackageDescription
 
+// The official build enforces the licence; a build from source is a community build. See docs/BUILDING.md.
+let officialBuild = Context.environment["LEANMEMO_OFFICIAL_BUILD"] == "1"
+
 let package = Package(
     name: "LeanMemo",
     defaultLocalization: "en",
@@ -15,7 +18,11 @@ let package = Package(
         .package(url: "https://github.com/groue/GRDB.swift", exact: "7.7.1")
     ],
     targets: [
-        .target(name: "LeanMemoCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift")]),
+        .target(
+            name: "LeanMemoCore",
+            dependencies: [.product(name: "GRDB", package: "GRDB.swift")],
+            swiftSettings: officialBuild ? [.define("LEANMEMO_OFFICIAL_BUILD")] : []
+        ),
         .target(name: "LeanMemoCapture", dependencies: ["LeanMemoCore"]),
         .target(name: "LeanMemoUI", dependencies: ["LeanMemoCore"], resources: [.process("Resources")]),
         .executableTarget(name: "LeanMemo", dependencies: ["LeanMemoCore", "LeanMemoCapture", "LeanMemoUI"]),

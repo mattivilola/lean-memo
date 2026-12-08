@@ -27,3 +27,9 @@ rebuild.
 
 The running app holds a lock on its bundle. `make build` refuses to replace the
 bundle until you quit Lean Memo, so a recording is never interrupted by a build.
+
+## Official and community builds
+
+`make build` makes a community build: it has no licence check and needs no licence. The official build, which ILO
+Applications signs and sells, enforces the licence. Add `OFFICIAL=1` to build, run or test that flavour, for example
+`make test OFFICIAL=1`. Changing the flag rebuilds the affected modules without a manual clean.

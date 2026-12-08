@@ -12,6 +12,15 @@ case "$MODE" in
   run|--build-only|--verify|--debug|--logs|--test) ;;
   *) echo 'Usage: script/build_and_run.sh [run|--build-only|--verify|--debug|--logs|--test] [app arguments]' >&2; exit 2 ;;
 esac
+# The official flavour enforces the licence; anything but LEANMEMO_OFFICIAL_BUILD=1 is the community build.
+# Package.swift reads the variable, and SwiftPM rebuilds the core module when it changes.
+if [[ "${LEANMEMO_OFFICIAL_BUILD:-}" == 1 ]]; then
+  export LEANMEMO_OFFICIAL_BUILD=1
+  echo 'Flavour: official'
+else
+  unset LEANMEMO_OFFICIAL_BUILD
+  echo 'Flavour: community'
+fi
 mkdir -p .cache/modules .cache/spm .cache/config .cache/security
 export CLANG_MODULE_CACHE_PATH="$ROOT_DIR/.cache/modules"
 export SWIFTPM_MODULECACHE_OVERRIDE="$ROOT_DIR/.cache/modules"
