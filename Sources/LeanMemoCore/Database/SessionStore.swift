@@ -121,7 +121,10 @@ public final class SessionStore: Sendable {
             if fileManager.fileExists(atPath: file.path) {
                 try fileManager.removeItem(at: file)
             }
-            try db.execute(sql: "UPDATE session SET audioFile = NULL WHERE id = ?", arguments: [sessionID])
+            // Without the audio a transcript that is not finished can never be made, so the session stops waiting for one.
+            let transcriptStatus = session.transcriptStatus == .done ? Session.TranscriptStatus.done : .none
+            try db.execute(
+                sql: "UPDATE session SET audioFile = NULL, transcriptStatus = ? WHERE id = ?", arguments: [transcriptStatus.rawValue, sessionID])
         }
     }
 

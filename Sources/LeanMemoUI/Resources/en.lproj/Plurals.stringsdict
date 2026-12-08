@@ -52,5 +52,21 @@
             <string>%d recordings could not be cleaned up.</string>
         </dict>
     </dict>
+    <key>transcription.status.noModel</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>d</string>
+            <key>one</key>
+            <string>%d recording waits for the speech model</string>
+            <key>other</key>
+            <string>%d recordings wait for the speech model</string>
+        </dict>
+    </dict>
 </dict>
 </plist>

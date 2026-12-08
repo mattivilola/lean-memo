@@ -60,9 +60,37 @@ whisper.cpp v1.9.6 (commit `96ec4d9823e9d0211944172da35f9f29134af990`), built fr
 Metal and Accelerate. Greedy decoding, no translation, Metal on, `min(8, cores)` threads, whisper.cpp's built-in voice
 activity detection on (it removes non-speech before decoding and maps the times back).
 
+## In the app
+
+Every finished recording becomes a transcript without anything to click, once the speech model is on the Mac.
+
+- **The queue** (`TranscriptionQueue`, an actor in `LeanMemoSpeech`) runs one job at a time, oldest recording first. It starts
+  at launch, when a recording ends, when the model is installed, when the recordings folder changes and when a pause lifts. A
+  recording sets the session's transcript to `running` when its job starts, `done` when the segments are saved and `failed`
+  when the worker fails, crashes or the audio file is gone. A session left `running` by a quit is picked up again at launch.
+- **Recording comes first.** While a recording is in progress, or the Mac is in Low Power Mode, nothing starts. A job that is
+  running is stopped, its worker terminated, and its session goes back to `pending`. Without the model, sessions stay
+  `pending` and nothing fails.
+- **A change of recordings folder** stops the running job and writes nothing to the old library; the session stays `running`
+  there and is picked up when that library is opened again.
+- **Retry** sets a `failed` session back to `pending`; transcribing again does the same for a `done` one, and its old segments
+  stay until the new ones replace them.
+- **Settings** hold the language (`auto`, `en`, `fi` or `es`) and a list of names and terms that becomes the job's prompt.
+- **The worker** is `Contents/MacOS/LeanMemoWorker` in the app. `script/package_app.py` signs it with the hardened runtime
+  and no entitlements before it signs the app, so the app's signature seals it.
+
 ## Model files
 
-The worker takes both paths from the job; nothing downloads at run time. The app's download manager is a later task.
+The worker takes both paths from the job; nothing downloads at run time. The app downloads the two files from Settings →
+Transcription. They are release assets of the public repository `mattivilola/lean-memo-models` (tag `models-1`), copies of the
+files listed below, and they are the only thing the app ever downloads from GitHub. They live in
+`~/Library/Application Support/com.mattivilola.leanmemo/Models/`, outside the recordings folder, so they are never moved,
+synced or counted as recordings. `-modelsPath <folder>` on the command line uses another folder, for tests and manual runs.
+
+`AllowListedHTTPClient.download` streams a file to `<name>.part`, asks for the rest with a `Range` request when a `.part`
+file is there, and moves the file into place only when its size and SHA-256 are right; otherwise it deletes the partial file.
+Cancelling keeps the partial file for the next try. GitHub redirects to `release-assets.githubusercontent.com`, so both hosts
+are on the network allow-list.
 
 | File | Used for | Licence | Source | SHA-256 |
 |---|---|---|---|---|

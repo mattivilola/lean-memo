@@ -20,6 +20,15 @@ public enum RecordingPillMode: String, CaseIterable, Sendable {
     case automatic, always, never
 }
 
+/// The language of speech in recordings: detected for each stretch of audio, or fixed to one language.
+/// The raw value is `auto` or an ISO 639-1 code, as the worker takes it.
+public enum TranscriptionLanguage: String, CaseIterable, Sendable {
+    case auto
+    case english = "en"
+    case finnish = "fi"
+    case spanish = "es"
+}
+
 public struct AppSettings: Sendable {
     private enum Key {
         static let isEnabled = "isEnabled"
@@ -31,6 +40,9 @@ public struct AppSettings: Sendable {
         static let customConsentLine = "customConsentLine"
         static let hotkeys = "hotkeys"
         static let disabledMeetingAppIDs = "disabledMeetingAppIDs"
+        static let transcriptionLanguage = "transcriptionLanguage"
+        static let transcriptionVocabulary = "transcriptionVocabulary"
+        static let modelsPath = "modelsPath"
     }
 
     // UserDefaults is documented as thread-safe but not annotated Sendable.
@@ -102,6 +114,22 @@ public struct AppSettings: Sendable {
     public var disabledMeetingAppIDs: Set<String> {
         get { Set(defaults.stringArray(forKey: Key.disabledMeetingAppIDs) ?? []) }
         nonmutating set { defaults.set(newValue.sorted(), forKey: Key.disabledMeetingAppIDs) }
+    }
+
+    public var transcriptionLanguage: TranscriptionLanguage {
+        get { raw(Key.transcriptionLanguage, default: .auto) }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: Key.transcriptionLanguage) }
+    }
+
+    /// Names, products and terms that should be spelled right. Stored without surrounding whitespace.
+    public var transcriptionVocabulary: String {
+        get { defaults.string(forKey: Key.transcriptionVocabulary) ?? "" }
+        nonmutating set { defaults.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Key.transcriptionVocabulary) }
+    }
+
+    /// Replaces the folder for the speech model files. Set with the `-modelsPath` launch argument.
+    public var modelsPath: String? {
+        defaults.string(forKey: Key.modelsPath)
     }
 
     private func bool(_ key: String, default fallback: Bool) -> Bool {

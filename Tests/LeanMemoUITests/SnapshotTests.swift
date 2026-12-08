@@ -15,7 +15,8 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         startNote: {}, recordLiveCall: {}, stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, turnOn: {}, turnOff: {},
         quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {},
         showStorageSetting: {}, dismiss: { _ in },
-        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in }, buyLicense: {}, showLicenseSettings: {}, takeScreenshot: {})
+        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in }, buyLicense: {}, showLicenseSettings: {}, takeScreenshot: {},
+        retryTranscript: { _ in }, showTranscriptionSettings: {}, dismissSpeechModelPrompt: {})
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
 
@@ -29,13 +30,28 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         SessionRowState(id: 2, title: "Note", startedAt: Date(timeIntervalSince1970: 1_796_731_200 + 3_600), duration: 305, isInterrupted: true),
         SessionRowState(id: 1, title: "Microsoft Teams", startedAt: Date(timeIntervalSince1970: 1_796_731_200), duration: 1_520),
     ]
+    private let transcriptSessions = [
+        SessionRowState(id: 4, title: "Zoom", startedAt: Date(timeIntervalSince1970: 1_796_731_200 + 3_600 * 3), duration: 2_710, transcript: .transcribing(percent: 42)),
+        SessionRowState(id: 3, title: "Microsoft Teams", startedAt: Date(timeIntervalSince1970: 1_796_731_200 + 3_600 * 2), duration: 1_520, transcript: .waiting),
+        SessionRowState(id: 2, title: "Note", startedAt: Date(timeIntervalSince1970: 1_796_731_200 + 3_600), duration: 305, isInterrupted: true, transcript: .failed),
+        SessionRowState(id: 1, title: "Google Meet", startedAt: Date(timeIntervalSince1970: 1_796_731_200), duration: 1_520, transcript: .failed),
+    ]
+    private let waitingSessions = [
+        SessionRowState(id: 2, title: "Zoom", startedAt: Date(timeIntervalSince1970: 1_796_731_200 + 3_600), duration: 2_710, transcript: .waiting),
+        SessionRowState(id: 1, title: "Microsoft Teams", startedAt: Date(timeIntervalSince1970: 1_796_731_200), duration: 1_520, transcript: .waiting),
+    ]
     private let artwork = testArtwork
     private let meter = LiveMeter(elapsed: 754, microphoneLevel: 0.35, systemLevel: 0.08)
 
     private func popoverCases() -> [(name: String, state: PopoverState)] {
         let shortcuts = PopoverState.Shortcuts(toggleNote: "⌃⌥N", pause: "⌃⌥P", muteMicrophone: "⌃⌥M", screenshot: "⌃⌥S")
-        func state(_ status: PopoverState.Status, liveCall: String? = nil, attention: [AttentionItem] = [], sessions: [SessionRowState]? = nil) -> PopoverState {
-            PopoverState(status: status, liveCall: liveCall, attention: attention, sessions: sessions ?? finishedSessions, shortcuts: shortcuts)
+        func state(
+            _ status: PopoverState.Status, liveCall: String? = nil, attention: [AttentionItem] = [], sessions: [SessionRowState]? = nil,
+            needsSpeechModel: Bool = false
+        ) -> PopoverState {
+            PopoverState(
+                status: status, liveCall: liveCall, attention: attention, sessions: sessions ?? finishedSessions, shortcuts: shortcuts,
+                needsSpeechModel: needsSpeechModel)
         }
         var cases: [(String, PopoverState)] = [
             ("idle", state(.idle(autoRecord: true))),
@@ -48,6 +64,9 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("disabled", state(.disabled)),
             ("empty", state(.idle(autoRecord: true), sessions: [])),
             ("unlicensed", state(.unlicensed)),
+            ("transcripts", state(.idle(autoRecord: true), sessions: transcriptSessions)),
+            ("speech-model", state(.idle(autoRecord: true), sessions: waitingSessions, needsSpeechModel: true)),
+            ("speech-model-attention", state(.idle(autoRecord: true), attention: [.diskSpaceLow], sessions: waitingSessions, needsSpeechModel: true)),
         ]
         let items: [(String, AttentionItem)] = [
             ("microphone", .microphonePermission), ("system-audio", .systemAudioSilent), ("failed", .recordingFailed),
@@ -64,7 +83,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
                 try render(PopoverView(state: state, actions: noActions, meter: meter), as: "popover-\(name)", scheme: scheme, language: "en")
             }
         }
-        for name in ["recording", "muted", "unlicensed"] {
+        for name in ["recording", "muted", "unlicensed", "transcripts", "speech-model"] {
             let translated = try #require(popoverCases().first { $0.name == name })
             for language in ["fi", "es"] {
                 for scheme in [ColorScheme.light, .dark] {
@@ -157,6 +176,17 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         let storageActions = StoragePaneActions(appeared: {}, disappeared: {}, setAge: { _ in }, cleanUp: { _ in }, changeRetention: {})
         let typical = StoragePaneState(
             usage: StorageSample.usage(), isMeasuring: false, retention: .days90, age: .days90, preview: StorageSample.preview)
+        let transcriptionActions = TranscriptionPaneActions(
+            download: {}, cancelDownload: {}, deleteModel: {}, setLanguage: { _ in }, setVocabulary: { _ in })
+        func transcription(
+            _ model: SpeechModelInstaller.Status, failure: SpeechModelInstaller.Failure? = nil, language: TranscriptionLanguage = .auto,
+            vocabulary: String = "", activity: TranscriptionPaneState.Activity? = nil
+        ) -> TranscriptionPaneState {
+            TranscriptionPaneState(
+                modelName: "Whisper large-v3 turbo", modelBytes: 875_073_173, model: model, failure: failure, language: language,
+                vocabulary: vocabulary, activity: activity)
+        }
+        let terms = "Leanmemo, Aaltobusiness, Matti Vilola, ILO Applications"
         let shortcutActions = ShortcutsPaneActions(setHotkey: { _, _ in nil }, setRecording: { _ in }, restoreDefaults: {})
         var customized = Hotkey.defaults
         customized[.pause] = Hotkey(keyCode: 49, modifiers: [.control, .option, .command])
@@ -190,6 +220,26 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
                 actions: storageActions))),
             ("storage-confirm", ["en", "fi", "es"], AnyView(CleanUpConfirmation(count: 12, cancel: {}, confirm: { _ in }))),
             ("storage-confirm-one", ["en"], AnyView(CleanUpConfirmation(count: 1, cancel: {}, confirm: { _ in }))),
+            ("transcription-not-downloaded", ["en", "fi", "es"], AnyView(TranscriptionPane(
+                state: transcription(.notInstalled, activity: .waitingForModel(count: 3)), actions: transcriptionActions))),
+            ("transcription-downloading", ["en", "fi", "es"], AnyView(TranscriptionPane(
+                state: transcription(.downloading(bytes: 312_000_000)), actions: transcriptionActions))),
+            ("transcription-paused", ["en"], AnyView(TranscriptionPane(
+                state: transcription(.partial(bytes: 180_000_000), failure: .noConnection), actions: transcriptionActions))),
+            ("transcription-installed", ["en", "fi", "es"], AnyView(TranscriptionPane(
+                state: transcription(.installed, language: .finnish, vocabulary: terms, activity: .transcribing(position: 1, total: 3, percent: 42)),
+                actions: transcriptionActions))),
+            ("transcription-installed-idle", ["en"], AnyView(TranscriptionPane(
+                state: transcription(.installed), actions: transcriptionActions))),
+            ("transcription-errors", ["en", "fi", "es"], AnyView(TranscriptionPane(
+                state: transcription(.notInstalled, failure: .notEnoughSpace(neededBytes: 1_075_073_173), activity: .waitingForModel(count: 1)),
+                actions: transcriptionActions))),
+            ("transcription-checksum", ["en"], AnyView(TranscriptionPane(
+                state: transcription(.notInstalled, failure: .checksum), actions: transcriptionActions))),
+            ("transcription-recording", ["en", "fi", "es"], AnyView(TranscriptionPane(
+                state: transcription(.installed, activity: .pausedWhileRecording), actions: transcriptionActions))),
+            ("transcription-low-power", ["en"], AnyView(TranscriptionPane(
+                state: transcription(.installed, activity: .pausedInLowPowerMode), actions: transcriptionActions))),
             ("shortcuts", ["en", "fi", "es"], AnyView(ShortcutsPane(
                 state: ShortcutsPaneState(bindings: customized), actions: shortcutActions))),
             ("shortcuts-conflict", ["en", "fi"], AnyView(ShortcutsPane(

@@ -37,17 +37,28 @@ public struct PopoverState: Equatable, Sendable {
     public var attention: [AttentionItem]
     public var sessions: [SessionRowState]
     public var shortcuts: Shortcuts
+    /// Recordings wait for transcripts and the speech model is not downloaded.
+    public var needsSpeechModel: Bool
 
     public init(
         status: Status, liveCall: String? = nil, attention: [AttentionItem] = [], sessions: [SessionRowState] = [],
-        shortcuts: Shortcuts = Shortcuts()
+        shortcuts: Shortcuts = Shortcuts(), needsSpeechModel: Bool = false
     ) {
         self.status = status
         self.liveCall = liveCall
         self.attention = attention
         self.sessions = sessions
         self.shortcuts = shortcuts
+        self.needsSpeechModel = needsSpeechModel
     }
+}
+
+/// Where a recording is on its way to a transcript. A recording without one, or with a finished one, shows nothing.
+public enum TranscriptRowState: Equatable, Sendable {
+    case none
+    case waiting
+    case transcribing(percent: Int)
+    case failed
 }
 
 public struct SessionRowState: Equatable, Identifiable, Sendable {
@@ -57,21 +68,34 @@ public struct SessionRowState: Equatable, Identifiable, Sendable {
     /// Nil while the session is being recorded.
     public var duration: TimeInterval?
     public var isInterrupted: Bool
+    public var transcript: TranscriptRowState
 
-    public init(id: Int64, title: String, startedAt: Date, duration: TimeInterval?, isInterrupted: Bool = false) {
+    public init(
+        id: Int64, title: String, startedAt: Date, duration: TimeInterval?, isInterrupted: Bool = false,
+        transcript: TranscriptRowState = .none
+    ) {
         self.id = id
         self.title = title
         self.startedAt = startedAt
         self.duration = duration
         self.isInterrupted = isInterrupted
+        self.transcript = transcript
     }
 
-    public init?(_ session: Session) {
+    /// `progress` is how far the running transcript has come, 0 to 1, when this session is the one being transcribed.
+    public init?(_ session: Session, progress: Double? = nil) {
         guard let id = session.id else { return nil }
+        let transcript: TranscriptRowState
+        switch session.transcriptStatus {
+        case .none, .done: transcript = .none
+        case .pending: transcript = .waiting
+        case .running: transcript = progress.map { .transcribing(percent: Int((min(max($0, 0), 1) * 100).rounded())) } ?? .waiting
+        case .failed: transcript = .failed
+        }
         self.init(
             id: id, title: session.title, startedAt: session.startedAt,
             duration: session.endedAt.map { $0.timeIntervalSince(session.startedAt) },
-            isInterrupted: session.status == .interrupted)
+            isInterrupted: session.status == .interrupted, transcript: transcript)
     }
 }
 
@@ -97,6 +121,9 @@ public struct PopoverActions {
     public var buyLicense: () -> Void
     public var showLicenseSettings: () -> Void
     public var takeScreenshot: () -> Void
+    public var retryTranscript: (Int64) -> Void
+    public var showTranscriptionSettings: () -> Void
+    public var dismissSpeechModelPrompt: () -> Void
 
     public init(
         startNote: @escaping () -> Void, recordLiveCall: @escaping () -> Void, stop: @escaping () -> Void,
@@ -107,7 +134,8 @@ public struct PopoverActions {
         showStorageSetting: @escaping () -> Void, dismiss: @escaping (AttentionItem) -> Void,
         showInFinder: @escaping (Int64) -> Void, rename: @escaping (Int64, String) -> Void,
         delete: @escaping (Int64) -> Void, buyLicense: @escaping () -> Void, showLicenseSettings: @escaping () -> Void,
-        takeScreenshot: @escaping () -> Void
+        takeScreenshot: @escaping () -> Void, retryTranscript: @escaping (Int64) -> Void,
+        showTranscriptionSettings: @escaping () -> Void, dismissSpeechModelPrompt: @escaping () -> Void
     ) {
         self.startNote = startNote
         self.recordLiveCall = recordLiveCall
@@ -130,5 +158,8 @@ public struct PopoverActions {
         self.buyLicense = buyLicense
         self.showLicenseSettings = showLicenseSettings
         self.takeScreenshot = takeScreenshot
+        self.retryTranscript = retryTranscript
+        self.showTranscriptionSettings = showTranscriptionSettings
+        self.dismissSpeechModelPrompt = dismissSpeechModelPrompt
     }
 }

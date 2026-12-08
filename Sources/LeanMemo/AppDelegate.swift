@@ -11,6 +11,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()
     private var coordinator: CaptureCoordinator?
+    private var transcription: TranscriptionService?
     private var library: Library?
     private var hotkeys: GlobalHotKeys?
     private var license: LicenseManager?
@@ -43,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         coordinator.send(.stop)
         Task {
             await coordinator.idle()
+            await transcription?.stop()
             NSApp.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -67,6 +69,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             recordingAllowed: license.status.allowsRecording)
         self.coordinator = coordinator
         observeChanges(of: { license.status.allowsRecording }, apply: { [weak coordinator] in coordinator?.setRecordingAllowed($0) })
+        let modelStore = SpeechModelStore(directory: SpeechModelCatalog.installDirectory(override: settings.modelsPath))
+        let transcription = TranscriptionService(
+            settings: settings, installer: SpeechModelInstaller(store: modelStore), modelStore: modelStore, coordinator: coordinator,
+            workerURL: Bundle.main.url(forAuxiliaryExecutable: "LeanMemoWorker"))
+        self.transcription = transcription
 
         let screenshots = ScreenshotService(
             store: library.store, capturer: ScreenCaptureKitCapturer(), recognizer: VisionTextRecognizer(),
@@ -75,7 +82,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             calendar: .current)
         self.screenshots = screenshots
 
-        let commands = AppCommands(coordinator: coordinator, library: library, settings: settings, screenshots: screenshots) { [weak self] in
+        let commands = AppCommands(
+            coordinator: coordinator, library: library, settings: settings, screenshots: screenshots, transcription: transcription
+        ) { [weak self] in
             self?.showSettings($0)
         }
         let hotkeys = GlobalHotKeys()
@@ -88,7 +97,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             })
         let model = SettingsModel(
             settings: settings, coordinator: coordinator, library: library, commands: commands, hotkeys: hotkeys,
-            openAtLogin: OpenAtLogin(item: SystemLoginItem()), folderChange: folderChange, license: license, flavor: BuildFlavor.current)
+            openAtLogin: OpenAtLogin(item: SystemLoginItem()), folderChange: folderChange, license: license, flavor: BuildFlavor.current,
+            transcription: transcription)
         let meterDriver = MeterDriver(recorder: recorder)
         let artwork = MenuBarArtwork.image(named: "idle", isTemplate: true).map {
             BrandArtwork(appIcon: Image(nsImage: NSApp.applicationIconImage), symbol: Image(nsImage: $0))
@@ -98,8 +108,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsModel = model
         brandArtwork = artwork
         let popover = PopoverController(
-            coordinator: coordinator, store: library.store, model: model, meterDriver: meterDriver, artwork: artwork,
-            actions: commands.popoverActions)
+            coordinator: coordinator, store: library.store, model: model, transcription: transcription, meterDriver: meterDriver,
+            artwork: artwork, actions: commands.popoverActions)
         let statusItem = StatusItemController(coordinator: coordinator, commands: commands) { popover.toggle(relativeTo: $0) }
         let overlay = OverlayController(
             coordinator: coordinator, settings: settings, commands: commands, meterDriver: meterDriver,
@@ -118,10 +128,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popoverController = popover
         statusItemController = statusItem
         overlayController = overlay
-        library.onChange = { [weak coordinator, weak popover, weak screenshots] store in
+        library.onChange = { [weak coordinator, weak popover, weak screenshots, weak transcription] store in
             coordinator?.setStore(store)
             popover?.setStore(store)
             screenshots?.setStore(store)
+            transcription?.libraryChanged(store)
         }
         settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: UserDefaults.standard, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.settingsDidChange() }
@@ -131,6 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         processMonitor = monitor
         coordinator.start()
         screenshots.start()
+        transcription.start(store: library.store)
         monitor.start()
         model.settingsChanged()
         scheduleRetention(coordinator)

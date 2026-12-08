@@ -67,6 +67,16 @@ public struct Segment: Codable, FetchableRecord, MutablePersistableRecord, Senda
     public var text: String
     public var language: String?
 
+    public init(id: Int64? = nil, sessionID: Int64, track: Track, startMs: Int, endMs: Int, text: String, language: String?) {
+        self.id = id
+        self.sessionID = sessionID
+        self.track = track
+        self.startMs = startMs
+        self.endMs = endMs
+        self.text = text
+        self.language = language
+    }
+
     public mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID
     }

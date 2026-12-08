@@ -163,6 +163,18 @@ import Testing
         }
     }
 
+    @Test func removeAudioStopsWaitingForATranscriptButKeepsAFinishedOne() throws {
+        try withStore { store, _ in
+            for (status, expected) in [(Session.TranscriptStatus.pending, Session.TranscriptStatus.none), (.failed, .none), (.done, .done)] {
+                let id = try #require(try create(store).id)
+                try store.setAudioFile("gone.m4a", for: id)
+                try store.setTranscriptStatus(status, for: id)
+                try store.removeAudio(for: id)
+                #expect(try store.session(id: id)?.transcriptStatus == expected)
+            }
+        }
+    }
+
     @Test func dayQueryBoundaries() throws {
         try withStore { store, _ in
             let midnight = utcCalendar.startOfDay(for: date())

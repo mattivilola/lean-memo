@@ -12,6 +12,7 @@ final class AppCommands {
     private let library: Library
     private let settings: AppSettings
     private let screenshots: ScreenshotService
+    private let transcription: TranscriptionService
     private let presentSettings: (SettingsPane?) -> Void
 
     private static let checkoutURL = URL(string: "https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH")
@@ -21,12 +22,14 @@ final class AppCommands {
 
     init(
         coordinator: CaptureCoordinator, library: Library, settings: AppSettings, screenshots: ScreenshotService,
+        transcription: TranscriptionService,
         presentSettings: @escaping (SettingsPane?) -> Void
     ) {
         self.coordinator = coordinator
         self.library = library
         self.settings = settings
         self.screenshots = screenshots
+        self.transcription = transcription
         self.presentSettings = presentSettings
     }
 
@@ -156,7 +159,10 @@ final class AppCommands {
             delete: { [self] in delete(sessionID: $0) },
             buyLicense: { [self] in buyLicense() },
             showLicenseSettings: { [self] in showSettings(.license) },
-            takeScreenshot: { [self] in takeScreenshot() })
+            takeScreenshot: { [self] in takeScreenshot() },
+            retryTranscript: { [transcription] in transcription.retry(sessionID: $0) },
+            showTranscriptionSettings: { [self] in showSettings(.transcription) },
+            dismissSpeechModelPrompt: { [transcription] in transcription.dismissModelPrompt() })
     }
 
     var bannerActions: BannerActions {

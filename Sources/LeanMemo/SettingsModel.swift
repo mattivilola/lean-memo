@@ -41,12 +41,14 @@ final class SettingsModel {
     @ObservationIgnored private let license: LicenseManager
     @ObservationIgnored private let flavor: BuildFlavor
     @ObservationIgnored private let storage: StorageModel
+    @ObservationIgnored private let transcription: TranscriptionService
     @ObservationIgnored private var isRecordingShortcut = false
     @ObservationIgnored private let catalog = MeetingAppCatalog.standard
 
     init(
         settings: AppSettings, coordinator: CaptureCoordinator, library: Library, commands: AppCommands, hotkeys: GlobalHotKeys,
-        openAtLogin: OpenAtLogin, folderChange: FolderChange, license: LicenseManager, flavor: BuildFlavor
+        openAtLogin: OpenAtLogin, folderChange: FolderChange, license: LicenseManager, flavor: BuildFlavor,
+        transcription: TranscriptionService
     ) {
         self.settings = settings
         self.coordinator = coordinator
@@ -58,6 +60,7 @@ final class SettingsModel {
         self.license = license
         self.flavor = flavor
         storage = StorageModel(library: library)
+        self.transcription = transcription
     }
 
     /// Call after any change to the settings: the shortcuts are registered again and the views update.
@@ -139,6 +142,23 @@ final class SettingsModel {
             setConsentLanguage: { [settings] in settings.consentLineLanguage = $0 },
             setCustomConsentLine: { [settings] in settings.customConsentLine = $0.isEmpty ? nil : $0 },
             copyConsentLine: { [commands] in commands.copyConsentLine() })
+    }
+
+    var transcriptionState: TranscriptionPaneState {
+        _ = revision
+        let installer = transcription.installer
+        return TranscriptionPaneState(
+            modelName: installer.displayName, modelBytes: installer.totalBytes, model: installer.status, failure: installer.failure,
+            language: settings.transcriptionLanguage, vocabulary: settings.transcriptionVocabulary, activity: transcription.activity)
+    }
+
+    var transcriptionActions: TranscriptionPaneActions {
+        TranscriptionPaneActions(
+            download: { [transcription] in transcription.installer.download() },
+            cancelDownload: { [transcription] in transcription.installer.cancel() },
+            deleteModel: { [transcription] in transcription.installer.delete() },
+            setLanguage: { [settings] in settings.transcriptionLanguage = $0 },
+            setVocabulary: { [settings] in settings.transcriptionVocabulary = $0 })
     }
 
     var storageState: StoragePaneState {

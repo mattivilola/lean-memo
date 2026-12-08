@@ -31,6 +31,7 @@ script/build_whisper.sh
 swift package "${SPM[@]}" resolve
 if [[ "$MODE" == --test ]]; then swift test "${SPM[@]}" "$@"; exit; fi
 swift build "${SPM[@]}" -c release --product "$PRODUCT"
+swift build "${SPM[@]}" -c release --product LeanMemoWorker
 python3 script/package_app.py
 case "$MODE" in
   --build-only) ;;
