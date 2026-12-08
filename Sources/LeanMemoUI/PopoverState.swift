@@ -12,6 +12,8 @@ public struct PopoverState: Equatable, Sendable {
         /// `app` is nil for a note.
         case recording(app: String?, isMicrophoneMuted: Bool)
         case paused
+        /// The official build has no licence yet: nothing can be recorded.
+        case unlicensed
     }
 
     /// Display strings for the global shortcuts, shown in tooltips.
@@ -89,6 +91,8 @@ public struct PopoverActions {
     public var showInFinder: (Int64) -> Void
     public var rename: (Int64, String) -> Void
     public var delete: (Int64) -> Void
+    public var buyLicense: () -> Void
+    public var showLicenseSettings: () -> Void
 
     public init(
         startNote: @escaping () -> Void, recordLiveCall: @escaping () -> Void, stop: @escaping () -> Void,
@@ -97,7 +101,7 @@ public struct PopoverActions {
         openRecordingsFolder: @escaping () -> Void, openPrivacySettings: @escaping (AttentionItem) -> Void,
         showSettings: @escaping () -> Void, showFolderSetting: @escaping () -> Void, dismiss: @escaping (AttentionItem) -> Void,
         showInFinder: @escaping (Int64) -> Void, rename: @escaping (Int64, String) -> Void,
-        delete: @escaping (Int64) -> Void
+        delete: @escaping (Int64) -> Void, buyLicense: @escaping () -> Void, showLicenseSettings: @escaping () -> Void
     ) {
         self.startNote = startNote
         self.recordLiveCall = recordLiveCall
@@ -116,5 +120,7 @@ public struct PopoverActions {
         self.showInFinder = showInFinder
         self.rename = rename
         self.delete = delete
+        self.buyLicense = buyLicense
+        self.showLicenseSettings = showLicenseSettings
     }
 }

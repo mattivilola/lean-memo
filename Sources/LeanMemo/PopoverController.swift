@@ -66,13 +66,13 @@ private struct PopoverHost: View {
         let status: PopoverState.Status
         switch coordinator.phase {
         case .disabled: status = .disabled
-        case .idle: status = .idle(autoRecord: model.autoRecordMeetings)
+        case .idle: status = coordinator.recordingAllowed ? .idle(autoRecord: model.autoRecordMeetings) : .unlicensed
         case .countdown(let meeting, _): status = .detected(app: meeting.appName)
         case .recording(let capture): status = .recording(app: capture.origin.appName, isMicrophoneMuted: capture.isMicMuted)
         case .paused: status = .paused
         }
         var liveCall: String?
-        if case .idle = coordinator.phase { liveCall = coordinator.liveMeeting?.appName }
+        if case .idle = coordinator.phase, coordinator.recordingAllowed { liveCall = coordinator.liveMeeting?.appName }
         return PopoverState(
             status: status, liveCall: liveCall, attention: AttentionItem.allCases.filter(coordinator.attention.contains),
             sessions: today.rows, shortcuts: model.popoverShortcuts)

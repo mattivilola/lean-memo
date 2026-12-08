@@ -32,6 +32,15 @@ public enum NetworkDestination: CaseIterable, Sendable {
         }
     }
 
+    /// The destinations a build of this flavour can contact. The licence check exists only in the official build.
+    public static func used(by flavor: BuildFlavor) -> [NetworkDestination] {
+        allCases.filter { destination in
+            switch destination {
+            case .polarLicensing: flavor == .official
+            }
+        }
+    }
+
     public func url(path: String) -> URL? {
         var components = URLComponents()
         components.scheme = "https"

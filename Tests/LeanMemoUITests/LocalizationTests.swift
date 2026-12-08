@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import Foundation
+import LeanMemoCore
 import Testing
 @testable import LeanMemoUI
 
@@ -58,6 +59,17 @@ import Testing
             }
         }
         #expect(checked > 40)
+    }
+
+    @Test func everyNetworkDestinationFactHasAString() throws {
+        for language in Self.languages {
+            let strings = try table(language)
+            for destination in NetworkDestination.allCases {
+                for key in [destination.purposeKey, destination.triggerKey, destination.sentKey] {
+                    #expect(strings[key] != nil, "\(language): missing key \(key)")
+                }
+            }
+        }
     }
 
     private static func placeholders(in string: String) -> [String] {

@@ -84,7 +84,7 @@ private final class Harness {
 
     let zoom = AudioClient(pid: 1, bundleID: "us.zoom.xos")
 
-    init(storeAvailable: Bool = true) throws {
+    init(storeAvailable: Bool = true, recordingAllowed: Bool = true) throws {
         root = try makeTemporaryDirectory()
         defaults = try #require(UserDefaults(suiteName: defaultsName))
         settings = AppSettings(defaults: defaults)
@@ -93,7 +93,8 @@ private final class Harness {
         coordinator = CaptureCoordinator(
             store: storeAvailable ? store : nil, settings: settings, recorder: recorder, scheduler: scheduler,
             now: { clock.current }, calendar: utcCalendar, ownBundleID: AppIdentity.bundleIdentifier,
-            noteTitle: "Note", freeSpace: { [unowned self] _ in self.freeBytes }
+            noteTitle: "Note", freeSpace: { [unowned self] _ in self.freeBytes },
+            recordingAllowed: recordingAllowed
         )
     }
 
@@ -130,8 +131,8 @@ private final class Harness {
 }
 
 @MainActor
-private func withHarness(_ body: (Harness) async throws -> Void) async throws {
-    let harness = try Harness()
+private func withHarness(recordingAllowed: Bool = true, _ body: (Harness) async throws -> Void) async throws {
+    let harness = try Harness(recordingAllowed: recordingAllowed)
     defer { harness.cleanUp() }
     try await body(harness)
 }
@@ -529,6 +530,120 @@ private func withHarness(_ body: (Harness) async throws -> Void) async throws {
                 return
             }
             #expect(meeting.appName == "Zoom")
+        }
+    }
+}
+
+/// The licence gate: when recording is not allowed nothing starts, and a change never interrupts a running recording.
+@MainActor
+@Suite struct CaptureCoordinatorLicenceTests {
+    @Test func aDetectedCallShowsNoBannerAndRecordsNothing() async throws {
+        try await withHarness(recordingAllowed: false) { h in
+            h.detectCall()
+            #expect(h.coordinator.phase == .idle)
+            #expect(h.coordinator.banner == nil)
+            #expect(h.coordinator.liveMeeting?.appName == "Zoom")
+            #expect(h.scheduler.timers[.countdown] == nil)
+            await h.settle()
+            #expect(h.recorder.calls.isEmpty)
+            #expect(h.sessions().isEmpty)
+        }
+    }
+
+    @Test func startNoteAndTheLiveCallButtonDoNothing() async throws {
+        try await withHarness(recordingAllowed: false) { h in
+            h.coordinator.send(.startNote)
+            h.detectCall()
+            h.coordinator.send(.recordLiveMeeting)
+            await h.settle()
+            #expect(h.coordinator.phase == .idle)
+            #expect(h.recorder.calls.isEmpty)
+            #expect(h.sessions().isEmpty)
+        }
+    }
+
+    @Test func theIndicatorShowsTheDisabledArtworkWhileIdle() async throws {
+        try await withHarness(recordingAllowed: false) { h in
+            #expect(h.coordinator.indicator == .disabled)
+            h.coordinator.setRecordingAllowed(true)
+            #expect(h.coordinator.indicator == .idle)
+        }
+    }
+
+    @Test func becomingLicensedTakesEffectAtOnce() async throws {
+        try await withHarness(recordingAllowed: false) { h in
+            h.coordinator.setRecordingAllowed(true)
+            h.coordinator.send(.startNote)
+            await h.settle()
+            #expect(h.coordinator.indicator == .recording)
+            #expect(h.recorder.calls == ["start"])
+        }
+    }
+
+    @Test func becomingLicensedOffersACallThatIsAlreadyLive() async throws {
+        try await withHarness(recordingAllowed: false) { h in
+            h.detectCall()
+            #expect(h.coordinator.banner == nil)
+            h.coordinator.setRecordingAllowed(true)
+            guard case .countdown = h.coordinator.phase else {
+                Issue.record("expected a countdown, got \(h.coordinator.phase)")
+                return
+            }
+            #expect(h.coordinator.banner != nil)
+        }
+    }
+
+    @Test func theLicenceBeingRemovedWhileIdleStopsDetectionAndStartNote() async throws {
+        try await withHarness { h in
+            h.coordinator.setRecordingAllowed(false)
+            #expect(h.coordinator.indicator == .disabled)
+            h.detectCall()
+            #expect(h.coordinator.phase == .idle)
+            #expect(h.coordinator.banner == nil)
+            h.coordinator.send(.startNote)
+            await h.settle()
+            #expect(h.recorder.calls.isEmpty)
+        }
+    }
+
+    @Test func theLicenceBeingRemovedCancelsACountdown() async throws {
+        try await withHarness { h in
+            h.detectCall()
+            h.coordinator.setRecordingAllowed(false)
+            #expect(h.coordinator.phase == .idle)
+            #expect(h.coordinator.banner == nil)
+            #expect(h.scheduler.timers[.countdown] == nil)
+            await h.settle()
+            #expect(h.recorder.calls.isEmpty)
+        }
+    }
+
+    @Test func aRunningRecordingIsNeverInterrupted() async throws {
+        try await withHarness { h in
+            h.coordinator.send(.startNote)
+            await h.settle()
+            h.coordinator.setRecordingAllowed(false)
+            #expect(h.coordinator.indicator == .recording)
+            h.coordinator.send(.pause)
+            await h.settle()
+            #expect(h.coordinator.indicator == .paused)
+            h.coordinator.send(.resume)
+            h.coordinator.send(.stop)
+            await h.settle()
+            #expect(h.recorder.calls == ["start", "pause", "resume", "stop"])
+            #expect(h.sessions().first?.status == .done)
+            #expect(h.coordinator.indicator == .disabled)
+        }
+    }
+
+    @Test func recordedSessionsStayInTheStore() async throws {
+        try await withHarness { h in
+            h.coordinator.send(.startNote)
+            await h.settle()
+            h.coordinator.send(.stop)
+            await h.settle()
+            h.coordinator.setRecordingAllowed(false)
+            #expect(h.sessions().count == 1)
         }
     }
 }

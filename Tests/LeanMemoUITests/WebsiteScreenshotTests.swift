@@ -15,7 +15,7 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
     private let popoverActions = PopoverActions(
         startNote: {}, recordLiveCall: {}, stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, turnOn: {}, turnOff: {},
         quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {}, dismiss: { _ in },
-        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in })
+        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in }, buyLicense: {}, showLicenseSettings: {})
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
     private let meter = LiveMeter(elapsed: 754, microphoneLevel: 0.35, systemLevel: 0.2)
@@ -54,6 +54,24 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
         try render(
             LaunchNoticeView(state: LaunchNoticeState(isEnabled: true, showsPointer: true, pointerOffset: 70), dismiss: {}, animatesAppearance: false),
             as: "launch-notice", scheme: .dark)
+    }
+
+    /// The Privacy pane of the official build, which is the one that lists the licence check.
+    @Test func renderPrivacyPane() throws {
+        let pane = PrivacyPane(
+            state: PrivacyPaneState(
+                microphone: .allowed, systemAudio: .unknown, folderPath: "/Users/anna/Library/Application Support/Lean Memo",
+                destinations: NetworkDestination.used(by: .official)),
+            actions: PrivacyPaneActions(openMicrophoneSettings: {}, openSystemAudioSettings: {}, appeared: {}))
+        for scheme in [ColorScheme.light, .dark] {
+            let framed = pane
+                .background(Color(nsColor: .windowBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.12), lineWidth: 1))
+                .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
+                .padding(40)
+            try render(framed, as: "privacy-pane-\(scheme == .dark ? "dark" : "light")", scheme: scheme)
+        }
     }
 
     private func render(_ view: some View, as name: String, scheme: ColorScheme) throws {

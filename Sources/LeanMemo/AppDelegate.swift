@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var coordinator: CaptureCoordinator?
     private var library: Library?
     private var hotkeys: GlobalHotKeys?
+    private var license: LicenseManager?
     private var settingsModel: SettingsModel?
     private var settingsWindow: SettingsWindowController?
     private var brandArtwork: BrandArtwork?
@@ -49,6 +50,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let root = settings.storageRootPath.map { URL(filePath: $0, directoryHint: .isDirectory) } ?? StorageLocation.defaultRoot
         let library = Library(root: root)
         library.open(at: root)
+        let license = LicenseManager(
+            flavor: BuildFlavor.current, store: KeychainLicenseStore(), client: PolarLicenseClient(http: AllowListedHTTPClient()))
+        self.license = license
         let recorder = RecorderAdapter { [weak self] event in
             switch event {
             case .failed: self?.coordinator?.recorderFailed()
@@ -57,8 +61,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let coordinator = CaptureCoordinator(
             store: library.store, settings: settings, recorder: recorder, scheduler: TimerScheduler(), now: { .now }, calendar: .current,
-            ownBundleID: AppIdentity.bundleIdentifier, noteTitle: L10n.string("note.title"), freeSpace: Self.freeSpace)
+            ownBundleID: AppIdentity.bundleIdentifier, noteTitle: L10n.string("note.title"), freeSpace: Self.freeSpace,
+            recordingAllowed: license.status.allowsRecording)
         self.coordinator = coordinator
+        observeChanges(of: { license.status.allowsRecording }, apply: { [weak coordinator] in coordinator?.setRecordingAllowed($0) })
 
         let commands = AppCommands(coordinator: coordinator, library: library, settings: settings) { [weak self] in self?.showSettings($0) }
         let hotkeys = GlobalHotKeys()
@@ -68,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settle: { [unowned coordinator] in await coordinator.idle() })
         let model = SettingsModel(
             settings: settings, coordinator: coordinator, library: library, commands: commands, hotkeys: hotkeys,
-            openAtLogin: OpenAtLogin(item: SystemLoginItem()), folderChange: folderChange)
+            openAtLogin: OpenAtLogin(item: SystemLoginItem()), folderChange: folderChange, license: license, flavor: BuildFlavor.current)
         let meterDriver = MeterDriver(recorder: recorder)
         let artwork = MenuBarArtwork.image(named: "idle", isTemplate: true).map {
             BrandArtwork(appIcon: Image(nsImage: NSApp.applicationIconImage), symbol: Image(nsImage: $0))

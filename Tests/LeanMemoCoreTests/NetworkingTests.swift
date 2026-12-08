@@ -64,6 +64,11 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         #expect(NetworkDestination.polarLicensing.url(path: "/v1/x")?.absoluteString == "https://api.polar.sh/v1/x")
     }
 
+    @Test func onlyTheOfficialBuildContactsPolar() {
+        #expect(NetworkDestination.used(by: .official) == [.polarLicensing])
+        #expect(NetworkDestination.used(by: .community).isEmpty)
+    }
+
     @Test func allowsOnlyHTTPSOnAListedHost() throws {
         #expect(NetworkDestination.allows(URL(string: "https://api.polar.sh/v1/x")))
         #expect(NetworkDestination.allows(URL(string: "HTTPS://API.POLAR.SH/v1/x")))

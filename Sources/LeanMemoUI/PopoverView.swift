@@ -72,6 +72,22 @@ public struct PopoverView: View {
         case .disabled:
             Button(t("action.turnOn"), action: actions.turnOn)
                 .buttonStyle(ProminentButtonStyle(fill: BrandColor.accent))
+        case .unlicensed:
+            licenseActions
+        }
+    }
+
+    private var licenseActions: some View {
+        VStack(spacing: 8) {
+            Button(t("action.buy"), action: actions.buyLicense)
+                .buttonStyle(ProminentButtonStyle(fill: BrandColor.accent))
+            Button(action: actions.showLicenseSettings) { Text(t("action.enterKey")).frame(maxWidth: .infinity, maxHeight: .infinity) }
+                .secondaryButton()
+                .controlSize(.large)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(t("license.terms"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -190,6 +206,7 @@ private struct StatusHeader: View {
         case .recording(_, true): t("status.recordingMuted")
         case .recording(let app, false): t("status.recording", app ?? t("note.title"))
         case .paused: t("status.paused")
+        case .unlicensed: t("status.unlicensed")
         }
     }
 }
@@ -206,8 +223,10 @@ private struct StateDot: View {
     }
 
     private var isDisabled: Bool {
-        if case .disabled = status { return true }
-        return false
+        switch status {
+        case .disabled, .unlicensed: true
+        default: false
+        }
     }
 
     @ViewBuilder private var badge: some View {
@@ -219,7 +238,7 @@ private struct StateDot: View {
                 .background(ring, in: Circle()).padding(2)
         case .paused:
             RecordingBadge(diameter: 10, color: BrandColor.paused, ring: ring)
-        case .idle, .detected, .disabled:
+        case .idle, .detected, .disabled, .unlicensed:
             EmptyView()
         }
     }

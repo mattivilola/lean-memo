@@ -14,7 +14,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
     private let noActions = PopoverActions(
         startNote: {}, recordLiveCall: {}, stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, turnOn: {}, turnOff: {},
         quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {}, dismiss: { _ in },
-        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in })
+        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in }, buyLicense: {}, showLicenseSettings: {})
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
 
@@ -46,6 +46,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("paused", state(.paused, sessions: sessions)),
             ("disabled", state(.disabled)),
             ("empty", state(.idle(autoRecord: true), sessions: [])),
+            ("unlicensed", state(.unlicensed)),
         ]
         let items: [(String, AttentionItem)] = [
             ("microphone", .microphonePermission), ("system-audio", .systemAudioSilent), ("failed", .recordingFailed),
@@ -62,7 +63,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
                 try render(PopoverView(state: state, actions: noActions, meter: meter), as: "popover-\(name)", scheme: scheme, language: "en")
             }
         }
-        for name in ["recording", "muted"] {
+        for name in ["recording", "muted", "unlicensed"] {
             let translated = try #require(popoverCases().first { $0.name == name })
             for language in ["fi", "es"] {
                 for scheme in [ColorScheme.light, .dark] {
@@ -132,7 +133,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         let shortcutActions = ShortcutsPaneActions(setHotkey: { _, _ in nil }, setRecording: { _ in }, restoreDefaults: {})
         var customized = Hotkey.defaults
         customized[.pause] = Hotkey(keyCode: 49, modifiers: [.control, .option, .command])
-        return [
+        return licenseCases() + privacyCases() + [
             ("general", ["en", "fi", "es"], AnyView(GeneralPane(
                 state: GeneralPaneState(isEnabled: true, openAtLogin: login, recordingPill: .automatic), actions: general))),
             ("general-approval", ["en"], AnyView(GeneralPane(
@@ -150,6 +151,52 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("about", ["en", "fi", "es"], AnyView(AboutPane(
                 state: AboutPaneState(version: "0.1.0", build: nil, acknowledgements: "Acknowledgements"),
                 actions: AboutPaneActions(openWebsite: {}, openSourceCode: {})))),
+        ]
+    }
+
+    private func licenseCases() -> [(name: String, languages: [String], view: AnyView)] {
+        let actions = LicensePaneActions(
+            activate: { _ in }, buy: {}, openLicenseFile: {}, check: {}, manageDevices: {}, buyOfficialBuild: {}, appeared: {})
+        let activatedAt = Date(timeIntervalSince1970: 1_796_731_200)
+        func pane(_ state: LicensePaneState, key: String = "") -> AnyView {
+            AnyView(LicensePane(state: state, actions: actions, key: key))
+        }
+        let failures: [(String, LicensePaneState.Failure)] = [
+            ("key-not-found", .keyNotFound), ("refused", .activationRefused), ("offline", .offline), ("unexpected", .unexpected(status: 500)),
+            ("invalid-file", .invalidFile), ("not-saved", .notSaved),
+        ]
+        let key = LicensePaneState.Form.key(maskedKey: "LMEMO-…C3D4", activatedAt: activatedAt)
+        return [
+            ("license-unlicensed", ["en", "fi", "es"], pane(LicensePaneState(form: .unlicensed))),
+            ("license-unlicensed-typed", ["en"], pane(LicensePaneState(form: .unlicensed), key: "LMEMO-8F2A-91C0-77D1-C3D4")),
+            ("license-busy", ["en"], pane(LicensePaneState(form: .unlicensed, isBusy: true), key: "LMEMO-8F2A-91C0-77D1-C3D4")),
+            ("license-revoked", ["en"], pane(LicensePaneState(form: .unlicensed, message: .revoked))),
+            ("license-key", ["en", "fi", "es"], pane(LicensePaneState(form: key))),
+            ("license-key-activated", ["en"], pane(LicensePaneState(form: key, message: .activated))),
+            ("license-key-checking", ["en"], pane(LicensePaneState(form: key, isBusy: true))),
+            ("license-key-valid", ["en"], pane(LicensePaneState(form: key, message: .stillValid))),
+            ("license-key-offline", ["en"], pane(LicensePaneState(form: key, message: .failed(.offline)))),
+            ("license-file", ["en", "fi", "es"], pane(LicensePaneState(form: .file(licenseID: "LM-2026-0042", email: "anna@example.com")))),
+            ("license-community", ["en", "fi", "es"], pane(LicensePaneState(form: .community))),
+        ] + failures.map { name, failure in
+            ("license-\(name)", ["en"], pane(LicensePaneState(form: .unlicensed, message: .failed(failure)), key: "LMEMO-8F2A-91C0"))
+        }
+    }
+
+    private func privacyCases() -> [(name: String, languages: [String], view: AnyView)] {
+        let actions = PrivacyPaneActions(openMicrophoneSettings: {}, openSystemAudioSettings: {}, appeared: {})
+        func pane(microphone: PermissionStatus, destinations: [NetworkDestination]) -> AnyView {
+            AnyView(PrivacyPane(
+                state: PrivacyPaneState(
+                    microphone: microphone, systemAudio: .unknown, folderPath: "/Users/anna/Library/Application Support/Lean Memo",
+                    destinations: destinations),
+                actions: actions))
+        }
+        return [
+            ("privacy", ["en", "fi", "es"], pane(microphone: .allowed, destinations: NetworkDestination.used(by: .official))),
+            ("privacy-denied", ["en"], pane(microphone: .denied, destinations: NetworkDestination.used(by: .official))),
+            ("privacy-not-asked", ["en"], pane(microphone: .notAsked, destinations: NetworkDestination.used(by: .official))),
+            ("privacy-community", ["en", "fi", "es"], pane(microphone: .allowed, destinations: NetworkDestination.used(by: .community))),
         ]
     }
 
