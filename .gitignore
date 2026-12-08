@@ -1,0 +1,23 @@
+# Build output
+.build/
+.swiftpm/
+dist/
+DerivedData/
+
+# Working material that is not part of the published source
+/internal/
+
+# Local tooling and caches
+.cache/
+__pycache__/
+.claude/
+.codex/
+.DS_Store
+
+# Secrets and signing material must never be committed
+.env
+.env.local
+*.p12
+*.p8
+*.key
+release/*private*
