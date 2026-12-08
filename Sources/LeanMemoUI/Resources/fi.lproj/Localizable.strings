@@ -140,3 +140,18 @@
 "launch.title" = "Lean Memo on käynnissä";
 "launch.subtitle" = "Löydät sen täältä valikkoriviltä.";
 "launch.subtitle.off" = "Se on pois päältä. Kytke se päälle napsauttamalla kuvaketta.";
+
+/* Updates and what's new */
+"menu.checkForUpdates" = "Tarkista päivitykset…";
+"updates.available" = "Lean Memo %@ on saatavilla";
+"updates.install" = "Päivitä…";
+"general.updates" = "Tarkista päivitykset automaattisesti";
+"general.updates.unavailable" = "Automaattiset päivitykset kuuluvat virallisen version mukana.";
+"about.whatsNew" = "Uutta";
+"whatsNew.title" = "Uutta Lean Memossa";
+"whatsNew.version" = "Versio %@";
+"whatsNew.current" = "Tämä on käyttämäsi versio";
+"whatsNew.empty" = "Tälle versiolle ei ole julkaisutietoja.";
+"network.update.purpose" = "Päivitysten tarkistus ja lataus";
+"network.update.trigger" = "Kerran päivässä sekä kun valitset Tarkista päivitykset. Voidaan poistaa käytöstä.";
+"network.update.sent" = "Ei mitään sinusta. GitHub näkee IP-osoitteesi ja sovelluksen version.";

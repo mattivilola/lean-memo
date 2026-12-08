@@ -21,6 +21,7 @@ public struct PopoverView: View {
     public var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 12) {
+                if let version = state.updates.availableVersion { UpdateRow(version: version, actions: actions) }
                 StatusHeader(status: state.status, meter: meter)
                 primaryAction
                 if isRecordingOrPaused {
@@ -127,6 +128,8 @@ public struct PopoverView: View {
             Menu {
                 Button(t("menu.settings"), action: actions.showSettings)
                     .keyboardShortcut(",")
+                Button(t("menu.checkForUpdates"), action: actions.checkForUpdates)
+                    .disabled(!state.updates.canCheck)
                 Divider()
                 if case .disabled = state.status {
                     Button(t("footer.turnOn"), action: actions.turnOn)
@@ -148,6 +151,33 @@ public struct PopoverView: View {
         .font(.callout)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+}
+
+// MARK: - Update
+
+private struct UpdateRow: View {
+    let version: String
+    let actions: PopoverActions
+    private let t = Strings()
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.down.circle.fill")
+                .foregroundStyle(BrandColor.accent)
+                .accessibilityHidden(true)
+            Text(t("updates.available", version))
+                .font(.callout)
+                .lineLimit(2)
+            Spacer(minLength: 8)
+            Button(t("updates.install"), action: actions.checkForUpdates)
+                .secondaryButton()
+                .controlSize(.small)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .contain)
     }
 }
 

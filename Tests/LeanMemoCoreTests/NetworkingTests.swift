@@ -58,8 +58,9 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     private let client = AllowListedHTTPClient(protocolClasses: [StubURLProtocol.self])
 
-    @Test func theListHoldsExactlyPolar() {
-        #expect(NetworkDestination.allCases == [.polarLicensing])
+    @Test func theListHoldsExactlyPolarAndTheUpdateHosts() {
+        #expect(NetworkDestination.allCases == [.polarLicensing, .githubReleases, .githubReleaseAssets])
+        #expect(NetworkDestination.allCases.map(\.host) == ["api.polar.sh", "github.com", "release-assets.githubusercontent.com"])
         #expect(NetworkDestination.polarLicensing.host == "api.polar.sh")
         #expect(NetworkDestination.polarLicensing.url(path: "/v1/x")?.absoluteString == "https://api.polar.sh/v1/x")
     }

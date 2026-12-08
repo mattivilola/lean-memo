@@ -40,3 +40,14 @@ bundle until you quit Lean Memo, so a recording is never interrupted by a build.
 `make build` makes a community build: it has no licence check and needs no licence. The official build, which ILO
 Applications signs and sells, enforces the licence. Add `OFFICIAL=1` to build, run or test that flavour, for example
 `make test OFFICIAL=1`. Changing the flag rebuilds the affected modules without a manual clean.
+
+## Updates and releases
+
+The app links [Sparkle](https://sparkle-project.org) in every build, but only the official build (`OFFICIAL=1`)
+starts it: the official bundle carries the update feed and the public key that verifies updates, a community build
+carries neither and has no updater. The packaging step embeds `Sparkle.framework` and signs it, its helpers and any
+other helper executable inside the bundle with the same identity as the app.
+
+`CHANGELOG.md` is copied into the bundle and shown in the app as What's New. `make test` also runs
+`script/test_release.py`, which tests the release scripts without network, Keychain or notary service. Making and
+publishing a release is described in [RELEASING.md](RELEASING.md).

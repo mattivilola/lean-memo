@@ -23,6 +23,7 @@ jobs:
         run: |
           python3 -m py_compile script/*.py
           bash -n script/*.sh
+          python3 script/test_release.py
       - name: Test
         run: ./script/build_and_run.sh --test
       - name: Build app

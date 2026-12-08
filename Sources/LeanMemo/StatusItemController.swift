@@ -13,6 +13,7 @@ final class StatusItemController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let coordinator: CaptureCoordinator
     private let commands: AppCommands
+    private let updates: Updates
     private let togglePopover: (NSStatusBarButton) -> Void
     private var frameTimer: Timer?
     private var appearanceObservation: NSKeyValueObservation?
@@ -21,9 +22,10 @@ final class StatusItemController: NSObject {
     /// Called when the item may have appeared on or disappeared from the screen.
     var onVisibilityChange: () -> Void = {}
 
-    init(coordinator: CaptureCoordinator, commands: AppCommands, togglePopover: @escaping (NSStatusBarButton) -> Void) {
+    init(coordinator: CaptureCoordinator, commands: AppCommands, updates: Updates, togglePopover: @escaping (NSStatusBarButton) -> Void) {
         self.coordinator = coordinator
         self.commands = commands
+        self.updates = updates
         self.togglePopover = togglePopover
         super.init()
         guard let button = statusItem.button else { return }
@@ -36,7 +38,7 @@ final class StatusItemController: NSObject {
             MainActor.assumeIsolated { self?.render() }
         }
         observeSystem()
-        observeChanges(of: { [coordinator] in (coordinator.indicator, coordinator.phase) }, apply: { [weak self] _ in self?.render() })
+        observeChanges(of: { [coordinator, updates] in (coordinator.indicator, coordinator.phase, updates.availableVersion) }, apply: { [weak self] _ in self?.render() })
     }
 
     isolated deinit {
@@ -67,7 +69,8 @@ final class StatusItemController: NSObject {
         frameTimer = nil
         button.layer?.removeAnimation(forKey: Self.pulseKey)
         let state = coordinator.indicator
-        let description = Self.description(of: state)
+        var description = Self.description(of: state)
+        if let version = updates.availableVersion { description += ". " + L10n.string("updates.available", version) }
         button.setAccessibilityValue(description)
         button.toolTip = "\(AppIdentity.displayName): \(description)"
         let suffix = isDark ? "-on-dark" : ""
@@ -206,6 +209,7 @@ final class StatusItemController: NSObject {
         add(L10n.string("footer.openFolder"), enabled: true, to: menu) { [commands] in commands.openRecordingsFolder() }
         add(L10n.string("menu.settings"), enabled: true, to: menu, keyEquivalent: ",") { [commands] in commands.showSettings() }
         add(L10n.string("menu.about"), enabled: true, to: menu) { [commands] in commands.showAbout() }
+        add(L10n.string("menu.checkForUpdates"), enabled: updates.isAvailable, to: menu) { [commands] in commands.checkForUpdates() }
         menu.addItem(.separator())
         add(L10n.string("footer.quit"), enabled: true, to: menu) { [commands] in commands.quit() }
         return menu

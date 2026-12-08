@@ -140,3 +140,18 @@
 "launch.title" = "Lean Memo is running";
 "launch.subtitle" = "It lives here in the menu bar.";
 "launch.subtitle.off" = "It is switched off. Click the icon to turn it on.";
+
+/* Updates and what's new */
+"menu.checkForUpdates" = "Check for Updates…";
+"updates.available" = "Lean Memo %@ is available";
+"updates.install" = "Update…";
+"general.updates" = "Check for updates automatically";
+"general.updates.unavailable" = "Automatic updates come with the official build.";
+"about.whatsNew" = "What’s New";
+"whatsNew.title" = "What’s New in Lean Memo";
+"whatsNew.version" = "Version %@";
+"whatsNew.current" = "You have this version";
+"whatsNew.empty" = "There are no release notes for this version.";
+"network.update.purpose" = "Update check and download";
+"network.update.trigger" = "Once a day, and when you click Check for Updates. Can be switched off.";
+"network.update.sent" = "Nothing about you. GitHub sees your IP address and the app’s version.";

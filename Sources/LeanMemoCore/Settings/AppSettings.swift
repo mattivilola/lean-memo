@@ -31,6 +31,7 @@ public struct AppSettings: Sendable {
         static let customConsentLine = "customConsentLine"
         static let hotkeys = "hotkeys"
         static let disabledMeetingAppIDs = "disabledMeetingAppIDs"
+        static let lastLaunchedVersion = "lastLaunchedVersion"
     }
 
     // UserDefaults is documented as thread-safe but not annotated Sendable.
@@ -102,6 +103,12 @@ public struct AppSettings: Sendable {
     public var disabledMeetingAppIDs: Set<String> {
         get { Set(defaults.stringArray(forKey: Key.disabledMeetingAppIDs) ?? []) }
         nonmutating set { defaults.set(newValue.sorted(), forKey: Key.disabledMeetingAppIDs) }
+    }
+
+    /// The version that ran last, so a new version can be announced once. Nil before the first launch.
+    public var lastLaunchedVersion: String? {
+        get { defaults.string(forKey: Key.lastLaunchedVersion) }
+        nonmutating set { defaults.set(newValue, forKey: Key.lastLaunchedVersion) }
     }
 
     private func bool(_ key: String, default fallback: Bool) -> Bool {

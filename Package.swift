@@ -15,7 +15,8 @@ let package = Package(
         .library(name: "LeanMemoCapture", targets: ["LeanMemoCapture"])
     ],
     dependencies: [
-        .package(url: "https://github.com/groue/GRDB.swift", exact: "7.7.1")
+        .package(url: "https://github.com/groue/GRDB.swift", exact: "7.7.1"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1")
     ],
     targets: [
         .target(
@@ -25,7 +26,9 @@ let package = Package(
         ),
         .target(name: "LeanMemoCapture", dependencies: ["LeanMemoCore"]),
         .target(name: "LeanMemoUI", dependencies: ["LeanMemoCore"], resources: [.process("Resources")]),
-        .executableTarget(name: "LeanMemo", dependencies: ["LeanMemoCore", "LeanMemoCapture", "LeanMemoUI"]),
+        .executableTarget(
+            name: "LeanMemo",
+            dependencies: ["LeanMemoCore", "LeanMemoCapture", "LeanMemoUI", .product(name: "Sparkle", package: "Sparkle")]),
         .testTarget(name: "LeanMemoCoreTests", dependencies: ["LeanMemoCore"]),
         .testTarget(name: "LeanMemoCaptureTests", dependencies: ["LeanMemoCapture", "LeanMemoCore"]),
         .testTarget(name: "LeanMemoAppTests", dependencies: ["LeanMemo", "LeanMemoCore", "LeanMemoUI"]),

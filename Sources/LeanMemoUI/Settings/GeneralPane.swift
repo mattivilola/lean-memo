@@ -22,11 +22,13 @@ public struct GeneralPaneState: Equatable, Sendable {
     public var isEnabled: Bool
     public var openAtLogin: OpenAtLoginState
     public var recordingPill: RecordingPillMode
+    public var updates: AutomaticUpdatesState
 
-    public init(isEnabled: Bool, openAtLogin: OpenAtLoginState, recordingPill: RecordingPillMode) {
+    public init(isEnabled: Bool, openAtLogin: OpenAtLoginState, recordingPill: RecordingPillMode, updates: AutomaticUpdatesState) {
         self.isEnabled = isEnabled
         self.openAtLogin = openAtLogin
         self.recordingPill = recordingPill
+        self.updates = updates
     }
 }
 
@@ -34,17 +36,19 @@ public struct GeneralPaneActions {
     public var setEnabled: (Bool) -> Void
     public var setOpenAtLogin: (Bool) -> Void
     public var setRecordingPill: (RecordingPillMode) -> Void
+    public var setAutomaticUpdates: (Bool) -> Void
     public var openLoginItemsSettings: () -> Void
     public var appeared: () -> Void
 
     public init(
         setEnabled: @escaping (Bool) -> Void, setOpenAtLogin: @escaping (Bool) -> Void,
-        setRecordingPill: @escaping (RecordingPillMode) -> Void, openLoginItemsSettings: @escaping () -> Void,
-        appeared: @escaping () -> Void
+        setRecordingPill: @escaping (RecordingPillMode) -> Void, setAutomaticUpdates: @escaping (Bool) -> Void,
+        openLoginItemsSettings: @escaping () -> Void, appeared: @escaping () -> Void
     ) {
         self.setEnabled = setEnabled
         self.setOpenAtLogin = setOpenAtLogin
         self.setRecordingPill = setRecordingPill
+        self.setAutomaticUpdates = setAutomaticUpdates
         self.openLoginItemsSettings = openLoginItemsSettings
         self.appeared = appeared
     }
@@ -84,6 +88,13 @@ public struct GeneralPane: View {
                     Text(t("general.pill.automatic")).tag(RecordingPillMode.automatic)
                     Text(t("general.pill.always")).tag(RecordingPillMode.always)
                     Text(t("general.pill.never")).tag(RecordingPillMode.never)
+                }
+            }
+            Section {
+                Toggle(t("general.updates"), isOn: Binding(get: { state.updates.isOn }, set: { actions.setAutomaticUpdates($0) }))
+                    .disabled(!state.updates.isAvailable)
+                if !state.updates.isAvailable {
+                    Text(t("general.updates.unavailable")).foregroundStyle(.secondary)
                 }
             }
         }

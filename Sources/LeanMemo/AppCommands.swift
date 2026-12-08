@@ -11,15 +11,22 @@ final class AppCommands {
     private let coordinator: CaptureCoordinator
     private let library: Library
     private let settings: AppSettings
+    private let updates: Updates
     private let presentSettings: (SettingsPane?) -> Void
+    private let presentWhatsNew: () -> Void
 
     private var store: SessionStore? { library.store }
 
-    init(coordinator: CaptureCoordinator, library: Library, settings: AppSettings, presentSettings: @escaping (SettingsPane?) -> Void) {
+    init(
+        coordinator: CaptureCoordinator, library: Library, settings: AppSettings, updates: Updates,
+        presentSettings: @escaping (SettingsPane?) -> Void, presentWhatsNew: @escaping () -> Void
+    ) {
         self.coordinator = coordinator
         self.library = library
         self.settings = settings
+        self.updates = updates
         self.presentSettings = presentSettings
+        self.presentWhatsNew = presentWhatsNew
     }
 
     func startNote() { coordinator.send(.startNote) }
@@ -36,6 +43,8 @@ final class AppCommands {
 
     func showSettings(_ pane: SettingsPane? = nil) { presentSettings(pane) }
     func showAbout() { showSettings(.about) }
+    func showWhatsNew() { presentWhatsNew() }
+    func checkForUpdates() { updates.checkForUpdates() }
 
     /// A shortcut does what the matching button does, and nothing in a state where the button would not apply.
     func perform(_ action: HotkeyAction) {
@@ -107,7 +116,8 @@ final class AppCommands {
             dismiss: { [coordinator] in coordinator.dismiss($0) },
             showInFinder: { [self] in showInFinder(sessionID: $0) },
             rename: { [self] in rename(sessionID: $0, to: $1) },
-            delete: { [self] in delete(sessionID: $0) })
+            delete: { [self] in delete(sessionID: $0) },
+            checkForUpdates: { [self] in checkForUpdates() })
     }
 
     var bannerActions: BannerActions {

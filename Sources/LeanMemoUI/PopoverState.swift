@@ -33,16 +33,18 @@ public struct PopoverState: Equatable, Sendable {
     public var attention: [AttentionItem]
     public var sessions: [SessionRowState]
     public var shortcuts: Shortcuts
+    public var updates: UpdateStatus
 
     public init(
         status: Status, liveCall: String? = nil, attention: [AttentionItem] = [], sessions: [SessionRowState] = [],
-        shortcuts: Shortcuts = Shortcuts()
+        shortcuts: Shortcuts = Shortcuts(), updates: UpdateStatus = UpdateStatus(canCheck: false)
     ) {
         self.status = status
         self.liveCall = liveCall
         self.attention = attention
         self.sessions = sessions
         self.shortcuts = shortcuts
+        self.updates = updates
     }
 }
 
@@ -89,6 +91,7 @@ public struct PopoverActions {
     public var showInFinder: (Int64) -> Void
     public var rename: (Int64, String) -> Void
     public var delete: (Int64) -> Void
+    public var checkForUpdates: () -> Void
 
     public init(
         startNote: @escaping () -> Void, recordLiveCall: @escaping () -> Void, stop: @escaping () -> Void,
@@ -97,7 +100,7 @@ public struct PopoverActions {
         openRecordingsFolder: @escaping () -> Void, openPrivacySettings: @escaping (AttentionItem) -> Void,
         showSettings: @escaping () -> Void, showFolderSetting: @escaping () -> Void, dismiss: @escaping (AttentionItem) -> Void,
         showInFinder: @escaping (Int64) -> Void, rename: @escaping (Int64, String) -> Void,
-        delete: @escaping (Int64) -> Void
+        delete: @escaping (Int64) -> Void, checkForUpdates: @escaping () -> Void
     ) {
         self.startNote = startNote
         self.recordLiveCall = recordLiveCall
@@ -116,5 +119,6 @@ public struct PopoverActions {
         self.showInFinder = showInFinder
         self.rename = rename
         self.delete = delete
+        self.checkForUpdates = checkForUpdates
     }
 }

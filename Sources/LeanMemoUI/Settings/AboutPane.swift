@@ -9,21 +9,31 @@ public struct AboutPaneState: Equatable, Sendable {
     /// Nil when it equals the version.
     public var build: String?
     public var acknowledgements: String
+    /// This build has an updater. A community build does not.
+    public var canCheckForUpdates: Bool
 
-    public init(version: String, build: String?, acknowledgements: String) {
+    public init(version: String, build: String?, acknowledgements: String, canCheckForUpdates: Bool) {
         self.version = version
         self.build = build
         self.acknowledgements = acknowledgements
+        self.canCheckForUpdates = canCheckForUpdates
     }
 }
 
 public struct AboutPaneActions {
     public var openWebsite: () -> Void
     public var openSourceCode: () -> Void
+    public var checkForUpdates: () -> Void
+    public var showWhatsNew: () -> Void
 
-    public init(openWebsite: @escaping () -> Void, openSourceCode: @escaping () -> Void) {
+    public init(
+        openWebsite: @escaping () -> Void, openSourceCode: @escaping () -> Void, checkForUpdates: @escaping () -> Void,
+        showWhatsNew: @escaping () -> Void
+    ) {
         self.openWebsite = openWebsite
         self.openSourceCode = openSourceCode
+        self.checkForUpdates = checkForUpdates
+        self.showWhatsNew = showWhatsNew
     }
 }
 
@@ -58,6 +68,14 @@ public struct AboutPane: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .padding(.top, 2)
+            HStack(spacing: 8) {
+                Button(t("menu.checkForUpdates"), action: actions.checkForUpdates)
+                    .disabled(!state.canCheckForUpdates)
+                Button(t("about.whatsNew"), action: actions.showWhatsNew)
+            }
+            .secondaryButton()
+            .controlSize(.small)
+            .padding(.top, 8)
             Text(t("about.description"))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

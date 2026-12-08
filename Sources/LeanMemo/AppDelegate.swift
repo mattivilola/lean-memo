@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkeys: GlobalHotKeys?
     private var settingsModel: SettingsModel?
     private var settingsWindow: SettingsWindowController?
+    private var whatsNewWindow: WhatsNewWindowController?
+    private var updates: Updates?
     private var brandArtwork: BrandArtwork?
     private var settingsObserver: (any NSObjectProtocol)?
     private var processMonitor: AudioProcessMonitor?
@@ -60,7 +62,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ownBundleID: AppIdentity.bundleIdentifier, noteTitle: L10n.string("note.title"), freeSpace: Self.freeSpace)
         self.coordinator = coordinator
 
-        let commands = AppCommands(coordinator: coordinator, library: library, settings: settings) { [weak self] in self?.showSettings($0) }
+        let updates = Updates(isCapturing: { [unowned coordinator] in coordinator.phase.isCapturing })
+        self.updates = updates
+        let commands = AppCommands(
+            coordinator: coordinator, library: library, settings: settings, updates: updates,
+            presentSettings: { [weak self] in self?.showSettings($0) }, presentWhatsNew: { [weak self] in self?.showWhatsNew() })
         let hotkeys = GlobalHotKeys()
         hotkeys.onAction = { [commands] in commands.perform($0) }
         let folderChange = FolderChange(
@@ -68,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settle: { [unowned coordinator] in await coordinator.idle() })
         let model = SettingsModel(
             settings: settings, coordinator: coordinator, library: library, commands: commands, hotkeys: hotkeys,
-            openAtLogin: OpenAtLogin(item: SystemLoginItem()), folderChange: folderChange)
+            openAtLogin: OpenAtLogin(item: SystemLoginItem()), folderChange: folderChange, updates: updates)
         let meterDriver = MeterDriver(recorder: recorder)
         let artwork = MenuBarArtwork.image(named: "idle", isTemplate: true).map {
             BrandArtwork(appIcon: Image(nsImage: NSApp.applicationIconImage), symbol: Image(nsImage: $0))
@@ -78,9 +84,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsModel = model
         brandArtwork = artwork
         let popover = PopoverController(
-            coordinator: coordinator, store: library.store, model: model, meterDriver: meterDriver, artwork: artwork,
+            coordinator: coordinator, store: library.store, model: model, updates: updates, meterDriver: meterDriver, artwork: artwork,
             actions: commands.popoverActions)
-        let statusItem = StatusItemController(coordinator: coordinator, commands: commands) { popover.toggle(relativeTo: $0) }
+        let statusItem = StatusItemController(coordinator: coordinator, commands: commands, updates: updates) { popover.toggle(relativeTo: $0) }
         let overlay = OverlayController(
             coordinator: coordinator, settings: settings, commands: commands, meterDriver: meterDriver,
             artwork: artwork, isStatusItemOnScreen: { [weak statusItem] in statusItem?.isOnScreen ?? false })
@@ -104,6 +110,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         scheduleRetention(coordinator)
         installTerminationSignal()
         overlay.showLaunchNotice(isEnabled: settings.isEnabled) { [weak statusItem] in statusItem?.frameOnScreen }
+        observeChanges(of: { [coordinator] in coordinator.phase.isCapturing }, apply: { [updates] in updates.captureDidChange(isCapturing: $0) })
+        announceNewVersion()
+        // Sparkle starts after launch has finished, so it never delays the menu-bar icon.
+        Task { updates.start() }
+    }
+
+    /// Shows What's New once after the app's version went up, and never on the very first launch.
+    private func announceNewVersion() {
+        guard let version = ReleaseNotes.currentVersion, settings.recordLaunch(of: version),
+              ReleaseNotes.changelog.release(for: version) != nil else { return }
+        showWhatsNew()
     }
 
     /// The one reaction to a change of any setting.
@@ -118,6 +135,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = settingsWindow ?? SettingsWindowController(model: settingsModel, artwork: brandArtwork)
         settingsWindow = controller
         controller.show(pane)
+    }
+
+    private func showWhatsNew() {
+        let controller = whatsNewWindow ?? WhatsNewWindowController(
+            changelog: ReleaseNotes.changelog, current: ReleaseNotes.currentVersion, artwork: brandArtwork)
+        whatsNewWindow = controller
+        controller.show()
     }
 
     private static func freeSpace(at url: URL) -> Int64? {
