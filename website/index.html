@@ -1,0 +1,743 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 ILO Applications S.L. -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <title>Lean Memo | Local meeting notes for macOS</title>
+  <meta name="description" content="Lean Memo records calls on your Mac, transcribes them locally and makes your meetings searchable. Open source. €69 once for the official v1 licence.">
+  <link rel="canonical" href="https://leanmemo.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://leanmemo.com/">
+  <meta property="og:title" content="Lean Memo | Local meeting notes for macOS">
+  <meta property="og:description" content="Record, transcribe and search your meetings on your Mac.">
+  <meta property="og:image" content="https://leanmemo.com/assets/branding/og-image.png?v=2">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Lean Memo. Local meeting notes for macOS.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Lean Memo | Local meeting notes for macOS">
+  <meta name="twitter:description" content="Record, transcribe and search your meetings on your Mac.">
+  <meta name="twitter:image" content="https://leanmemo.com/assets/branding/og-image.png?v=2">
+  <meta name="twitter:image:alt" content="Lean Memo. Local meeting notes for macOS.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#EFE8FB">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151021">
+  <link rel="icon" href="assets/branding/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/branding/favicon-32.png?v=2">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="assets/branding/favicon.svg">
+  <link rel="mask-icon" href="assets/branding/safari-pinned-tab.svg" color="#6332AD">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/branding/apple-touch-icon.png?v=2">
+  <link rel="manifest" href="assets/branding/site.webmanifest?v=2">
+  <script>
+    // Public destinations. Empty string means coming soon.
+    // In the same edit, set the matching HTML data-link anchors' href and enabled
+    // label, and remove aria-disabled. This keeps the links usable without JavaScript.
+    window.LEAN_MEMO_LINKS = Object.freeze({
+      download: '',
+      buy: 'https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH',
+      source: '',
+      releases: '',
+      privacy: '',
+      terms: '',
+      refunds: '',
+      licence: '',
+      legalNotice: '',
+      support: '',
+      leanTerm: 'https://leanterm.com/',
+      leanVSCode: 'https://leanvscode.com/'
+    });
+  </script>
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://iloapps.com/#organization",
+          "name": "ILO Applications",
+          "legalName": "ILO Applications S.L.",
+          "url": "https://iloapps.com/"
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://leanmemo.com/#app",
+          "name": "Lean Memo",
+          "url": "https://leanmemo.com/",
+          "operatingSystem": "macOS 26+",
+          "applicationCategory": "BusinessApplication",
+          "publisher": { "@id": "https://iloapps.com/#organization" },
+          "offers": { "@type": "Offer", "price": "69", "priceCurrency": "EUR" }
+        }
+      ]
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      /* Web and accent values are from branding/tokens.json. */
+      --page: #EFE8FB;
+      --ink: #251639;
+      --muted: #5D4C79;
+      --line: #D4C4EA;
+      --soft: #E8DDF8;
+      --deep: #2D194B;
+      --accent: #6332AD;
+      --on-accent: #FFFFFF;
+      --surface: color-mix(in srgb, var(--page), var(--on-accent) 42%);
+      --control: color-mix(in srgb, var(--soft), var(--deep) 8%);
+      --demo-bg: #21172F;
+      --demo-grid: #2D194B;
+      --demo-panel: #151021;
+      --demo-raised: #2D194B;
+      --demo-line: #5D4C79;
+      --demo-ink: #F0E7FF;
+      --demo-muted: #D4C4EA;
+      --demo-accent: #CCADFF;
+      --shadow: color-mix(in srgb, var(--deep), transparent 70%);
+      --wrap: 74rem;
+      --radius: .55rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #151021;
+        --ink: #F0E7FF;
+        --muted: #B6A6CE;
+        --line: #413252;
+        --soft: #21172F;
+        --deep: #0F0B17;
+        --accent: #CCADFF;
+        --on-accent: #211038;
+        --surface: color-mix(in srgb, var(--page), var(--soft) 45%);
+        --control: color-mix(in srgb, var(--soft), var(--accent) 10%);
+        --shadow: color-mix(in srgb, var(--deep), transparent 35%);
+      }
+      .state-symbol .template-icon {
+        filter: invert(1);
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-padding-top: 1.5rem; }
+    body { margin: 0; color: var(--ink); background: var(--page); line-height: 1.55; }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    a[href]:hover { text-decoration-thickness: .14em; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    [hidden] { display: none !important; }
+    h1, h2, h3, p, figure, dl, dd, ol { margin: 0; }
+    h1, h2, h3 { line-height: 1.08; }
+    h1, h2 { letter-spacing: -.055em; }
+    h1 { font-size: clamp(2.85rem, 5.3vw, 5.5rem); font-weight: 720; }
+    h2 { font-size: clamp(2.15rem, 4.1vw, 3.8rem); font-weight: 710; }
+    h3 { font-size: 1.2rem; letter-spacing: -.022em; }
+    p + p { margin-top: .75rem; }
+    .wrap { width: min(var(--wrap), calc(100% - 6rem)); margin-inline: auto; }
+    .skip { position: absolute; z-index: 3; left: 1rem; top: 1rem; padding: .6rem 1rem; background: var(--surface); }
+    .skip:not(:focus) { clip-path: inset(50%); }
+    .site-head { border-bottom: 1px solid var(--line); }
+    .head-inner { display: flex; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; min-height: 5rem; }
+    .wordmark { display: inline-block; flex: none; width: 9.5rem; }
+    .wordmark img { display: block; width: 100%; height: auto; }
+    .site-nav, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+    .site-nav { gap: .2rem clamp(.8rem, 2.4vw, 1.8rem); }
+    .site-nav a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); font-size: .925rem; font-weight: 620; text-decoration: none; }
+    .site-nav a:hover { color: var(--ink); text-decoration: underline; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.9rem;
+      padding: .66rem 1rem;
+      border: 1px solid var(--accent);
+      border-radius: var(--radius);
+      background: var(--accent);
+      color: var(--on-accent);
+      font-size: .9rem;
+      font-weight: 700;
+      line-height: 1.2;
+      text-decoration: none;
+    }
+    .button[href]:hover { text-decoration: underline; }
+    .button.secondary { background: transparent; color: var(--accent); }
+    .button[aria-disabled="true"] { border-color: var(--line); background: var(--control); color: var(--muted); cursor: default; }
+    .button.secondary[aria-disabled="true"] { background: transparent; }
+    a[aria-disabled="true"]:not(.button) { color: var(--muted); text-decoration: none; }
+    .head-inner .button { min-height: 2.55rem; padding: .55rem .75rem; }
+    .hero { display: grid; grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr); gap: clamp(2rem, 4vw, 4rem); align-items: center; padding-block: clamp(3.5rem, 8vw, 7.5rem); }
+    .eyebrow { color: var(--accent); font-size: .875rem; font-weight: 720; letter-spacing: .035em; }
+    .hero h1 { margin-top: .9rem; }
+    .hero h1 span { display: block; color: var(--accent); }
+    .hero-copy > p:not(.eyebrow):not(.requirements) { margin-top: 1.35rem; max-width: 39ch; color: var(--muted); font-size: clamp(1.05rem, 1.65vw, 1.21rem); }
+    .hero .actions { margin-top: 1.55rem; }
+    .hero .requirements { margin-top: .8rem; color: var(--muted); font-size: .9rem; }
+    .status-available, .hero:has([data-link="download"][href]):has([data-link="buy"][href]) .status-coming { display: none; }
+    .hero:has([data-link="download"][href]):has([data-link="buy"][href]) .status-available { display: inline; }
+
+    .demo { min-width: 0; }
+    .demo-window {
+      display: grid;
+      grid-template-rows: 2.65rem 1fr;
+      background: var(--demo-bg);
+      color: var(--demo-ink);
+      overflow: hidden;
+      border: 1px solid var(--demo-line);
+      border-radius: .9rem;
+      box-shadow: 0 1.25rem 3.2rem -.95rem var(--shadow);
+    }
+    .demo-bar, .demo-chip { display: flex; align-items: center; gap: .65rem; }
+    .demo-bar { padding-inline: 1rem; justify-content: space-between; border-bottom: 1px solid var(--demo-line); background: var(--demo-panel); font-size: .875rem; font-weight: 680; }
+    .demo-chip { gap: .4rem; color: var(--demo-muted); font-weight: 560; }
+    .demo-indicator { display: block; flex: none; width: 1.125rem; height: 1.125rem; }
+    .demo-indicator.template-icon { filter: invert(1); }
+    .demo-stage {
+      min-height: 24rem;
+      padding: clamp(.85rem, 2.6vw, 2rem);
+      display: grid;
+      grid-template-rows: auto auto;
+      align-content: space-between;
+      gap: 1.4rem;
+      background-image: linear-gradient(var(--demo-grid) 1px, transparent 1px), linear-gradient(90deg, var(--demo-grid) 1px, transparent 1px);
+      background-size: 1.65rem 1.65rem;
+    }
+    .demo-banner, .demo-library { border: 1px solid var(--demo-line); background: var(--demo-panel); border-radius: .65rem; }
+    .demo-banner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .65rem; min-height: 5.15rem; padding: .65rem .75rem; }
+    .demo-banner strong, .demo-banner small { display: block; }
+    .demo-banner strong { font-size: .9rem; }
+    .demo-banner small { font-size: .81rem; color: var(--demo-muted); line-height: 1.4; }
+    .demo-glyph { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--demo-line); border-radius: .4rem; background: var(--demo-raised); }
+    .demo-badge { border: 1px solid var(--demo-line); color: var(--demo-ink); padding: .18rem .45rem; border-radius: .28rem; font-size: .78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .demo-library { overflow: hidden; }
+    .demo-library-head { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: .55rem .8rem; border-bottom: 1px solid var(--demo-line); font-size: .85rem; font-weight: 680; }
+    .demo-library-head span { color: var(--demo-muted); font-size: .75rem; font-weight: 500; text-align: right; }
+    .demo-library-content { display: grid; align-content: start; gap: .6rem; padding: .8rem; min-height: 12.1rem; }
+    .demo-field, .demo-transcript { display: flex; align-items: center; gap: .68rem; padding: .48rem .6rem; border-radius: .3rem; font-size: .82rem; }
+    .demo-field { border: 1px solid var(--demo-line); color: var(--demo-muted); background: var(--demo-bg); }
+    .demo-field::before { content: ""; flex: 0 0 .65rem; height: .65rem; border: 1px solid currentColor; border-radius: 50%; }
+    .demo-example { padding-top: .23rem; font-size: .95rem; }
+    .demo-transcript { justify-content: flex-start; background: var(--demo-raised); color: var(--demo-ink); }
+    .demo-transcript time { color: var(--demo-accent); font-variant-numeric: tabular-nums; }
+    .demo-library[data-ready="false"] .demo-search-results, .demo-library[data-ready="true"] .demo-empty { display: none; }
+    .demo-empty { align-self: stretch; margin: auto 0; padding: .7rem; border: 1px dashed var(--demo-line); border-radius: .3rem; color: var(--demo-muted); font-size: .85rem; text-align: center; }
+    .demo-search-results { display: grid; gap: .45rem; }
+    .demo-controls { align-items: center; justify-content: space-between; gap: .7rem; margin-top: .75rem; color: var(--muted); font-size: .85rem; }
+    .demo-controls:not([hidden]) { display: flex; }
+    .demo-controls button { min-height: 2.75rem; padding: .2rem .65rem; border: 1px solid var(--line); border-radius: .35rem; background: var(--surface); color: var(--ink); font: inherit; font-weight: 660; cursor: pointer; }
+    .demo figcaption { margin-top: .65rem; color: var(--muted); font-size: .85rem; }
+
+    .section { padding-block: clamp(3.1rem, 6.7vw, 6rem); border-top: 1px solid var(--line); }
+    .section-title > .eyebrow { margin-bottom: .65rem; }
+    .section-title > p:last-child:not(.eyebrow), .section-copy { margin-top: 1rem; color: var(--muted); max-width: 55ch; }
+    .split { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); align-items: start; gap: clamp(1.5rem, 5.1vw, 4.5rem); }
+    .steps { padding-left: 0; list-style: none; counter-reset: steps; }
+    .steps li { counter-increment: steps; display: grid; grid-template-columns: 2rem 1fr; column-gap: .85rem; padding: .95rem 0; border-top: 1px solid var(--line); }
+    .steps li:last-child { border-bottom: 1px solid var(--line); }
+    .steps li::before { content: counter(steps); grid-row: span 2; display: grid; place-items: center; align-self: start; width: 1.8rem; height: 1.8rem; border-radius: .35rem; background: var(--control); color: var(--accent); font-size: .9rem; font-weight: 740; }
+    .steps strong { align-self: center; }
+    .steps p { color: var(--muted); }
+    .library-feature { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(1rem, 3vw, 2.5rem); align-items: center; margin-top: 2.4rem; padding: clamp(1.2rem, 3vw, 2.25rem); background: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); }
+    .library-feature h3 { margin-bottom: .8rem; font-size: clamp(1.35rem, 2.6vw, 2.1rem); }
+    .library-feature p { color: var(--muted); }
+    .app-shot { min-width: 0; width: 100%; }
+    .app-shot picture, .app-shot img { display: block; }
+    .app-shot img { width: 100%; height: auto; }
+    .app-shot figcaption { margin-top: .55rem; color: var(--muted); font-size: .875rem; }
+    .app-shot-wide img { border: 1px solid var(--line); border-radius: var(--radius); }
+    .app-shot-popover { max-width: 22rem; justify-self: center; }
+    .app-shot-privacy { max-width: 24rem; justify-self: center; }
+    .privacy-layout, .visibility-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); align-items: start; gap: clamp(1.4rem, 4vw, 3.2rem); margin-top: 1.9rem; }
+    .privacy-caption { margin-bottom: .8rem; color: var(--muted); font-size: .95rem; }
+    .matrix { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .95rem; line-height: 1.4; }
+    .matrix caption { text-align: left; font-size: 1.22rem; font-weight: 740; margin-bottom: .6rem; }
+    .matrix :is(th, td) { padding: .8rem .55rem; vertical-align: top; text-align: left; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+    .matrix thead { background: var(--soft); }
+    .matrix tbody th { width: 26%; }
+    .matrix :is(td:nth-child(2), td:nth-child(3)) { color: var(--muted); }
+    .states { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; }
+    .state { display: grid; justify-items: start; align-content: start; gap: .6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: .8rem; }
+    .state dt { font-weight: 720; line-height: 1.22; }
+    .state dd { font-size: .86rem; line-height: 1.35; color: var(--muted); }
+    .state-symbol { display: grid; place-items: center; width: 2rem; height: 2rem; margin-bottom: .5rem; border-radius: .4rem; background: var(--soft); }
+    .state-symbol img { display: block; }
+    .source-actions { margin-top: 1.05rem; }
+    .price-card { padding: clamp(1.35rem, 3.8vw, 2.75rem); border: 1px solid var(--line); border-radius: var(--radius); background: var(--soft); }
+    .price { color: var(--ink); font-size: clamp(2.15rem, 5vw, 4rem); font-weight: 750; letter-spacing: -.055em; line-height: 1.06; }
+    .price-note { margin-top: .5rem; color: var(--muted); }
+    body:has(.hero a[data-link="download"][href]) .purchase-note { display: none; }
+    .price-details { margin: 1.25rem 0; padding: 1rem 0 0 1.2rem; border-top: 1px solid var(--line); }
+    .price-details li { padding: .17rem 0; }
+    .faq { border-top: 1px solid var(--line); }
+    .faq details { border-bottom: 1px solid var(--line); }
+    .faq summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.4rem; padding: .7rem .15rem; font-weight: 700; cursor: pointer; list-style: none; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: "+"; color: var(--accent); font-weight: 560; font-size: 1.15rem; }
+    .faq details[open] summary::after { content: "−"; }
+    .faq details p { padding: 0 .15rem 1rem; color: var(--muted); }
+    .facts { display: grid; grid-template-columns: minmax(6rem, .45fr) minmax(0, 1fr); }
+    .facts > * { padding: .62rem 0; border-top: 1px solid var(--line); }
+    .facts dt { padding-right: .7rem; font-weight: 700; }
+    .facts dd { color: var(--muted); }
+    .family-links { display: grid; gap: .75rem; }
+    .family-card { display: grid; gap: .35rem; padding: 1.15rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); background: var(--surface); text-decoration: none; }
+    .family-card:hover .family-label { text-decoration: underline; }
+    .family-card p { color: var(--muted); }
+    .family-label { font-weight: 700; font-size: .875rem; color: var(--accent); }
+    .site-footer { border-top: 1px solid var(--line); padding-block: 1.65rem 2.5rem; }
+    .footer-inner { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem 2rem; }
+    .footer-inner p { margin-top: .32rem; color: var(--muted); font-size: .9rem; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: .45rem 1rem; align-items: center; font-size: .9rem; }
+    @media (max-width: 64rem) {
+      .wrap { width: min(var(--wrap), calc(100% - 3rem)); }
+      .hero { gap: 2rem; }
+      .states { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 49rem) {
+      .head-inner { flex-wrap: wrap; padding-top: .7rem; }
+      .site-nav { order: 2; width: 100%; }
+      .hero, .split, .privacy-layout, .visibility-layout { grid-template-columns: minmax(0, 1fr); }
+      .hero { padding-block: 3.2rem; }
+      .hero h1 { max-width: 14ch; }
+      .demo { width: min(100%, 35rem); }
+      .section-title, .section-copy { max-width: 35rem; }
+    }
+    @media (max-width: 34rem) {
+      .wrap { width: calc(100% - 2rem); }
+      .head-inner .actions { gap: .35rem; }
+      .head-inner .button { padding-inline: .5rem; }
+      .head-inner .button[aria-disabled="true"] { font-size: .82rem; }
+      .head-inner .wordmark { width: 7.8rem; }
+      .site-nav { justify-content: space-between; }
+      .site-nav a { font-size: .875rem; }
+      .library-feature, .footer-inner { grid-template-columns: minmax(0, 1fr); }
+      .demo-stage { min-height: 21rem; }
+      .matrix { font-size: .875rem; }
+      .matrix :is(th, td) { padding-inline: .35rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <a class="wordmark" href="#top">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/branding/wordmark-on-dark.svg">
+          <img src="assets/branding/wordmark-on-light.svg" alt="Lean Memo" width="256" height="64">
+        </picture>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#how">How it works</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="actions">
+        <a class="button secondary" role="link" data-link="download" data-label="Download" aria-disabled="true">Download soon</a>
+        <a class="button" data-link="buy" href="https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH">Buy now</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="wrap hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow" id="release-state"><span class="status-coming">Coming soon for macOS</span><span class="status-available">Available for macOS</span></p>
+        <h1 id="hero-title">Lean Memo remembers your meetings. <span>Right on your Mac.</span></h1>
+        <p>A native macOS menu-bar app that records both sides of calls, transcribes them on your Mac, and makes them searchable. Open source. €69 once for the official v1 licence.</p>
+        <div class="actions">
+          <a class="button" role="link" data-link="download" data-label="Download for Mac" aria-disabled="true">Download coming soon</a>
+          <a class="button secondary" data-link="buy" href="https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH">Buy now</a>
+        </div>
+        <p class="requirements">macOS 26 or later · Apple silicon</p>
+        <p class="requirements purchase-note">You can buy a v1 licence now. The signed Mac download is coming soon.</p>
+      </div>
+      <figure class="demo" id="hero-demo">
+        <div class="demo-window" aria-hidden="true">
+          <div class="demo-bar">
+            <span>Lean Memo</span>
+            <span class="demo-chip"><img class="demo-indicator template-icon" data-demo-glyph src="assets/branding/menubar/detected.svg" alt="" width="18" height="18"><span id="demo-state">Detected</span></span>
+          </div>
+          <div class="demo-stage">
+            <div class="demo-banner">
+              <span class="demo-glyph"><img class="demo-indicator template-icon" data-demo-glyph src="assets/branding/menubar/detected.svg" alt="" width="18" height="18"></span>
+              <span><strong id="demo-title">Teams meeting detected</strong><small id="demo-detail">Recording in 5 s</small></span>
+              <span class="demo-badge" id="demo-badge">Skip</span>
+            </div>
+            <div class="demo-library" data-ready="true">
+              <div class="demo-library-head">Meeting library <span id="demo-library-label">Example result</span></div>
+              <div class="demo-library-content">
+                <div class="demo-field" id="demo-query">release checklist</div>
+                <div class="demo-search-results">
+                  <strong class="demo-example">Design sync</strong>
+                  <div class="demo-transcript"><time datetime="PT4M18S">04:18</time><span>“Let’s go over the release checklist on Friday.”</span></div>
+                </div>
+                <p class="demo-empty" id="demo-empty">Waiting for the meeting to finish</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="demo-controls" hidden>
+          <span id="demo-progress">Meeting detected</span>
+          <button type="button" id="demo-toggle">Pause illustration</button>
+        </div>
+        <figcaption>Illustration of the recording and search workflow.</figcaption>
+      </figure>
+    </section>
+
+    <section class="section wrap" id="how" aria-labelledby="how-title">
+      <div class="split">
+        <div class="section-title">
+          <p class="eyebrow">How it works</p>
+          <h2 id="how-title">Find the passage you remember.</h2>
+          <p>Find the words you remember and pick up the conversation where they were spoken.</p>
+        </div>
+        <ol class="steps" role="list">
+          <li><strong>Start your call.</strong><p>Lean Memo detects microphone activity in supported apps such as Microsoft Teams and Zoom, and in supported browsers for calls such as Google Meet.</p></li>
+          <li><strong>Choose whether to record.</strong><p>A banner gives you five seconds to skip.</p></li>
+          <li><strong>Record both sides.</strong><p>Both sides of the conversation are captured on your Mac.</p></li>
+          <li><strong>Transcribe on your Mac.</strong><p>The local model turns the recording into a searchable transcript.</p></li>
+          <li><strong>Find what was said.</strong><p>Search across meetings and replay the matching passage when its audio is available.</p></li>
+        </ol>
+      </div>
+      <div class="library-feature">
+        <div>
+          <h3>Search across transcripts.</h3>
+          <p>The library lists matching meetings with a short excerpt. Open a match to see the highlighted words and play the audio from that timestamp.</p>
+        </div>
+        <!-- SCREENSHOT-SLOT: transcript-with-citation -->
+        <figure class="app-shot app-shot-wide">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/library-search-dark.webp">
+            <img src="assets/screenshots/library-search-light.webp" width="2080" height="1360" alt="Lean Memo’s library showing meeting search results and highlighted matches in a timestamped transcript" loading="lazy" decoding="async">
+          </picture>
+          <figcaption>Library search with demo data.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section wrap" id="privacy" aria-labelledby="privacy-title">
+      <div class="section-title">
+        <p class="eyebrow">Local only</p>
+        <h2 id="privacy-title">Your meeting files belong to you.</h2>
+        <p>Lean Memo saves audio, transcripts and screenshots to a folder you choose. It uses no app account, analytics or telemetry.</p>
+        <p class="section-copy">A cloud-synced folder can copy files off the device. Lean Memo saves ordinary files, which FileVault can protect on your Mac’s startup disk.</p>
+      </div>
+      <div class="privacy-layout">
+        <div>
+          <p class="privacy-caption" id="connection-note">Network connections in the official build.</p>
+          <table class="matrix" id="connections" aria-describedby="connection-note">
+            <caption>What connects where</caption>
+            <thead>
+              <tr><th scope="col">Connection</th><th scope="col">When</th><th scope="col">What is sent</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Updates<br>GitHub</th><td>Daily if enabled, or when you choose Check for Updates</td><td>GitHub sees your IP address and the app version.</td></tr>
+              <tr><th scope="row">Licence<br>Polar</th><td>When you activate a key or click Check Licence</td><td>Polar receives the key and your Mac’s name at activation. A manual check sends the key and activation ID.</td></tr>
+              <tr><th scope="row">Speech model<br>GitHub</th><td>When you choose Download in the app</td><td>GitHub sees your IP address and which model files you request.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <!-- SCREENSHOT-SLOT: what-connects-where -->
+        <figure class="app-shot app-shot-privacy">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/privacy-pane-dark.webp">
+            <img src="assets/screenshots/privacy-pane-light.webp" width="1200" height="2012" alt="Lean Memo’s Privacy settings showing permissions, the recordings folder, and the network connections list" loading="lazy" decoding="async">
+          </picture>
+          <figcaption>The Privacy pane lists the services the app can contact. The table shows the details of each request.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section wrap" id="visibility" aria-labelledby="visibility-title">
+      <div class="section-title">
+        <p class="eyebrow">Recording controls</p>
+        <h2 id="visibility-title">Always visible when recording.</h2>
+        <p>The menu-bar icon shows when capture is active. You can also show a floating recording indicator. The recording banner has a Copy Consent Line button for telling other participants.</p>
+      </div>
+      <div class="visibility-layout">
+        <dl class="states" aria-label="Menu-bar states">
+          <div class="state"><dt><span class="state-symbol"><img class="template-icon" src="assets/branding/menubar/idle.svg" alt="" width="18" height="18"></span>Idle</dt><dd>Watching for calls</dd></div>
+          <div class="state"><dt><span class="state-symbol"><img class="template-icon" src="assets/branding/menubar/detected.svg" alt="" width="18" height="18"></span>Detected</dt><dd>Five seconds to skip</dd></div>
+          <div class="state">
+            <dt>
+              <picture class="state-symbol">
+                <source media="(prefers-color-scheme: dark)" srcset="assets/branding/menubar/recording-on-dark.svg">
+                <img src="assets/branding/menubar/recording.svg" alt="" width="18" height="18">
+              </picture>
+              Recording
+            </dt>
+            <dd>Capturing audio</dd>
+          </div>
+          <div class="state">
+            <dt>
+              <picture class="state-symbol">
+                <source media="(prefers-color-scheme: dark)" srcset="assets/branding/menubar/paused-on-dark.svg">
+                <img src="assets/branding/menubar/paused.svg" alt="" width="18" height="18">
+              </picture>
+              Paused
+            </dt>
+            <dd>Capture paused</dd>
+          </div>
+          <div class="state">
+            <dt>
+              <picture class="state-symbol">
+                <source media="(prefers-color-scheme: dark)" srcset="assets/branding/menubar/muted-on-dark.svg">
+                <img src="assets/branding/menubar/muted.svg" alt="" width="18" height="18">
+              </picture>
+              Muted
+            </dt>
+            <dd>Microphone track muted</dd>
+          </div>
+          <div class="state"><dt><span class="state-symbol"><img class="template-icon" src="assets/branding/menubar/processing.svg" alt="" width="18" height="18"></span>Processing</dt><dd>Working on the meeting</dd></div>
+          <div class="state"><dt><span class="state-symbol"><img class="template-icon" src="assets/branding/menubar/attention.svg" alt="" width="18" height="18"></span>Needs attention</dt><dd>Check the menu bar</dd></div>
+          <div class="state"><dt><span class="state-symbol"><img class="template-icon" src="assets/branding/menubar/disabled.svg" alt="" width="18" height="18"></span>Disabled</dt><dd>Meeting detection off</dd></div>
+        </dl>
+        <!-- SCREENSHOT-SLOT: popover -->
+        <figure class="app-shot app-shot-popover">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/popover-recording-dark.webp">
+            <img src="assets/screenshots/popover-recording-light.webp" width="840" height="1039" alt="Recording popover with a timer, Stop, Pause and Mute microphone controls, and separate levels for mic and call audio" loading="lazy" decoding="async">
+          </picture>
+          <figcaption>The menu-bar popover during a demo Teams call.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section wrap split" id="source" aria-labelledby="source-title">
+      <div class="section-title">
+        <p class="eyebrow">Open source</p>
+        <h2 id="source-title">Read the code.</h2>
+      </div>
+      <div>
+        <!-- CLAIM-PENDING: Add performance, battery or memory figures only after measurement. -->
+        <p>Lean Memo is licensed under AGPL-3.0 or later. Its source code lets anyone verify the privacy claims.</p>
+        <p>You can build it yourself for free. The v1 licence is for the upcoming signed, notarized build with automatic updates and support.</p>
+        <div class="actions source-actions">
+          <a class="button secondary" role="link" data-link="source" data-label="View source" aria-disabled="true">Source coming soon</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap split" id="pricing" aria-labelledby="pricing-title">
+      <div class="section-title">
+        <p class="eyebrow">Pricing</p>
+        <h2 id="pricing-title">Pay once.</h2>
+        <p>One licence for up to three Macs. No subscription or app account.</p>
+      </div>
+      <div class="price-card">
+        <h3 class="price">€69</h3>
+        <p class="price-note">One-time purchase. Polar shows the final total at checkout.</p>
+        <ul class="price-details">
+          <li>All 1.x updates included. Version 2.0 will be a paid upgrade.</li>
+          <li>14-day refund.</li>
+        </ul>
+        <p class="price-note purchase-note">The signed Mac download is coming soon. This checkout is for the v1 licence.</p>
+        <div class="actions">
+          <a class="button" data-link="buy" href="https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH">Buy now</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap split" id="faq" aria-labelledby="faq-title">
+      <div class="section-title">
+        <h2 id="faq-title">Frequently asked questions.</h2>
+      </div>
+      <div class="faq">
+        <details><summary>Is it legal to record?</summary><p>In Spain and Finland, you may generally record a conversation you take part in. Work recordings also involve processing personal data, so tell the other participants. Rules differ in other countries, and you are responsible for using Lean Memo lawfully.</p></details>
+        <details><summary>Where is my data?</summary><p>The app stores audio, transcripts and screenshots in the recordings folder you choose. Check that the folder is local if you want those files to stay on your Mac.</p></details>
+        <details><summary>Which Macs does it run on?</summary><p>Lean Memo requires an Apple silicon Mac running macOS 26 or later.</p></details>
+        <details><summary>Which languages does it transcribe?</summary><p>You can select English, Finnish or Spanish, or let the local model detect the language automatically.</p></details>
+        <details><summary>Why pay if it is open source?</summary><p>You can build Lean Memo yourself for free. The paid licence is for the upcoming signed and notarized v1 build, automatic updates and support.</p></details>
+        <details><summary>Does it join my calls as a bot?</summary><p>No. Lean Memo records on your Mac and nothing joins the call.</p></details>
+        <details><summary>Do I need an AI subscription?</summary><p>No. Recording, transcription and search run locally and need no AI subscription.</p></details>
+      </div>
+    </section>
+
+    <section class="section wrap split" id="facts" aria-labelledby="facts-title">
+      <div class="section-title">
+        <h2 id="facts-title">Lean Memo at a glance.</h2>
+      </div>
+      <dl class="facts">
+        <dt>Price</dt><dd>€69 once for the official v1 licence.</dd>
+        <dt>Licence</dt><dd>AGPL-3.0 or later.</dd>
+        <dt>System</dt><dd>macOS 26 or later on Apple silicon.</dd>
+        <dt>Data storage</dt><dd>Audio, transcripts and screenshots are saved to the recordings folder you choose.</dd>
+        <dt>Connections</dt><dd>GitHub for updates and speech models, Polar for licensing. <a href="#connections">See what is sent.</a></dd>
+        <dt>Developer</dt><dd>ILO Applications S.L.</dd>
+      </dl>
+    </section>
+
+    <section class="section wrap split" id="lean-family" aria-labelledby="family-title">
+      <div class="section-title">
+        <h2 id="family-title">The Lean family.</h2>
+        <p>Focused tools for working on your Mac.</p>
+      </div>
+      <div class="family-links">
+        <a class="family-card" data-link="leanTerm" href="https://leanterm.com/">
+          <h3>Lean Term</h3>
+          <p>A focused terminal for macOS.</p>
+          <span class="family-label">Explore Lean Term</span>
+        </a>
+        <a class="family-card" data-link="leanVSCode" href="https://leanvscode.com/">
+          <h3>Lean VS Code</h3>
+          <p>A quieter, open-source code editor for your Mac.</p>
+          <span class="family-label">Explore Lean VS Code</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <a class="wordmark" href="#top">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="assets/branding/wordmark-on-dark.svg">
+            <img src="assets/branding/wordmark-on-light.svg" alt="Lean Memo" width="256" height="64">
+          </picture>
+        </a>
+        <p>© ILO Applications S.L.</p>
+      </div>
+      <nav class="footer-links" aria-label="Project and legal links">
+        <a role="link" data-link="privacy" data-label="Privacy policy" aria-disabled="true">Privacy policy (soon)</a>
+        <a role="link" data-link="terms" data-label="Terms" aria-disabled="true">Terms (soon)</a>
+        <a role="link" data-link="refunds" data-label="Refunds" aria-disabled="true">Refunds (soon)</a>
+        <a role="link" data-link="licence" data-label="Licence" aria-disabled="true">Licence (soon)</a>
+        <a role="link" data-link="legalNotice" data-label="Legal notice" aria-disabled="true">Legal notice (soon)</a>
+        <a role="link" data-link="support" data-label="Support" aria-disabled="true">Support (soon)</a>
+        <a role="link" data-link="source" data-label="Source" aria-disabled="true">Source (soon)</a>
+        <a role="link" data-link="releases" data-label="Releases" aria-disabled="true">Releases (soon)</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    const publicLinks = window.LEAN_MEMO_LINKS;
+    document.querySelectorAll('a[data-link]').forEach((link) => {
+      const url = publicLinks[link.dataset.link];
+      if (!url) return;
+      link.href = url;
+      if (link.dataset.label) link.textContent = link.dataset.label;
+      link.removeAttribute('aria-disabled');
+    });
+    (() => {
+      const demo = document.querySelector('#hero-demo');
+      const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      if (!('IntersectionObserver' in window)) return;
+      const controls = demo.querySelector('.demo-controls');
+      const toggle = demo.querySelector('#demo-toggle');
+      const library = demo.querySelector('.demo-library');
+      const fields = ['state', 'title', 'detail', 'badge', 'progress', 'library-label', 'query', 'empty'];
+      const glyphs = demo.querySelectorAll('[data-demo-glyph]');
+      const frames = [
+        {
+          state: 'Idle',
+          title: 'Ready for your next meeting',
+          detail: 'Watching for calls',
+          progress: 'Waiting for a call',
+          'library-label': 'No active meeting',
+          empty: 'Your next transcript will appear here.',
+          glyph: 'idle',
+          duration: 1800
+        },
+        {
+          state: 'Detected',
+          title: 'Teams meeting detected',
+          detail: 'Recording in 5 s',
+          badge: 'Skip',
+          progress: 'Meeting detected',
+          'library-label': 'Meeting detected',
+          empty: 'Waiting for the meeting to finish.',
+          glyph: 'detected',
+          duration: 5000
+        },
+        {
+          state: 'Recording',
+          title: 'Recording this meeting',
+          detail: 'Both sides are captured on this Mac',
+          badge: '00:12',
+          progress: 'Recording on this Mac',
+          'library-label': 'Recording',
+          empty: 'Waiting for the meeting to finish.',
+          glyph: 'recording-on-dark',
+          duration: 3000
+        },
+        {
+          state: 'Processing',
+          title: 'Transcribing on this Mac',
+          detail: 'Getting the transcript ready to search',
+          progress: 'Transcribing locally',
+          'library-label': 'Transcribing',
+          empty: 'Preparing the transcript.',
+          glyph: 'processing',
+          duration: 2400
+        },
+        {
+          state: 'Ready',
+          title: 'Transcript ready',
+          detail: 'Play from the matching line',
+          progress: 'Search result found',
+          'library-label': 'Example result',
+          query: 'release checklist',
+          glyph: 'idle',
+          duration: 4500
+        }
+      ];
+      const still = { ...frames[1], 'library-label': 'Example result', query: frames[4].query };
+      const content = Object.fromEntries(fields.map((field) => [field, demo.querySelector('#demo-' + field)]));
+      let index = 0;
+      let inView = false;
+      let paused = false;
+      let timer;
+
+      function render(frame, showResult) {
+        fields.forEach((field) => {
+          content[field].textContent = frame[field] ?? (field === 'query' ? 'Search meetings' : '');
+        });
+        content.badge.hidden = !frame.badge;
+        glyphs.forEach((glyph) => {
+          glyph.src = 'assets/branding/menubar/' + frame.glyph + '.svg';
+          glyph.classList.toggle('template-icon', frame.state !== 'Recording');
+        });
+        library.dataset.ready = String(showResult);
+      }
+
+      function schedule() {
+        window.clearTimeout(timer);
+        if (!inView || document.hidden || paused || motion.matches) return;
+        timer = window.setTimeout(() => {
+          index = (index + 1) % frames.length;
+          render(frames[index], index === frames.length - 1);
+          schedule();
+        }, frames[index].duration);
+      }
+
+      function updateMotion() {
+        controls.hidden = motion.matches;
+        index = 0;
+        render(motion.matches ? still : frames[index], motion.matches);
+        schedule();
+      }
+
+      toggle.addEventListener('click', () => {
+        paused = !paused;
+        toggle.textContent = paused ? 'Play illustration' : 'Pause illustration';
+        schedule();
+      });
+      const observer = new IntersectionObserver(([entry]) => {
+        inView = entry.isIntersecting;
+        schedule();
+      });
+      observer.observe(demo);
+      document.addEventListener('visibilitychange', schedule);
+      motion.addEventListener('change', updateMotion);
+      updateMotion();
+    })();
+  </script>
+</body>
+</html>

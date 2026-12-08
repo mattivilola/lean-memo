@@ -1,0 +1,6 @@
+version = 1
+
+[[annotations]]
+path = ["assets/branding/**", "assets/screenshots/**"]
+SPDX-FileCopyrightText = "2026 ILO Applications S.L."
+SPDX-License-Identifier = "LicenseRef-Lean-Memo-Branding"
