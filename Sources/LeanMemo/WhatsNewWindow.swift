@@ -24,7 +24,7 @@ final class WhatsNewWindowController: NSObject, NSWindowDelegate {
     private let window: NSWindow
 
     init(changelog: Changelog, current: AppVersion?, artwork: BrandArtwork?) {
-        window = CloseableWindow(contentRect: NSRect(origin: .zero, size: WhatsNewView.size), styleMask: [.titled, .closable], backing: .buffered, defer: true)
+        window = AppWindow(contentRect: NSRect(origin: .zero, size: WhatsNewView.size), styleMask: [.titled, .closable], backing: .buffered, defer: true)
         super.init()
         window.isReleasedWhenClosed = false
         window.title = L10n.string("whatsNew.title")

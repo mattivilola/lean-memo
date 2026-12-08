@@ -38,18 +38,20 @@ public struct GeneralPaneActions {
     public var setRecordingPill: (RecordingPillMode) -> Void
     public var setAutomaticUpdates: (Bool) -> Void
     public var openLoginItemsSettings: () -> Void
+    public var showWelcomeGuide: () -> Void
     public var appeared: () -> Void
 
     public init(
         setEnabled: @escaping (Bool) -> Void, setOpenAtLogin: @escaping (Bool) -> Void,
         setRecordingPill: @escaping (RecordingPillMode) -> Void, setAutomaticUpdates: @escaping (Bool) -> Void,
-        openLoginItemsSettings: @escaping () -> Void, appeared: @escaping () -> Void
+        openLoginItemsSettings: @escaping () -> Void, showWelcomeGuide: @escaping () -> Void, appeared: @escaping () -> Void
     ) {
         self.setEnabled = setEnabled
         self.setOpenAtLogin = setOpenAtLogin
         self.setRecordingPill = setRecordingPill
         self.setAutomaticUpdates = setAutomaticUpdates
         self.openLoginItemsSettings = openLoginItemsSettings
+        self.showWelcomeGuide = showWelcomeGuide
         self.appeared = appeared
     }
 }
@@ -68,20 +70,8 @@ public struct GeneralPane: View {
         SettingsForm {
             Section {
                 Toggle(t("general.enabled"), isOn: Binding(get: { state.isEnabled }, set: { actions.setEnabled($0) }))
-                Toggle(t("general.login"), isOn: Binding(get: { state.openAtLogin.isOn }, set: { actions.setOpenAtLogin($0) }))
-                if state.openAtLogin.needsApproval {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(t("general.login.approval"))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 8)
-                        Button(t("general.login.openSettings"), action: actions.openLoginItemsSettings)
-                            .secondaryButton()
-                    }
-                }
-                if state.openAtLogin.failed {
-                    Text(t("general.login.failed")).foregroundStyle(.secondary)
-                }
+                OpenAtLoginRows(
+                    state: state.openAtLogin, setOpenAtLogin: actions.setOpenAtLogin, openLoginItemsSettings: actions.openLoginItemsSettings)
             }
             Section {
                 Picker(t("general.pill"), selection: Binding(get: { state.recordingPill }, set: { actions.setRecordingPill($0) })) {
@@ -91,13 +81,55 @@ public struct GeneralPane: View {
                 }
             }
             Section {
-                Toggle(t("general.updates"), isOn: Binding(get: { state.updates.isOn }, set: { actions.setAutomaticUpdates($0) }))
-                    .disabled(!state.updates.isAvailable)
-                if !state.updates.isAvailable {
-                    Text(t("general.updates.unavailable")).foregroundStyle(.secondary)
+                AutomaticUpdatesRows(state: state.updates, setAutomaticUpdates: actions.setAutomaticUpdates)
+            }
+            Section {
+                HStack {
+                    Spacer()
+                    Button(t("general.welcome"), action: actions.showWelcomeGuide).secondaryButton()
                 }
             }
         }
         .onAppear(perform: actions.appeared)
+    }
+}
+
+/// The switch for checking for updates automatically, as rows of a form section. A build without an updater says so.
+struct AutomaticUpdatesRows: View {
+    let state: AutomaticUpdatesState
+    let setAutomaticUpdates: (Bool) -> Void
+    private let t = Strings()
+
+    var body: some View {
+        Toggle(t("general.updates"), isOn: Binding(get: { state.isOn }, set: { setAutomaticUpdates($0) }))
+            .disabled(!state.isAvailable)
+        if !state.isAvailable {
+            Text(t("general.updates.unavailable")).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The open-at-login toggle with what the system says about it, as rows of a form section.
+struct OpenAtLoginRows: View {
+    let state: OpenAtLoginState
+    let setOpenAtLogin: (Bool) -> Void
+    let openLoginItemsSettings: () -> Void
+    private let t = Strings()
+
+    var body: some View {
+        Toggle(t("general.login"), isOn: Binding(get: { state.isOn }, set: { setOpenAtLogin($0) }))
+        if state.needsApproval {
+            HStack(alignment: .firstTextBaseline) {
+                Text(t("general.login.approval"))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button(t("general.login.openSettings"), action: openLoginItemsSettings)
+                    .secondaryButton()
+            }
+        }
+        if state.failed {
+            Text(t("general.login.failed")).foregroundStyle(.secondary)
+        }
     }
 }

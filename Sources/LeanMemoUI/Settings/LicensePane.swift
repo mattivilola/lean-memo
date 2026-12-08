@@ -69,8 +69,7 @@ public struct LicensePaneActions {
 public struct LicensePane: View {
     private let state: LicensePaneState
     private let actions: LicensePaneActions
-    @State private var key: String
-    private let t = Strings()
+    private let key: String
 
     public init(state: LicensePaneState, actions: LicensePaneActions) {
         self.init(state: state, actions: actions, key: "")
@@ -79,19 +78,37 @@ public struct LicensePane: View {
     init(state: LicensePaneState, actions: LicensePaneActions, key: String) {
         self.state = state
         self.actions = actions
-        _key = State(initialValue: key)
+        self.key = key
     }
 
     public var body: some View {
         SettingsForm {
-            switch state.form {
-            case .community: communityForm
-            case .unlicensed: unlicensedForm
-            case let .key(maskedKey, activatedAt): keyForm(maskedKey: maskedKey, activatedAt: activatedAt)
-            case let .file(licenseID, email): fileForm(licenseID: licenseID, email: email)
-            }
+            LicenseSections(state: state, actions: actions, key: key)
         }
         .onAppear(perform: actions.appeared)
+    }
+}
+
+/// The licence in whichever form it has: the key to enter, or what is licensed. The sections of a form.
+struct LicenseSections: View {
+    private let state: LicensePaneState
+    private let actions: LicensePaneActions
+    @State private var key: String
+    private let t = Strings()
+
+    init(state: LicensePaneState, actions: LicensePaneActions, key: String = "") {
+        self.state = state
+        self.actions = actions
+        _key = State(initialValue: key)
+    }
+
+    var body: some View {
+        switch state.form {
+        case .community: communityForm
+        case .unlicensed: unlicensedForm
+        case let .key(maskedKey, activatedAt): keyForm(maskedKey: maskedKey, activatedAt: activatedAt)
+        case let .file(licenseID, email): fileForm(licenseID: licenseID, email: email)
+        }
     }
 
     // MARK: Forms

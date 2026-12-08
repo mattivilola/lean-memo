@@ -44,6 +44,7 @@ public struct AppSettings: Sendable {
         static let transcriptionVocabulary = "transcriptionVocabulary"
         static let modelsPath = "modelsPath"
         static let lastLaunchedVersion = "lastLaunchedVersion"
+        static let welcomeGuideSeen = "welcomeGuideSeen"
     }
 
     // UserDefaults is documented as thread-safe but not annotated Sendable.
@@ -137,6 +138,12 @@ public struct AppSettings: Sendable {
     public var lastLaunchedVersion: String? {
         get { defaults.string(forKey: Key.lastLaunchedVersion) }
         nonmutating set { defaults.set(newValue, forKey: Key.lastLaunchedVersion) }
+    }
+
+    /// Whether the welcome guide has been shown and closed. It opens by itself at the first launch only.
+    public var welcomeGuideSeen: Bool {
+        get { bool(Key.welcomeGuideSeen, default: false) }
+        nonmutating set { defaults.set(newValue, forKey: Key.welcomeGuideSeen) }
     }
 
     private func bool(_ key: String, default fallback: Bool) -> Bool {

@@ -59,8 +59,6 @@ public struct TranscriptionPane: View {
     private let state: TranscriptionPaneState
     private let actions: TranscriptionPaneActions
     @State private var vocabulary: String
-    @State private var isConfirmingDelete = false
-    @Environment(\.locale) private var locale
     private let t = Strings()
 
     public init(state: TranscriptionPaneState, actions: TranscriptionPaneActions) {
@@ -71,17 +69,8 @@ public struct TranscriptionPane: View {
 
     public var body: some View {
         SettingsForm {
-            modelSection
-            Section {
-                Picker(t("transcription.language"), selection: Binding(get: { state.language }, set: { actions.setLanguage($0) })) {
-                    Text(t("transcription.language.auto")).tag(TranscriptionLanguage.auto)
-                    Text(t("transcription.language.english")).tag(TranscriptionLanguage.english)
-                    Text(t("transcription.language.finnish")).tag(TranscriptionLanguage.finnish)
-                    Text(t("transcription.language.spanish")).tag(TranscriptionLanguage.spanish)
-                }
-            } footer: {
-                Text(t("transcription.language.detail"))
-            }
+            SpeechModelSection(state: state, actions: actions, showsHint: true, canDelete: true)
+            LanguageSection(language: state.language, setLanguage: actions.setLanguage)
             Section {
                 TextField(t("transcription.terms"), text: $vocabulary, prompt: Text(t("transcription.terms.example")).foregroundStyle(.tertiary), axis: .vertical)
                     .lineLimit(3, reservesSpace: true)
@@ -95,15 +84,46 @@ public struct TranscriptionPane: View {
         }
     }
 
-    // MARK: Speech model
+    // MARK: Queue
 
-    private var modelSection: some View {
+    private func activityLine(_ activity: TranscriptionPaneState.Activity) -> some View {
+        HStack(spacing: 8) {
+            if case .transcribing = activity { ProgressView().controlSize(.small) }
+            Text(text(for: activity))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func text(for activity: TranscriptionPaneState.Activity) -> String {
+        switch activity {
+        case .transcribing(_, let total, let percent) where total <= 1: t("transcription.status.transcribingOne", percent)
+        case .transcribing(let position, let total, let percent): t("transcription.status.transcribing", position, total, percent)
+        case .waitingForModel(let count): t.plural("transcription.status.noModel", count: count)
+        case .pausedWhileRecording: t("transcription.status.recording")
+        case .pausedInLowPowerMode: t("transcription.status.lowPower")
+        }
+    }
+}
+
+/// The speech model: its name and size, the download button, the progress and what went wrong, as a form section.
+/// `showsHint` is the line about what the model is for while it is not downloaded; `canDelete` the button that removes it.
+struct SpeechModelSection: View {
+    let state: TranscriptionPaneState
+    let actions: TranscriptionPaneActions
+    let showsHint: Bool
+    let canDelete: Bool
+    @State private var isConfirmingDelete = false
+    @Environment(\.locale) private var locale
+    private let t = Strings()
+
+    var body: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(t("transcription.model")).font(.body.weight(.medium))
-                        Text(t("transcription.model.nameSize", state.modelName, size(state.modelBytes)))
+                        Text(t("transcription.model.nameSize", state.modelName, WholeMegabytes.string(state.modelBytes, locale: locale)))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -138,21 +158,23 @@ public struct TranscriptionPane: View {
         case .downloading:
             Button(t("action.cancel"), action: actions.cancelDownload)
         case .installed:
-            Button(t("transcription.model.delete"), role: .destructive) { isConfirmingDelete = true }
+            if canDelete { Button(t("transcription.model.delete"), role: .destructive) { isConfirmingDelete = true } }
         }
     }
 
     @ViewBuilder private var modelStatus: some View {
         switch state.model {
         case .notInstalled:
-            Text(t("transcription.model.needed"))
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if showsHint {
+                Text(t("transcription.model.needed"))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         case .partial(let bytes), .downloading(let bytes):
             VStack(alignment: .leading, spacing: 4) {
                 ProgressView(value: Double(min(bytes, state.modelBytes)), total: Double(max(state.modelBytes, 1)))
-                Text(t("transcription.model.progress", size(bytes), size(state.modelBytes)))
+                Text(t("transcription.model.progress", WholeMegabytes.string(bytes, locale: locale), WholeMegabytes.string(state.modelBytes, locale: locale)))
                     .font(.callout)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -171,35 +193,28 @@ public struct TranscriptionPane: View {
         switch failure {
         case .noConnection: t("transcription.error.connection")
         case .checksum: t("transcription.error.checksum")
-        case .notEnoughSpace(let bytes): t("transcription.error.space", size(bytes))
+        case .notEnoughSpace(let bytes): t("transcription.error.space", WholeMegabytes.string(bytes, locale: locale))
         case .other: t("transcription.error.other")
         }
     }
+}
 
-    /// Whole megabytes, so the model reads as 875 MB and not as 875.1 MB.
-    private func size(_ bytes: Int64) -> String {
-        let megabytes: Int64 = 1_000_000
-        return ((bytes + megabytes / 2) / megabytes * megabytes).formatted(.byteCount(style: .file).locale(locale))
-    }
+/// The language of the speech in recordings, as a form section.
+struct LanguageSection: View {
+    let language: TranscriptionLanguage
+    let setLanguage: (TranscriptionLanguage) -> Void
+    private let t = Strings()
 
-    // MARK: Queue
-
-    private func activityLine(_ activity: TranscriptionPaneState.Activity) -> some View {
-        HStack(spacing: 8) {
-            if case .transcribing = activity { ProgressView().controlSize(.small) }
-            Text(text(for: activity))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private func text(for activity: TranscriptionPaneState.Activity) -> String {
-        switch activity {
-        case .transcribing(_, let total, let percent) where total <= 1: t("transcription.status.transcribingOne", percent)
-        case .transcribing(let position, let total, let percent): t("transcription.status.transcribing", position, total, percent)
-        case .waitingForModel(let count): t.plural("transcription.status.noModel", count: count)
-        case .pausedWhileRecording: t("transcription.status.recording")
-        case .pausedInLowPowerMode: t("transcription.status.lowPower")
+    var body: some View {
+        Section {
+            Picker(t("transcription.language"), selection: Binding(get: { language }, set: { setLanguage($0) })) {
+                Text(t("transcription.language.auto")).tag(TranscriptionLanguage.auto)
+                Text(t("transcription.language.english")).tag(TranscriptionLanguage.english)
+                Text(t("transcription.language.finnish")).tag(TranscriptionLanguage.finnish)
+                Text(t("transcription.language.spanish")).tag(TranscriptionLanguage.spanish)
+            }
+        } footer: {
+            Text(t("transcription.language.detail"))
         }
     }
 }

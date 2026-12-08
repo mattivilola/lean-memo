@@ -81,6 +81,40 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
             as: "screenshot-notice", scheme: .dark)
     }
 
+    /// The second step of the welcome guide, which shows how the person sees that a call is recorded.
+    @Test func renderWelcomeGuide() throws {
+        let steps = WelcomeStep.allCases
+        let state = WelcomeGuideState(
+            flow: WelcomeFlow(steps: steps, index: 1),
+            permissions: WelcomePermissionsState(microphone: .allowed, systemAudio: .asked, screenRecording: .allowed),
+            folder: WelcomeFolderState(folderPath: "", isCloudSynced: false, canChangeFolder: true, isMoving: false, fileVault: .on),
+            model: TranscriptionPaneState(modelName: "", modelBytes: 0, model: .installed, language: .auto, vocabulary: ""),
+            calls: WelcomeCallsState(autoRecord: true, consentLine: ""), openAtLogin: OpenAtLoginState(isOn: false),
+            updates: AutomaticUpdatesState(isAvailable: true, isOn: true), shortcuts: [],
+            license: LicensePaneState(form: .unlicensed))
+        let actions = WelcomeGuideActions(
+            back: {}, next: {}, close: {},
+            permissions: WelcomePermissionsActions(
+                allowMicrophone: {}, allowSystemAudio: {}, allowScreenRecording: {}, openMicrophoneSettings: {}, openSystemAudioSettings: {}),
+            changeFolder: {}, showFolderInFinder: {}, openFileVaultSettings: {},
+            transcription: TranscriptionPaneActions(
+                download: {}, cancelDownload: {}, deleteModel: {}, setLanguage: { _ in }, setVocabulary: { _ in }),
+            setAutoRecord: { _ in }, copyConsentLine: {}, setOpenAtLogin: { _ in }, openLoginItemsSettings: {}, setAutomaticUpdates: { _ in },
+            showShortcutSettings: {},
+            license: LicensePaneActions(
+                activate: { _ in }, buy: {}, openLicenseFile: {}, check: {}, manageDevices: {}, buyOfficialBuild: {}, appeared: {}),
+            refresh: {})
+        for scheme in [ColorScheme.light, .dark] {
+            let window = WelcomeGuideView(state: state, actions: actions)
+                .environment(\.holdsIllustrationsStill, true)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.12), lineWidth: 1))
+                .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
+                .padding(40)
+            try render(window, as: "welcome-\(scheme == .dark ? "dark" : "light")", scheme: scheme)
+        }
+    }
+
     /// The Privacy pane of the official build, which is the one that lists the licence check.
     @Test func renderPrivacyPane() throws {
         let pane = PrivacyPane(

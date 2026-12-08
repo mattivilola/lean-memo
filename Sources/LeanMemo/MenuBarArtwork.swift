@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import AppKit
+import LeanMemoUI
+import SwiftUI
 
 /// The menu-bar artwork from `Contents/Resources/menubar`, all 18 × 18 pt.
 @MainActor
@@ -24,6 +26,17 @@ enum MenuBarArtwork {
         image.isTemplate = isTemplate
         cache[key] = image
         return image
+    }
+
+    /// The icon states the welcome guide draws on a dark menu bar, or nil when the artwork is missing from the app.
+    static var guideIcons: MenuBarIcons? {
+        guard let idle = image(named: "idle", isTemplate: true), let detected = detected(remaining: 0.6),
+            let recording = image(named: "recording-on-dark", isTemplate: false), let paused = image(named: "paused-on-dark", isTemplate: false),
+            let muted = image(named: "muted-on-dark", isTemplate: false)
+        else { return nil }
+        return MenuBarIcons(
+            idle: Image(nsImage: idle), detected: Image(nsImage: detected), recording: Image(nsImage: recording),
+            paused: Image(nsImage: paused), muted: Image(nsImage: muted))
     }
 
     static func processingFrame(_ index: Int) -> NSImage? {

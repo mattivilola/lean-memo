@@ -65,7 +65,9 @@ public struct RecordingPane: View {
 
     public var body: some View {
         SettingsForm {
-            folderSection
+            FolderSection(
+                folderPath: state.folderPath, isCloudSynced: state.isCloudSynced, canChange: state.canChangeFolder, isMoving: state.isMoving,
+                change: actions.changeFolder, showInFinder: actions.showFolderInFinder)
             Section {
                 Picker(t("recording.retention"), selection: Binding(get: { state.retention }, set: { actions.setRetention($0) })) {
                     Text(t("retention.sevenDays")).tag(AudioRetention.days7)
@@ -77,39 +79,6 @@ public struct RecordingPane: View {
                 Text(t("recording.retention.detail"))
             }
             consentSection
-        }
-    }
-
-    private var folderSection: some View {
-        Section {
-            LabeledContent(t("recording.folder")) {
-                Text(state.folderPath)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .foregroundStyle(.secondary)
-                    .help(state.folderPath)
-            }
-            HStack {
-                Spacer()
-                if state.isMoving {
-                    ProgressView().controlSize(.small)
-                    Text(t("recording.folder.moving")).foregroundStyle(.secondary)
-                }
-                Button(t("recording.folder.change"), action: actions.changeFolder)
-                    .disabled(!state.canChangeFolder)
-                    .help(state.canChangeFolder || state.isMoving ? "" : t("recording.folder.busy"))
-                Button(t("row.showInFinder"), action: actions.showFolderInFinder)
-            }
-            .secondaryButton()
-            if state.isCloudSynced {
-                Label {
-                    Text(t("recording.folder.cloud")).fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(BrandColor.attention)
-                }
-            }
-        } footer: {
-            Text(t("recording.folder.privacy"))
         }
     }
 
@@ -125,18 +94,74 @@ public struct RecordingPane: View {
             )
             .lineLimit(1...3)
             .onChange(of: customLine) { _, line in actions.setCustomConsentLine(line) }
-            VStack(alignment: .leading, spacing: 6) {
-                Text(t("recording.consent.preview")).font(.callout.weight(.medium))
-                Text(state.effectiveConsentLine)
+            ConsentLineRows(line: state.effectiveConsentLine, title: t("recording.consent.preview"), copy: actions.copyConsentLine)
+        }
+    }
+}
+
+/// The recordings folder with its path and buttons, the cloud warning and the statement about the files, as a form section.
+struct FolderSection: View {
+    let folderPath: String
+    let isCloudSynced: Bool
+    let canChange: Bool
+    let isMoving: Bool
+    let change: () -> Void
+    let showInFinder: () -> Void
+    private let t = Strings()
+
+    var body: some View {
+        Section {
+            LabeledContent(t("recording.folder")) {
+                Text(folderPath)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
+                    .help(folderPath)
             }
             HStack {
                 Spacer()
-                Button(t("recording.consent.copy"), action: actions.copyConsentLine).secondaryButton()
+                if isMoving {
+                    ProgressView().controlSize(.small)
+                    Text(t("recording.folder.moving")).foregroundStyle(.secondary)
+                }
+                Button(t("recording.folder.change"), action: change)
+                    .disabled(!canChange)
+                    .help(canChange || isMoving ? "" : t("recording.folder.busy"))
+                Button(t("row.showInFinder"), action: showInFinder)
             }
+            .secondaryButton()
+            if isCloudSynced {
+                Label {
+                    Text(t("recording.folder.cloud")).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(BrandColor.attention)
+                }
+            }
+        } footer: {
+            Text(t("recording.folder.privacy"))
+        }
+    }
+}
+
+/// The consent line as it will be copied, and the button that copies it. `title` is shown above the line when given.
+struct ConsentLineRows: View {
+    let line: String
+    let title: String?
+    let copy: () -> Void
+    private let t = Strings()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let title { Text(title).font(.callout.weight(.medium)) }
+            Text(line)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+        }
+        HStack {
+            Spacer()
+            Button(t("recording.consent.copy"), action: copy).secondaryButton()
         }
     }
 }

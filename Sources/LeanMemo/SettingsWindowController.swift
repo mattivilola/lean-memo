@@ -5,17 +5,6 @@ import AppKit
 import LeanMemoUI
 import SwiftUI
 
-/// A window with the Close shortcut: the app has no menu bar to provide it.
-final class CloseableWindow: NSWindow {
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, event.charactersIgnoringModifiers == "w" {
-            performClose(nil)
-            return true
-        }
-        return super.performKeyEquivalent(with: event)
-    }
-}
-
 private struct SettingsPaneHost: View {
     let pane: SettingsPane
     let model: SettingsModel
@@ -55,7 +44,7 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
     init(model: SettingsModel, artwork: BrandArtwork?) {
         self.model = model
         self.artwork = artwork
-        window = CloseableWindow(contentRect: NSRect(x: 0, y: 0, width: SettingsLayout.paneWidth, height: 300), styleMask: [.titled, .closable], backing: .buffered, defer: true)
+        window = AppWindow(contentRect: NSRect(x: 0, y: 0, width: SettingsLayout.paneWidth, height: 300), styleMask: [.titled, .closable], backing: .buffered, defer: true)
         super.init()
         window.isReleasedWhenClosed = false
         window.delegate = self

@@ -17,6 +17,7 @@ final class AppCommands {
     private let updates: Updates
     private let presentSettings: (SettingsPane?) -> Void
     private let presentLibrary: (Int64?) -> Void
+    private let presentWelcomeGuide: () -> Void
 
     private static let checkoutURL = URL(string: "https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH")
     private static let customerPortalURL = URL(string: "https://polar.sh/iloapplications/portal")
@@ -28,7 +29,8 @@ final class AppCommands {
         coordinator: CaptureCoordinator, library: Library, settings: AppSettings, screenshots: ScreenshotService,
         transcription: TranscriptionService, updates: Updates,
         presentSettings: @escaping (SettingsPane?) -> Void,
-        presentLibrary: @escaping (Int64?) -> Void, presentWhatsNew: @escaping () -> Void
+        presentLibrary: @escaping (Int64?) -> Void, presentWhatsNew: @escaping () -> Void,
+        presentWelcomeGuide: @escaping () -> Void
     ) {
         self.coordinator = coordinator
         self.library = library
@@ -39,6 +41,7 @@ final class AppCommands {
         self.presentSettings = presentSettings
         self.presentLibrary = presentLibrary
         self.presentWhatsNew = presentWhatsNew
+        self.presentWelcomeGuide = presentWelcomeGuide
     }
 
     func startNote() { coordinator.send(.startNote) }
@@ -63,6 +66,7 @@ final class AppCommands {
     func showSettings(_ pane: SettingsPane? = nil) { presentSettings(pane) }
     func showAbout() { showSettings(.about) }
     func showWhatsNew() { presentWhatsNew() }
+    func showWelcomeGuide() { presentWelcomeGuide() }
     var canCheckForUpdates: Bool { updates.isAvailable }
     func checkForUpdates() { updates.checkForUpdates() }
 
@@ -97,6 +101,8 @@ final class AppCommands {
         screenshots.requestPermission()
         openPrivacyPane("Privacy_ScreenCapture")
     }
+
+    func openFileVaultSettings() { openPrivacyPane("FileVault") }
 
     private func openPrivacyPane(_ pane: String) {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {

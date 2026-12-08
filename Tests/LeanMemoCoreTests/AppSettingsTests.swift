@@ -27,6 +27,17 @@ import Testing
             #expect(settings.transcriptionLanguage == .auto)
             #expect(settings.transcriptionVocabulary.isEmpty)
             #expect(settings.modelsPath == nil)
+            #expect(!settings.welcomeGuideSeen)
+        }
+    }
+
+    @Test func welcomeGuideSeenIsRemembered() throws {
+        try withSettings { settings, defaults in
+            settings.welcomeGuideSeen = true
+            #expect(settings.welcomeGuideSeen)
+            #expect(defaults.bool(forKey: "welcomeGuideSeen"))
+            settings.welcomeGuideSeen = false
+            #expect(!settings.welcomeGuideSeen)
         }
     }
 

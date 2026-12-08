@@ -62,7 +62,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
 
     /// Shows the window, with `sessionID` selected when given.
     func show(sessionID: Int64? = nil) {
-        NSApp.setActivationPolicy(.regular)
+        if !window.isVisible { DockPresence.windowOpened() }
         model.open(selecting: sessionID)
         updateVisibility()
         NSApp.activate()
@@ -88,7 +88,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
     func windowWillClose(_ notification: Notification) {
         model.close()
         model.setVisible(false)
-        NSApp.setActivationPolicy(.accessory)
+        DockPresence.windowClosed()
     }
 
     // MARK: Menu actions

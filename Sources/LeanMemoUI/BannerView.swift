@@ -35,6 +35,7 @@ public struct BannerView: View {
     private let state: BannerViewState
     private let actions: BannerActions
     private let animatesAppearance: Bool
+    private let announces: Bool
     @State private var hasAppeared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let t = Strings()
@@ -43,10 +44,12 @@ public struct BannerView: View {
         self.init(state: state, actions: actions, animatesAppearance: true)
     }
 
-    init(state: BannerViewState, actions: BannerActions, animatesAppearance: Bool) {
+    /// `announces` is false for a picture of the banner, which must not speak to VoiceOver.
+    init(state: BannerViewState, actions: BannerActions, animatesAppearance: Bool, announces: Bool = true) {
         self.state = state
         self.actions = actions
         self.animatesAppearance = animatesAppearance
+        self.announces = announces
     }
 
     public var body: some View {
@@ -66,7 +69,7 @@ public struct BannerView: View {
         .scaleEffect(isShown || reduceMotion ? 1 : 0.96)
         .opacity(isShown ? 1 : 0)
         .accessibilityElement(children: .contain)
-        .task(id: announcement) { AccessibilityNotification.Announcement(announcement).post() }
+        .task(id: announcement) { if announces { AccessibilityNotification.Announcement(announcement).post() } }
         .onAppear {
             withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.4, bounce: 0.25)) { hasAppeared = true }
         }
