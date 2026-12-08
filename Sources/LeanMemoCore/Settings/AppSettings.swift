@@ -1,0 +1,114 @@
+// SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import Foundation
+
+public enum AudioRetention: String, CaseIterable, Sendable {
+    case days7, days30, days90, forever
+
+    public var days: Int? {
+        switch self {
+        case .days7: 7
+        case .days30: 30
+        case .days90: 90
+        case .forever: nil
+        }
+    }
+}
+
+public enum RecordingPillMode: String, CaseIterable, Sendable {
+    case automatic, always, never
+}
+
+public struct AppSettings: Sendable {
+    private enum Key {
+        static let isEnabled = "isEnabled"
+        static let autoRecordMeetings = "autoRecordMeetings"
+        static let storageRootPath = "storageRootPath"
+        static let audioRetention = "audioRetention"
+        static let recordingPill = "recordingPill"
+        static let consentLineLanguage = "consentLineLanguage"
+        static let customConsentLine = "customConsentLine"
+        static let hotkeys = "hotkeys"
+        static let disabledMeetingAppIDs = "disabledMeetingAppIDs"
+    }
+
+    // UserDefaults is documented as thread-safe but not annotated Sendable.
+    private nonisolated(unsafe) let defaults: UserDefaults
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    public var isEnabled: Bool {
+        get { bool(Key.isEnabled, default: true) }
+        nonmutating set { defaults.set(newValue, forKey: Key.isEnabled) }
+    }
+
+    public var autoRecordMeetings: Bool {
+        get { bool(Key.autoRecordMeetings, default: true) }
+        nonmutating set { defaults.set(newValue, forKey: Key.autoRecordMeetings) }
+    }
+
+    public var storageRootPath: String? {
+        get { defaults.string(forKey: Key.storageRootPath) }
+        nonmutating set { defaults.set(newValue, forKey: Key.storageRootPath) }
+    }
+
+    public var audioRetention: AudioRetention {
+        get { raw(Key.audioRetention, default: .days90) }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: Key.audioRetention) }
+    }
+
+    public var recordingPill: RecordingPillMode {
+        get { raw(Key.recordingPill, default: .automatic) }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: Key.recordingPill) }
+    }
+
+    public var consentLineLanguage: ConsentLanguage {
+        get { raw(Key.consentLineLanguage, default: .english) }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: Key.consentLineLanguage) }
+    }
+
+    public var customConsentLine: String? {
+        get { defaults.string(forKey: Key.customConsentLine) }
+        nonmutating set { defaults.set(newValue, forKey: Key.customConsentLine) }
+    }
+
+    public var effectiveConsentLine: String {
+        if let custom = customConsentLine?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        return ConsentLine.text(for: consentLineLanguage)
+    }
+
+    /// Stored bindings are layered over the defaults; corrupt data yields the defaults.
+    public var hotkeys: [HotkeyAction: Hotkey] {
+        get {
+            var result = Hotkey.defaults
+            guard let data = defaults.data(forKey: Key.hotkeys),
+                  let stored = try? JSONDecoder().decode([String: Hotkey].self, from: data) else { return result }
+            for (name, hotkey) in stored {
+                if let action = HotkeyAction(rawValue: name) { result[action] = hotkey }
+            }
+            return result
+        }
+        nonmutating set {
+            let stored = Dictionary(uniqueKeysWithValues: newValue.map { ($0.key.rawValue, $0.value) })
+            defaults.set(try? JSONEncoder().encode(stored), forKey: Key.hotkeys)
+        }
+    }
+
+    public var disabledMeetingAppIDs: Set<String> {
+        get { Set(defaults.stringArray(forKey: Key.disabledMeetingAppIDs) ?? []) }
+        nonmutating set { defaults.set(newValue.sorted(), forKey: Key.disabledMeetingAppIDs) }
+    }
+
+    private func bool(_ key: String, default fallback: Bool) -> Bool {
+        defaults.object(forKey: key) == nil ? fallback : defaults.bool(forKey: key)
+    }
+
+    private func raw<Value: RawRepresentable>(_ key: String, default fallback: Value) -> Value where Value.RawValue == String {
+        defaults.string(forKey: key).flatMap(Value.init(rawValue:)) ?? fallback
+    }
+}

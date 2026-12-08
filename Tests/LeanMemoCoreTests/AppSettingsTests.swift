@@ -1,0 +1,99 @@
+// SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import Foundation
+import Testing
+@testable import LeanMemoCore
+
+@Suite struct AppSettingsTests {
+    private func withSettings(_ body: (AppSettings, UserDefaults) throws -> Void) throws {
+        let name = "LeanMemoTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        try body(AppSettings(defaults: defaults), defaults)
+    }
+
+    @Test func defaultValues() throws {
+        try withSettings { settings, _ in
+            #expect(settings.isEnabled)
+            #expect(settings.autoRecordMeetings)
+            #expect(settings.storageRootPath == nil)
+            #expect(settings.audioRetention == .days90)
+            #expect(settings.recordingPill == .automatic)
+            #expect(settings.consentLineLanguage == .english)
+            #expect(settings.customConsentLine == nil)
+            #expect(settings.hotkeys == Hotkey.defaults)
+            #expect(settings.disabledMeetingAppIDs.isEmpty)
+        }
+    }
+
+    @Test func roundTrips() throws {
+        try withSettings { settings, _ in
+            settings.isEnabled = false
+            settings.autoRecordMeetings = false
+            settings.storageRootPath = "/tmp/x"
+            settings.audioRetention = .forever
+            settings.recordingPill = .never
+            settings.consentLineLanguage = .finnish
+            settings.customConsentLine = "Hi"
+            settings.disabledMeetingAppIDs = ["slack", "arc"]
+            var hotkeys = Hotkey.defaults
+            hotkeys[.pause] = Hotkey(keyCode: 1, modifiers: [.command])
+            settings.hotkeys = hotkeys
+            #expect(!settings.isEnabled)
+            #expect(!settings.autoRecordMeetings)
+            #expect(settings.storageRootPath == "/tmp/x")
+            #expect(settings.audioRetention == .forever)
+            #expect(settings.recordingPill == .never)
+            #expect(settings.consentLineLanguage == .finnish)
+            #expect(settings.customConsentLine == "Hi")
+            #expect(settings.disabledMeetingAppIDs == ["slack", "arc"])
+            #expect(settings.hotkeys == hotkeys)
+            settings.storageRootPath = nil
+            #expect(settings.storageRootPath == nil)
+        }
+    }
+
+    @Test func corruptHotkeyDataFallsBackToDefaults() throws {
+        try withSettings { settings, defaults in
+            defaults.set(Data("not json".utf8), forKey: "hotkeys")
+            #expect(settings.hotkeys == Hotkey.defaults)
+            defaults.set(Data(#"{"pause":{"keyCode":"x"}}"#.utf8), forKey: "hotkeys")
+            #expect(settings.hotkeys == Hotkey.defaults)
+        }
+    }
+
+    @Test func unknownHotkeyActionsAreIgnored() throws {
+        try withSettings { settings, defaults in
+            defaults.set(Data(#"{"fly":{"keyCode":1,"modifiers":1},"pause":{"keyCode":2,"modifiers":8}}"#.utf8), forKey: "hotkeys")
+            var expected = Hotkey.defaults
+            expected[.pause] = Hotkey(keyCode: 2, modifiers: [.command])
+            #expect(settings.hotkeys == expected)
+        }
+    }
+
+    @Test func invalidRawValuesFallBackToDefaults() throws {
+        try withSettings { settings, defaults in
+            defaults.set("bogus", forKey: "audioRetention")
+            defaults.set("bogus", forKey: "recordingPill")
+            defaults.set("bogus", forKey: "consentLineLanguage")
+            #expect(settings.audioRetention == .days90)
+            #expect(settings.recordingPill == .automatic)
+            #expect(settings.consentLineLanguage == .english)
+        }
+    }
+
+    @Test func consentLineRules() throws {
+        try withSettings { settings, _ in
+            #expect(settings.effectiveConsentLine == "Heads-up: I'm keeping a private local transcript of this call for my own notes.")
+            settings.consentLineLanguage = .spanish
+            #expect(settings.effectiveConsentLine == "Aviso: guardo una transcripción privada y local de esta llamada para mis propias notas.")
+            settings.consentLineLanguage = .finnish
+            #expect(settings.effectiveConsentLine == "Tiedoksi: tallennan tästä puhelusta yksityisen, paikallisen litteraatin omia muistiinpanojani varten.")
+            settings.customConsentLine = "   \n "
+            #expect(settings.effectiveConsentLine == ConsentLine.text(for: .finnish))
+            settings.customConsentLine = "  Custom line \n"
+            #expect(settings.effectiveConsentLine == "Custom line")
+        }
+    }
+}

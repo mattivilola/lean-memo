@@ -7,8 +7,11 @@ import PackageDescription
 let package = Package(
     name: "LeanMemo",
     platforms: [.macOS(.v26)],
+    dependencies: [
+        .package(url: "https://github.com/groue/GRDB.swift", exact: "7.7.1")
+    ],
     targets: [
-        .target(name: "LeanMemoCore"),
+        .target(name: "LeanMemoCore", dependencies: [.product(name: "GRDB", package: "GRDB.swift")]),
         .executableTarget(name: "LeanMemo", dependencies: ["LeanMemoCore"]),
         .testTarget(name: "LeanMemoCoreTests", dependencies: ["LeanMemoCore"])
     ],

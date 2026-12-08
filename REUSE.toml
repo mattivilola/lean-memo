@@ -11,6 +11,8 @@ path = [
     ".github/**",
     "docs/**",
     "VERSION",
+    "Package.resolved",
+    "Acknowledgements.md",
     "script/LeanMemo.entitlements",
 ]
 SPDX-FileCopyrightText = "2026 ILO Applications S.L."
