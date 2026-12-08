@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkeys: GlobalHotKeys?
     private var settingsModel: SettingsModel?
     private var settingsWindow: SettingsWindowController?
+    private var libraryWindow: LibraryWindowController?
     private var brandArtwork: BrandArtwork?
     private var settingsObserver: (any NSObjectProtocol)?
     private var processMonitor: AudioProcessMonitor?
@@ -60,7 +61,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ownBundleID: AppIdentity.bundleIdentifier, noteTitle: L10n.string("note.title"), freeSpace: Self.freeSpace)
         self.coordinator = coordinator
 
-        let commands = AppCommands(coordinator: coordinator, library: library, settings: settings) { [weak self] in self?.showSettings($0) }
+        let commands = AppCommands(
+            coordinator: coordinator, library: library, settings: settings, presentSettings: { [weak self] in self?.showSettings($0) },
+            presentLibrary: { [weak self] in self?.showLibrary($0) })
         let hotkeys = GlobalHotKeys()
         hotkeys.onAction = { [commands] in commands.perform($0) }
         let folderChange = FolderChange(
@@ -88,10 +91,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popoverController = popover
         statusItemController = statusItem
         overlayController = overlay
-        library.onChange = { [weak coordinator, weak popover] store in
+        let libraryWindow = LibraryWindowController(
+            model: LibraryModel(store: library.store, commands: commands), commands: commands, artwork: artwork)
+        self.libraryWindow = libraryWindow
+        library.onChange = { [weak coordinator, weak popover, weak libraryWindow] store in
             coordinator?.setStore(store)
             popover?.setStore(store)
+            libraryWindow?.setStore(store)
         }
+        observeChanges(of: { [coordinator] in coordinator.phase.isCapturing }, apply: { [weak libraryWindow] in libraryWindow?.setCapturing($0) })
         settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: UserDefaults.standard, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.settingsDidChange() }
         }
@@ -111,6 +119,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         coordinator?.settingsChanged()
         overlayController?.settingsChanged()
         settingsModel?.settingsChanged()
+    }
+
+    private func showLibrary(_ sessionID: Int64?) {
+        popoverController?.close()
+        libraryWindow?.show(sessionID: sessionID)
     }
 
     private func showSettings(_ pane: SettingsPane?) {

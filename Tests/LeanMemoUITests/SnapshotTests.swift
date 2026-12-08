@@ -14,7 +14,8 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
     private let noActions = PopoverActions(
         startNote: {}, recordLiveCall: {}, stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, turnOn: {}, turnOff: {},
         quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {}, dismiss: { _ in },
-        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in })
+        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in },
+        showLibrary: {}, showSession: { _ in })
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
 

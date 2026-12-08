@@ -99,9 +99,9 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
                 host.view.animator().alphaValue = 1
             }
         }
-        sizeObservation = host.observe(\.preferredContentSize) { [weak self, weak host] _, _ in
+        sizeObservation = host.observe(\.preferredContentSize) { [weak self] _, _ in
             MainActor.assumeIsolated {
-                guard let self, let host, self.hosts[self.current] === host else { return }
+                guard let self, let host = self.hosts[self.current] else { return }
                 self.resize(to: host, animate: self.window.isVisible)
             }
         }

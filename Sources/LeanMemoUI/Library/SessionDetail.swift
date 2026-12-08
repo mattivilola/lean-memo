@@ -1,0 +1,176 @@
+// SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import LeanMemoCore
+import SwiftUI
+
+struct SessionDetail: View {
+    let detail: LibraryDetail
+    let state: LibraryState
+    let actions: LibraryActions
+    let playback: PlaybackState
+    @Binding var isRenaming: Bool
+    let askToDelete: (SessionSummary) -> Void
+    private let t = Strings()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SessionHeader(session: detail.session, actions: actions, isRenaming: $isRenaming, askToDelete: askToDelete)
+            player
+            transcript
+        }
+        .id(detail.session.id)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    @ViewBuilder private var player: some View {
+        switch detail.player {
+        case .ready, .blocked:
+            PlayerBar(session: detail.session, isBlocked: detail.player == .blocked, playback: playback, actions: actions)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+        case .deleted:
+            Note(symbol: "speaker.slash", text: t("player.deleted"))
+        case .unreadable:
+            Note(symbol: "exclamationmark.triangle", text: t("player.unreadable"))
+        case .recording:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder private var transcript: some View {
+        Divider()
+        switch detail.transcript {
+        case .ready(let paragraphs):
+            TranscriptView(paragraphs: paragraphs, playback: playback, actions: actions)
+        case .recording:
+            Placeholder(symbol: "record.circle", title: t("transcript.recording"))
+        case .waiting:
+            Placeholder(symbol: "hourglass", title: t("transcript.waiting"), message: t("transcript.waiting.detail"))
+        case .transcribing(let progress):
+            Placeholder(symbol: "text.append", title: progress.map { t("transcript.runningProgress", Int(($0 * 100).rounded())) } ?? t("transcript.running"))
+        case .failed:
+            Placeholder(
+                symbol: "exclamationmark.triangle", title: t("transcript.failed"), buttonTitle: t("transcript.retry"),
+                button: { actions.transcribeAgain(detail.session.id) })
+        case .noSpeech:
+            Placeholder(symbol: "text.bubble", title: t("transcript.noSpeech"))
+        case .notTranscribed:
+            Placeholder(
+                symbol: "text.bubble", title: t("transcript.none"), buttonTitle: detail.session.hasAudio ? t("transcript.start") : nil,
+                button: { actions.transcribeAgain(detail.session.id) })
+        }
+    }
+}
+
+private struct Note: View {
+    let symbol: String
+    let text: String
+
+    var body: some View {
+        Label(text, systemImage: symbol)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct SessionHeader: View {
+    let session: SessionSummary
+    let actions: LibraryActions
+    @Binding var isRenaming: Bool
+    let askToDelete: (SessionSummary) -> Void
+    @Environment(\.locale) private var locale
+    @Environment(\.timeZone) private var timeZone
+    private let t = Strings()
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                EditableTitle(title: session.title, isEditing: $isRenaming) { actions.rename(session.id, $0) }
+                Text(details)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+            }
+            Spacer(minLength: 8)
+            Menu {
+                SessionMenuItems(session: session, actions: actions, rename: { _ in isRenaming = true }, askToDelete: askToDelete)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.title3)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel(t("action.more"))
+            .help(t("action.more"))
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .padding(.bottom, 14)
+    }
+
+    private var details: String {
+        let day = session.startedAt.formatted(Date.FormatStyle(date: .complete, time: .omitted, locale: locale, timeZone: timeZone))
+        let time = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: timeZone)
+        var parts = [day]
+        if let end = session.endedAt {
+            parts.append("\(session.startedAt.formatted(time))–\(end.formatted(time))")
+            parts.append(SessionDuration.string(end.timeIntervalSince(session.startedAt), locale: locale))
+        } else {
+            parts.append(session.startedAt.formatted(time))
+        }
+        switch session.kind {
+        case .note: parts.append(t("note.title"))
+        case .meeting: if let app = session.appName { parts.append(app) }
+        }
+        if session.status == .interrupted { parts.append(t("today.interrupted")) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// The recording's title: click to edit, Return commits, Escape cancels.
+private struct EditableTitle: View {
+    let title: String
+    @Binding var isEditing: Bool
+    let commit: (String) -> Void
+    @State private var draft = ""
+    @FocusState private var isFocused: Bool
+    private let t = Strings()
+
+    var body: some View {
+        Group {
+            if isEditing {
+                TextField(t("row.renameField"), text: $draft)
+                    .textFieldStyle(.plain)
+                    .focused($isFocused)
+                    .onSubmit(finish)
+                    .onExitCommand { isEditing = false }
+                    .onChange(of: isFocused) { if !isFocused { finish() } }
+                    .onAppear {
+                        draft = title
+                        isFocused = true
+                    }
+            } else {
+                Text(title)
+                    .lineLimit(1)
+                    .contentShape(Rectangle())
+                    .onTapGesture { isEditing = true }
+                    .help(t("library.rename.hint"))
+            }
+        }
+        .font(.title2.weight(.semibold))
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func finish() {
+        guard isEditing else { return }
+        isEditing = false
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty, trimmed != title { commit(trimmed) }
+    }
+}

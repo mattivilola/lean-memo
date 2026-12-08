@@ -354,10 +354,38 @@ private struct TodayList: View {
                 }
                 .frame(height: min(contentHeight, Self.maximumHeight))
             }
+            OpenLibraryRow(action: actions.showLibrary)
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 10)
         .padding(.bottom, 6)
+    }
+}
+
+private struct OpenLibraryRow: View {
+    let action: () -> Void
+    @State private var isHovering = false
+    private let t = Strings()
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Label(t("library.open"), systemImage: "books.vertical")
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 36)
+            .background(isHovering ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("l")
+        .onHover { isHovering = $0 }
+        .help(t("library.open"))
     }
 }
 
@@ -435,6 +463,9 @@ private struct SessionRow: View {
                 .opacity(showsActions ? 1 : 0)
             }
         }
+        .contentShape(Rectangle())
+        .onTapGesture { actions.showSession(session.id) }
+        .accessibilityAddTraits(.isButton)
     }
 
     private var durationText: String {

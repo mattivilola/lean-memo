@@ -15,7 +15,8 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
     private let popoverActions = PopoverActions(
         startNote: {}, recordLiveCall: {}, stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, turnOn: {}, turnOff: {},
         quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {}, dismiss: { _ in },
-        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in })
+        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in },
+        showLibrary: {}, showSession: { _ in })
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
     private let meter = LiveMeter(elapsed: 754, microphoneLevel: 0.35, systemLevel: 0.2)
@@ -54,6 +55,49 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
         try render(
             LaunchNoticeView(state: LaunchNoticeState(isEnabled: true, showsPointer: true, pointerOffset: 70), dismiss: {}, animatesAppearance: false),
             as: "launch-notice", scheme: .dark)
+    }
+
+    /// The Library window, 1040 × 680 points, with a transcript being played.
+    @Test func renderLibraryImages() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            let playback = PlaybackState(
+                sessionID: LibraryFixtures.planning.id, isPlaying: true, position: 66, duration: 2_520, paragraphs: LibraryFixtures.paragraphs)
+            let titleBar = 44.0
+            let state = LibraryFixtures.state()
+            let library = VStack(spacing: 0) {
+                // The window's title bar is not part of the view; its buttons and title stand in for it.
+                ZStack {
+                    Text("Lean Memo").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        ForEach([Color(red: 1, green: 0.37, blue: 0.34), Color(red: 1, green: 0.74, blue: 0.18), Color(red: 0.16, green: 0.79, blue: 0.25)], id: \.self) {
+                            Circle().fill($0).frame(width: 12, height: 12)
+                        }
+                        Spacer()
+                    }
+                    .padding(.leading, 18)
+                }
+                .frame(height: titleBar)
+                Divider()
+                // The two columns without the split view, whose translucent sidebar only draws on screen.
+                HStack(spacing: 0) {
+                    SessionList(state: state, actions: LibraryFixtures.noActions, rename: { _ in }, askToDelete: { _ in })
+                        .frame(width: 280)
+                        .background(Color.primary.opacity(0.05))
+                    Divider()
+                    if let detail = state.detail {
+                        SessionDetail(
+                            detail: detail, state: state, actions: LibraryFixtures.noActions, playback: playback, isRenaming: .constant(false),
+                            askToDelete: { _ in })
+                    }
+                }
+            }
+            .frame(width: LibraryView.defaultSize.width, height: LibraryView.defaultSize.height)
+                .background(Color(nsColor: .windowBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            try SnapshotRenderer.render(
+                library, to: outputDirectory, as: "library-transcript-\(scheme == .dark ? "dark" : "light").png", scheme: scheme, language: "en",
+                transparent: true, asActiveWindow: true)
+        }
     }
 
     private func render(_ view: some View, as name: String, scheme: ColorScheme) throws {

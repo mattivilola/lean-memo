@@ -1,0 +1,61 @@
+// SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import AppKit
+import LeanMemoCore
+import SwiftUI
+import Testing
+@testable import LeanMemoUI
+
+private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI_SNAPSHOTS"]
+
+@MainActor
+@Suite(.enabled(if: snapshotDirectory != nil)) struct LibrarySnapshotTests {
+    private typealias Fixtures = LibraryFixtures
+
+    private func idle() -> PlaybackState {
+        PlaybackState(sessionID: Fixtures.planning.id, position: 0, duration: 2_520, paragraphs: Fixtures.paragraphs)
+    }
+
+    private func playing() -> PlaybackState {
+        PlaybackState(
+            sessionID: Fixtures.planning.id, isPlaying: true, position: 66, duration: 2_520, speed: 1.25, balance: .both,
+            paragraphs: Fixtures.paragraphs)
+    }
+
+    private func cases() -> [(name: String, state: LibraryState, playback: PlaybackState, languages: [String])] {
+        let none = PlaybackState(sessionID: 7, duration: 2_520)
+        return [
+            ("main", Fixtures.state(), idle(), ["en", "fi", "es"]),
+            ("playing", Fixtures.state(), playing(), ["en"]),
+            ("playing-me-only", Fixtures.state(), PlaybackState(sessionID: 7, isPlaying: true, position: 66, duration: 2_520, speed: 1.5, balance: .me, paragraphs: Fixtures.paragraphs), ["en"]),
+            ("transcribing", Fixtures.state(selected: Fixtures.sessions[5], transcript: .transcribing(progress: 0.42)), none, ["en", "fi"]),
+            ("transcribing-unknown", Fixtures.state(selected: Fixtures.sessions[5], transcript: .transcribing(progress: nil)), none, ["en"]),
+            ("waiting", Fixtures.state(transcript: .waiting), none, ["en", "fi"]),
+            ("failed", Fixtures.state(selected: Fixtures.sessions[1]), none, ["en", "fi", "es"]),
+            ("no-speech", Fixtures.state(transcript: .noSpeech), none, ["en"]),
+            ("not-transcribed", Fixtures.state(transcript: .notTranscribed), none, ["en"]),
+            ("recording", Fixtures.state(selected: Fixtures.sessions[0], player: .recording), none, ["en", "fi"]),
+            ("interrupted", Fixtures.state(selected: Fixtures.sessions[3]), none, ["en"]),
+            ("audio-deleted", Fixtures.state(selected: Fixtures.sessions[6], player: .deleted), none, ["en", "fi", "es"]),
+            ("playback-blocked", Fixtures.state(player: .blocked), none, ["en"]),
+            ("nothing-selected", Fixtures.state(selected: nil), none, ["en"]),
+            ("empty", Fixtures.state(selected: nil, rows: []), none, ["en", "fi", "es"]),
+            ("no-matches", Fixtures.state(selected: nil, filter: "xyz"), none, ["en", "fi"]),
+            ("filtered", Fixtures.state(selected: Fixtures.sessions[2], filter: "pla"), none, ["en"]),
+        ]
+    }
+
+    @Test func renderLibrary() throws {
+        for (name, state, given, languages) in cases() {
+            let playback = given.sessionID == state.selectedID ? given : PlaybackState(sessionID: state.selectedID, duration: state.detail?.session.duration ?? 0)
+            for language in languages {
+                for scheme in [ColorScheme.light, .dark] {
+                    let view = LibraryView(state: state, actions: Fixtures.noActions, playback: playback)
+                        .frame(width: LibraryView.defaultSize.width, height: LibraryView.defaultSize.height)
+                    try SnapshotRenderer.render(view, to: snapshotDirectory, as: "library-\(name)-\(scheme == .dark ? "dark" : "light")-\(language).png", scheme: scheme, language: language, asActiveWindow: true)
+                }
+            }
+        }
+    }
+}

@@ -89,6 +89,8 @@ public struct PopoverActions {
     public var showInFinder: (Int64) -> Void
     public var rename: (Int64, String) -> Void
     public var delete: (Int64) -> Void
+    public var showLibrary: () -> Void
+    public var showSession: (Int64) -> Void
 
     public init(
         startNote: @escaping () -> Void, recordLiveCall: @escaping () -> Void, stop: @escaping () -> Void,
@@ -97,7 +99,7 @@ public struct PopoverActions {
         openRecordingsFolder: @escaping () -> Void, openPrivacySettings: @escaping (AttentionItem) -> Void,
         showSettings: @escaping () -> Void, showFolderSetting: @escaping () -> Void, dismiss: @escaping (AttentionItem) -> Void,
         showInFinder: @escaping (Int64) -> Void, rename: @escaping (Int64, String) -> Void,
-        delete: @escaping (Int64) -> Void
+        delete: @escaping (Int64) -> Void, showLibrary: @escaping () -> Void, showSession: @escaping (Int64) -> Void
     ) {
         self.startNote = startNote
         self.recordLiveCall = recordLiveCall
@@ -116,5 +118,7 @@ public struct PopoverActions {
         self.showInFinder = showInFinder
         self.rename = rename
         self.delete = delete
+        self.showLibrary = showLibrary
+        self.showSession = showSession
     }
 }
