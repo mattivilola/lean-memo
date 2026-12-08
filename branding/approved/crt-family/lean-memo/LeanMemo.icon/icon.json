@@ -1,0 +1,136 @@
+{
+  "groups": [
+    {
+      "layers": [
+        {
+          "name": "Spoken note",
+          "image-name": "Spoken-Note.svg",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-srgb:1.0,1.0,1.0,1.0"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "name": "Spoken note",
+      "position": {
+        "scale": 1.055,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "layers": [
+        {
+          "name": "Phosphor glow",
+          "image-name": "Phosphor-Glow.png",
+          "glass": false,
+          "hidden-specializations": [
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "name": "Phosphor glow",
+      "position": {
+        "scale": 1.055,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "layers": [
+        {
+          "name": "CRT screen",
+          "image-name": "Screen.png",
+          "glass": false,
+          "glass-specializations": [
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "name": "CRT screen",
+      "position": {
+        "scale": 1.055,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "layers": [
+        {
+          "name": "Violet casing",
+          "image-name": "Casing.png",
+          "glass": false,
+          "glass-specializations": [
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "name": "Violet casing",
+      "position": {
+        "scale": 1.055,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  },
+  "fill": {
+    "solid": "extended-srgb:0.078,0.036,0.145,1.0"
+  }
+}

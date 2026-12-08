@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320" aria-hidden="true">
+  <path fill="#A878F2" fill-rule="evenodd" d="M112 60H368V68H380V234H368V246H262V260H286V272H194V260H218V246H112V234H100V68H112Z"/>
+  <path fill="#271841" fill-rule="evenodd" d="M119 69H361V77H372V225H361V237H119V225H108V77H119Z"/>
+  <path fill="#C6A0FF" fill-rule="evenodd" d="M124 213H356V225H124ZM229 246H251V260H229Z"/>
+  <g transform="translate(146 98) scale(0.55)">
+    <path fill="#A878F2" fill-rule="evenodd" d="M0 0H90V12H102V24H114V36H126V152H0Z"/>
+    <path fill="#271841" fill-rule="evenodd" d="M8 8H82V40H118V144H8Z"/>
+    <path fill="#C6A0FF" fill-rule="evenodd" d="M90 13L112 35H90Z"/>
+    <path fill="#F2E6FF" fill-rule="evenodd" d="M25 57H102V69H25ZM25 84H92V96H25ZM25 111H68V123H25Z"/>
+  </g>
+  <g transform="translate(235 119) scale(1.03)">
+    <path fill="#F2E6FF" fill-rule="evenodd" d="M0 24H12V48H0ZM20 12H32V60H20ZM40 0H52V72H40ZM60 18H72V54H60ZM80 28H92V44H80Z"/>
+  </g>
+</svg>

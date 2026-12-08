@@ -1,0 +1,11 @@
+version = 1
+
+[[annotations]]
+path = [".gitattributes", "README.md", "manifest.json", "tokens.json", "*.py", "*.swift"]
+SPDX-FileCopyrightText = "2026 ILO Applications S.L."
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = ["approved/**", "sources/**"]
+SPDX-FileCopyrightText = "2026 ILO Applications S.L."
+SPDX-License-Identifier = "LicenseRef-Lean-Memo-Branding"

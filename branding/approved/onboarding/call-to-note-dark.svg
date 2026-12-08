@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320" aria-hidden="true">
+  <g transform="translate(62 89) scale(0.93)">
+    <path fill="#A878F2" fill-rule="evenodd" d="M12 0H148V12H160V112H148V124H56V136H44V148H20V124H12V112H0V12H12Z"/>
+    <path fill="#271841" fill-rule="evenodd" d="M20 8H140V20H152V104H140V116H51V128H36V140H28V116H20V104H8V20H20Z"/>
+  </g>
+  <g transform="translate(99 119) scale(0.8)">
+    <path fill="#F2E6FF" fill-rule="evenodd" d="M0 24H12V48H0ZM20 12H32V60H20ZM40 0H52V72H40ZM60 18H72V54H60ZM80 28H92V44H80Z"/>
+  </g>
+  <path fill="#A878F2" fill-rule="evenodd" d="M220 147H250V134H260V141H267V148H274V160H267V167H260V174H250V161H220Z"/>
+  <g transform="translate(296 83) scale(0.95)">
+    <path fill="#A878F2" fill-rule="evenodd" d="M0 0H90V12H102V24H114V36H126V152H0Z"/>
+    <path fill="#271841" fill-rule="evenodd" d="M8 8H82V40H118V144H8Z"/>
+    <path fill="#C6A0FF" fill-rule="evenodd" d="M90 13L112 35H90Z"/>
+    <path fill="#F2E6FF" fill-rule="evenodd" d="M25 57H102V69H25ZM25 84H92V96H25ZM25 111H68V123H25Z"/>
+  </g>
+</svg>

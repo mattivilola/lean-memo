@@ -1,0 +1,6 @@
+Lean Memo branding
+Copyright 2026 ILO Applications S.L. All rights reserved.
+
+The permissions and conditions for the Lean Memo name and artwork are
+stated in TRADEMARKS.md. The branding is outside the GNU Affero General
+Public License that applies to the project's source code.
