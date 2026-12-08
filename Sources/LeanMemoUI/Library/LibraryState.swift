@@ -15,15 +15,15 @@ public struct LibrarySection: Identifiable, Equatable, Sendable {
         self.rows = rows
     }
 
-    /// Groups `rows`, which must be newest first, by day. A non-empty `filter` keeps the sessions whose title contains it,
-    /// ignoring case and diacritics. One pass, and the calendar is asked only when a row falls outside the day before it.
-    public static func make(rows: [SessionSummary], filter: String, calendar: Calendar) -> [LibrarySection] {
-        let query = filter.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Groups `rows`, which must be newest first, by day. A non-empty `query` keeps the sessions whose title contains every term,
+    /// ignoring case and diacritics, and the sessions that have an entry in `matches`, the result of the transcript search for it.
+    /// One pass, and the calendar is asked only when a row falls outside the day before it.
+    public static func make(rows: [SessionSummary], query: SearchQuery, matches: [Int64: TranscriptMatch] = [:], calendar: Calendar) -> [LibrarySection] {
         var sections: [LibrarySection] = []
         var dayStart = Date.distantFuture
         var dayEnd = Date.distantPast
         for row in rows {
-            if !query.isEmpty, row.title.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) == nil { continue }
+            if !query.isEmpty, matches[row.id] == nil, !query.matchesTitle(row.title) { continue }
             if row.startedAt >= dayStart, row.startedAt < dayEnd {
                 sections[sections.count - 1].rows.append(row)
                 continue
@@ -77,15 +77,48 @@ public enum PlayerAvailability: Equatable, Sendable {
     case recording
 }
 
+/// The paragraphs of the open transcript that match the search, and the one the person has stepped to.
+public struct TranscriptSearch: Equatable, Sendable {
+    /// The words to emphasise in a matching paragraph.
+    public var terms: [String]
+    /// The matching paragraphs, in reading order. Never empty.
+    public var paragraphIDs: [Int64]
+    /// The position of the current match in `paragraphIDs`.
+    public var currentIndex: Int
+    private var paragraphIDSet: Set<Int64>
+
+    /// Nil when no paragraph matches. `currentIndex` is clamped to the matches.
+    public init?(terms: [String], paragraphIDs: [Int64], currentIndex: Int) {
+        guard !paragraphIDs.isEmpty else { return nil }
+        self.terms = terms
+        self.paragraphIDs = paragraphIDs
+        self.currentIndex = min(max(currentIndex, 0), paragraphIDs.count - 1)
+        paragraphIDSet = Set(paragraphIDs)
+    }
+
+    /// The paragraphs that contain every term, in order.
+    public static func matchingIDs(in paragraphs: [TranscriptParagraph], terms: [String]) -> [Int64] {
+        paragraphs.filter { TextMatches.contains($0.text, allOf: terms) }.map(\.id)
+    }
+
+    public var count: Int { paragraphIDs.count }
+    public var currentID: Int64 { paragraphIDs[currentIndex] }
+
+    public func contains(_ paragraphID: Int64) -> Bool { paragraphIDSet.contains(paragraphID) }
+}
+
 public struct LibraryDetail: Equatable, Sendable {
     public var session: SessionSummary
     public var transcript: TranscriptState
     public var player: PlayerAvailability
+    /// Set while a search is active and the transcript has paragraphs that match it.
+    public var search: TranscriptSearch?
 
-    public init(session: SessionSummary, transcript: TranscriptState, player: PlayerAvailability) {
+    public init(session: SessionSummary, transcript: TranscriptState, player: PlayerAvailability, search: TranscriptSearch? = nil) {
         self.session = session
         self.transcript = transcript
         self.player = player
+        self.search = search
     }
 
     /// `transcriptionProgress` is the progress of the transcription now running, from 0 to 1, when the app knows it.
@@ -100,7 +133,12 @@ public struct LibraryState: Sendable {
     public var sections: [LibrarySection]
     /// False when the library has no sessions at all, not even ones hidden by the filter.
     public var hasSessions: Bool
+    /// What is typed in the search field.
     public var filter: String
+    /// The search the list and the transcript show the results of. It trails `filter` while the transcript search is running.
+    public var query: SearchQuery
+    /// The transcript search result for `query`, by session id.
+    public var matches: [Int64: TranscriptMatch]
     public var selectedID: Int64?
     public var detail: LibraryDetail?
     /// Changes whenever the filter field should take the keyboard focus.
@@ -110,12 +148,15 @@ public struct LibraryState: Sendable {
     public var calendar: Calendar
 
     public init(
-        sections: [LibrarySection], hasSessions: Bool, filter: String = "", selectedID: Int64? = nil, detail: LibraryDetail? = nil,
-        filterFocusRequest: Int = 0, now: Date = .now, calendar: Calendar = .current
+        sections: [LibrarySection], hasSessions: Bool, filter: String = "", query: SearchQuery = SearchQuery(""),
+        matches: [Int64: TranscriptMatch] = [:], selectedID: Int64? = nil, detail: LibraryDetail? = nil, filterFocusRequest: Int = 0,
+        now: Date = .now, calendar: Calendar = .current
     ) {
         self.sections = sections
         self.hasSessions = hasSessions
         self.filter = filter
+        self.query = query
+        self.matches = matches
         self.selectedID = selectedID
         self.detail = detail
         self.filterFocusRequest = filterFocusRequest
@@ -141,13 +182,17 @@ public struct LibraryActions {
     public var playFrom: (TimeInterval) -> Void
     public var setSpeed: (Double) -> Void
     public var setBalance: (PlaybackState.Balance) -> Void
+    /// Steps to the next paragraph that matches the search, wrapping around at the end.
+    public var nextMatch: () -> Void
+    /// Steps to the previous paragraph that matches the search, wrapping around at the start.
+    public var previousMatch: () -> Void
 
     public init(
         select: @escaping (Int64?) -> Void, setFilter: @escaping (String) -> Void, rename: @escaping (Int64, String) -> Void,
         showInFinder: @escaping (Int64) -> Void, exportMarkdown: @escaping (Int64) -> Void, transcribeAgain: @escaping (Int64) -> Void,
         delete: @escaping (Int64) -> Void, togglePlayback: @escaping () -> Void, seek: @escaping (TimeInterval) -> Void,
         skip: @escaping (TimeInterval) -> Void, playFrom: @escaping (TimeInterval) -> Void, setSpeed: @escaping (Double) -> Void,
-        setBalance: @escaping (PlaybackState.Balance) -> Void
+        setBalance: @escaping (PlaybackState.Balance) -> Void, nextMatch: @escaping () -> Void, previousMatch: @escaping () -> Void
     ) {
         self.select = select
         self.setFilter = setFilter
@@ -162,5 +207,7 @@ public struct LibraryActions {
         self.playFrom = playFrom
         self.setSpeed = setSpeed
         self.setBalance = setBalance
+        self.nextMatch = nextMatch
+        self.previousMatch = previousMatch
     }
 }

@@ -52,7 +52,7 @@ struct SessionList: View {
             ForEach(state.sections) { section in
                 Section {
                     ForEach(section.rows) { row in
-                        SessionRow(row: row, isSelected: row.id == state.selectedID)
+                        SessionRow(row: row, match: state.matches[row.id], terms: state.query.indexedTerms, isSelected: row.id == state.selectedID)
                             .tag(row.id)
                             .listRowSeparator(.hidden)
                             .contextMenu { SessionMenuItems(session: row, actions: actions, rename: rename, askToDelete: askToDelete) }
@@ -89,17 +89,17 @@ private struct FilterField: View {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            TextField(t("library.filter"), text: $text)
+            TextField(t("library.search"), text: $text)
                 .textFieldStyle(.plain)
                 .focused(isFocused)
                 .onExitCommand { text = "" }
-                .accessibilityLabel(t("library.filter.accessibility"))
+                .accessibilityLabel(t("library.search.accessibility"))
             if !text.isEmpty {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(t("library.filter.clear"))
+                .accessibilityLabel(t("library.search.clear"))
             }
         }
         .padding(.horizontal, 8)
@@ -136,6 +136,9 @@ private struct DayHeader: View {
 
 private struct SessionRow: View {
     let row: SessionSummary
+    /// What the transcript search found in the session, with the terms it looked for, or nil.
+    let match: TranscriptMatch?
+    let terms: [String]
     let isSelected: Bool
     @Environment(\.controlActiveState) private var activeState
     @Environment(\.locale) private var locale
@@ -153,6 +156,9 @@ private struct SessionRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if let match {
+                    snippet(match)
+                }
             }
             Spacer(minLength: 4)
             glyph
@@ -160,6 +166,26 @@ private struct SessionRow: View {
         .padding(.vertical, 3)
         .accessibilityElement(children: .combine)
         .accessibilityValue(stateDescription ?? "")
+    }
+
+    /// The matching passage, with the terms in the primary colour and semibold, and how many passages matched when there are several.
+    private func snippet(_ match: TranscriptMatch) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            SearchSnippetText.make(SearchSnippet.make(text: match.firstText, terms: terms))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if match.count > 1 {
+                Text(match.count.formatted(.number.locale(locale)))
+                    .font(.caption2.weight(.medium).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .accessibilityLabel(t.plural("library.matches", count: match.count))
+            }
+        }
     }
 
     private var subtitle: String {

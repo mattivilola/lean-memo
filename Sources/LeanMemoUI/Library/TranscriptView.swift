@@ -11,6 +11,8 @@ struct TranscriptView: View {
     private static let manualScrollPause: Duration = .seconds(5)
 
     let paragraphs: [TranscriptParagraph]
+    /// The paragraphs that match the search, or nil when there is no search.
+    let search: TranscriptSearch?
     let playback: PlaybackState
     let actions: LibraryActions
     @State private var scrolledByHand = false
@@ -22,6 +24,7 @@ struct TranscriptView: View {
             List(paragraphs) { paragraph in
                 TranscriptRow(
                     paragraph: paragraph, isCurrent: paragraph.id == playback.currentParagraphID,
+                    terms: search?.contains(paragraph.id) == true ? search?.terms ?? [] : [], isCurrentMatch: paragraph.id == search?.currentID,
                     play: { actions.playFrom(TimeInterval(paragraph.startMs) / 1000) })
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 1, leading: 14, bottom: 1, trailing: 14))
@@ -40,6 +43,21 @@ struct TranscriptView: View {
             }
             .onChange(of: playback.currentParagraphID) {
                 if !scrolledByHand { follow(proxy) }
+            }
+            .task {
+                // The list has not laid out its rows when the transcript appears, so the first match is scrolled to a moment later.
+                await Task.yield()
+                if let id = search?.currentID { proxy.scrollTo(id, anchor: .center) }
+            }
+            .onChange(of: search?.currentID) { _, id in
+                guard let id else { return }
+                // A match the person stepped to is where they are reading, so the playhead does not take the list away for a while.
+                scrolledByHand = true
+                if reduceMotion {
+                    proxy.scrollTo(id, anchor: .center)
+                } else {
+                    withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(id, anchor: .center) }
+                }
             }
             .overlay(alignment: .bottom) {
                 if scrolledByHand, playback.isPlaying {
@@ -68,6 +86,10 @@ struct TranscriptView: View {
 private struct TranscriptRow: View {
     let paragraph: TranscriptParagraph
     let isCurrent: Bool
+    /// The words of the search to emphasise; empty when the paragraph does not match it.
+    let terms: [String]
+    /// The match the person has stepped to.
+    let isCurrentMatch: Bool
     let play: () -> Void
     @Environment(\.colorSchemeContrast) private var contrast
     private let t = Strings()
@@ -90,13 +112,13 @@ private struct TranscriptRow: View {
                     .foregroundStyle(.secondary)
             }
             .frame(width: 52, alignment: .leading)
-            Text(paragraph.text)
+            Text(highlightedText)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 6)
         .padding(.trailing, 8)
-        .background(isCurrent ? BrandColor.accent.opacity(contrast == .increased ? 0.22 : 0.12) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(rowTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture(perform: play)
         .contextMenu {
@@ -109,6 +131,22 @@ private struct TranscriptRow: View {
         .accessibilityLabel("\(speaker), \(time), \(paragraph.text)")
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityAction(named: t("transcript.playFromHere"), play)
+    }
+
+    private var rowTint: Color {
+        if isCurrent { return BrandColor.accent.opacity(contrast == .increased ? 0.22 : 0.12) }
+        return isCurrentMatch ? BrandColor.accent.opacity(contrast == .increased ? 0.14 : 0.07) : .clear
+    }
+
+    /// The text with the found words on a tint of the accent colour, stronger on the match the person has stepped to.
+    private var highlightedText: AttributedString {
+        var text = AttributedString(paragraph.text)
+        guard !terms.isEmpty else { return text }
+        let strength = contrast == .increased ? (isCurrentMatch ? 0.7 : 0.5) : (isCurrentMatch ? 0.5 : 0.25)
+        for range in TextMatches.ranges(in: paragraph.text, terms: terms) {
+            if let found = Range(range, in: text) { text[found].backgroundColor = BrandColor.accent.opacity(strength) }
+        }
+        return text
     }
 
     private func copy(_ text: String) {

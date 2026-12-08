@@ -27,7 +27,11 @@ extension AppCommands: LibraryCommands {}
 final class LibraryModel {
     private static let speedKey = "libraryPlaybackSpeed"
 
+    /// What is typed in the search field.
     private(set) var filter = ""
+    /// The search whose results the list and the transcript show. It follows `filter` once the transcript search has answered.
+    private(set) var query = SearchQuery("")
+    private(set) var matches: [Int64: TranscriptMatch] = [:]
     private(set) var selectedID: Int64?
     private(set) var filterFocusRequest = 0
     private(set) var hasSessions = false
@@ -51,6 +55,11 @@ final class LibraryModel {
     @ObservationIgnored private var loadedAudioID: Int64?
     @ObservationIgnored private var sessionsTask: Task<Void, Never>?
     @ObservationIgnored private var segmentsTask: Task<Void, Never>?
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+    /// Which of the selected transcript's matching paragraphs the person has stepped to.
+    @ObservationIgnored private var matchIndex = 0
+    /// The paragraphs that matched, kept while neither they nor the terms change.
+    @ObservationIgnored private var paragraphMatches: (paragraphs: [TranscriptParagraph], terms: [String], ids: [Int64])?
 
     init(store: SessionStore?, commands: any LibraryCommands, defaults: UserDefaults = .standard) {
         self.store = store
@@ -63,8 +72,8 @@ final class LibraryModel {
 
     var state: LibraryState {
         LibraryState(
-            sections: sections, hasSessions: hasSessions, filter: filter, selectedID: selectedID, detail: detail,
-            filterFocusRequest: filterFocusRequest)
+            sections: sections, hasSessions: hasSessions, filter: filter, query: query, matches: matches, selectedID: selectedID,
+            detail: detail, filterFocusRequest: filterFocusRequest)
     }
 
     var selectedSession: SessionSummary? { rows.first { $0.id == selectedID } }
@@ -108,11 +117,18 @@ final class LibraryModel {
         sessionsTask = nil
         segmentsTask?.cancel()
         segmentsTask = nil
+        searchTask?.cancel()
+        searchTask = nil
         segments = []
         loadedAudioID = nil
         selectedID = nil
         detail = nil
         filter = ""
+        query = SearchQuery("")
+        matches = [:]
+        matchIndex = 0
+        paragraphMatches = nil
+        rebuildSections()
         player.unload()
         playback.setParagraphs([])
     }
@@ -136,6 +152,8 @@ final class LibraryModel {
         self.rows = rows
         hasSessions = !rows.isEmpty
         rebuildSections()
+        // A transcript saved or a session deleted changes what the search finds.
+        search()
         if selectedID == nil || !rows.contains(where: { $0.id == selectedID }) {
             select(sections.first?.rows.first?.id)
         } else {
@@ -145,13 +163,46 @@ final class LibraryModel {
     }
 
     private func rebuildSections() {
-        sections = LibrarySection.make(rows: rows, filter: filter, calendar: .current)
+        sections = LibrarySection.make(rows: rows, query: query, matches: matches, calendar: .current)
     }
 
     func setFilter(_ filter: String) {
         guard self.filter != filter else { return }
         self.filter = filter
+        search()
+    }
+
+    /// Shows what the filter finds. A filter that only titles can answer is shown at once; otherwise the list changes once, when the
+    /// search of the transcripts has answered. A newer search replaces an older one that is still running.
+    private func search() {
+        searchTask?.cancel()
+        searchTask = nil
+        let query = SearchQuery(filter)
+        guard let store, !query.indexedTerms.isEmpty else {
+            show(query: query, matches: [:])
+            return
+        }
+        searchTask = Task { [weak self] in
+            do {
+                let matches = try await store.searchTranscripts(query)
+                guard !Task.isCancelled else { return }
+                self?.show(query: query, matches: matches)
+            } catch is CancellationError {
+                return
+            } catch {
+                AppLog.app.error("searching the transcripts failed: \(String(describing: error), privacy: .public)")
+                self?.show(query: query, matches: [:])
+            }
+        }
+    }
+
+    private func show(query: SearchQuery, matches: [Int64: TranscriptMatch]) {
+        guard query != self.query || matches != self.matches else { return }
+        if query.indexedTerms != self.query.indexedTerms { matchIndex = 0 }
+        self.query = query
+        self.matches = matches
         rebuildSections()
+        refreshDetail()
     }
 
     func focusFilter() {
@@ -160,6 +211,7 @@ final class LibraryModel {
 
     func select(_ id: Int64?) {
         guard id != selectedID || segmentsTask == nil else { return }
+        if id != selectedID { matchIndex = 0 }
         selectedID = id
         segmentsTask?.cancel()
         segmentsTask = nil
@@ -206,7 +258,12 @@ final class LibraryModel {
             availability = .ready
         }
         let progress = session.transcriptStatus == .running ? transcriptionProgress : nil
-        let detail = LibraryDetail(session: session, segments: segments, transcriptionProgress: progress, player: availability)
+        var detail = LibraryDetail(session: session, segments: segments, transcriptionProgress: progress, player: availability)
+        if case .ready(let paragraphs) = detail.transcript {
+            detail.search = TranscriptSearch(
+                terms: query.indexedTerms, paragraphIDs: matchingParagraphIDs(in: paragraphs, terms: query.indexedTerms), currentIndex: matchIndex)
+            matchIndex = detail.search?.currentIndex ?? 0
+        }
         guard detail != self.detail else { return }
         self.detail = detail
         if case .ready(let paragraphs) = detail.transcript {
@@ -214,6 +271,24 @@ final class LibraryModel {
         } else {
             playback.setParagraphs([])
         }
+    }
+
+    private func matchingParagraphIDs(in paragraphs: [TranscriptParagraph], terms: [String]) -> [Int64] {
+        guard !terms.isEmpty else { return [] }
+        if let cached = paragraphMatches, cached.terms == terms, cached.paragraphs == paragraphs { return cached.ids }
+        let ids = TranscriptSearch.matchingIDs(in: paragraphs, terms: terms)
+        paragraphMatches = (paragraphs, terms, ids)
+        return ids
+    }
+
+    /// Whether there is a match to step to in the selected transcript.
+    var canStepMatch: Bool { detail?.search != nil }
+
+    /// Moves to the next (`1`) or previous (`-1`) matching paragraph of the selected transcript, wrapping around at the ends.
+    func stepMatch(by step: Int) {
+        guard let count = detail?.search?.count else { return }
+        matchIndex = ((matchIndex + step) % count + count) % count
+        refreshDetail()
     }
 
     // MARK: Audio
@@ -287,6 +362,7 @@ final class LibraryModel {
             transcribeAgain: { [commands] in commands.transcribeAgain(sessionID: $0) },
             delete: { [self] in delete($0) }, togglePlayback: { [self] in togglePlayback() },
             seek: { [self] in seek(to: $0) }, skip: { [self] in skip(by: $0) }, playFrom: { [self] in play(from: $0) },
-            setSpeed: { [self] in setSpeed($0) }, setBalance: { [player] in player.setBalance($0) })
+            setSpeed: { [self] in setSpeed($0) }, setBalance: { [player] in player.setBalance($0) },
+            nextMatch: { [self] in stepMatch(by: 1) }, previousMatch: { [self] in stepMatch(by: -1) })
     }
 }

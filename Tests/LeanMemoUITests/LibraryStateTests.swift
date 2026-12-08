@@ -13,20 +13,54 @@ import Testing
     private let calendar = LibraryFixtures.calendar
 
     @Test func sectionsGroupByDayNewestFirst() {
-        let sections = LibrarySection.make(rows: LibraryFixtures.sessions, filter: "", calendar: calendar)
+        let sections = LibrarySection.make(rows: LibraryFixtures.sessions, query: SearchQuery(""), calendar: calendar)
         #expect(sections.map(\.rows.count) == [4, 2, 1, 1, 1])
         #expect(sections.map(\.id) == sections.map(\.id).sorted(by: >))
         #expect(sections.flatMap(\.rows).map(\.id) == LibraryFixtures.sessions.map(\.id))
     }
 
-    @Test func filterIgnoresCaseAndDiacriticsAndOnlyLooksAtTitles() {
+    @Test func filterIgnoresCaseAndDiacriticsAndWithoutMatchesOnlyLooksAtTitles() {
         let rows = LibraryFixtures.sessions + [
             SessionSummary(id: 20, kind: .meeting, appName: "Zoom", title: "Résumé", startedAt: LibraryFixtures.now, endedAt: nil, status: .done, hasAudio: true, transcriptStatus: .done)
         ]
-        #expect(LibrarySection.make(rows: rows, filter: "resume", calendar: calendar).flatMap(\.rows).map(\.id) == [20])
-        #expect(LibrarySection.make(rows: rows, filter: "  NOTE ", calendar: calendar).flatMap(\.rows).map(\.id) == [6, 4, 1])
-        #expect(LibrarySection.make(rows: rows, filter: "zoom", calendar: calendar).isEmpty)
-        #expect(LibrarySection.make(rows: rows, filter: "", calendar: calendar).flatMap(\.rows).count == rows.count)
+        #expect(LibrarySection.make(rows: rows, query: SearchQuery("resume"), calendar: calendar).flatMap(\.rows).map(\.id) == [20])
+        #expect(LibrarySection.make(rows: rows, query: SearchQuery("  NOTE "), calendar: calendar).flatMap(\.rows).map(\.id) == [6, 4, 1])
+        #expect(LibrarySection.make(rows: rows, query: SearchQuery("zoom"), calendar: calendar).isEmpty)
+        #expect(LibrarySection.make(rows: rows, query: SearchQuery(""), calendar: calendar).flatMap(\.rows).count == rows.count)
+    }
+
+    @Test func aSessionStaysWhenItsTitleHasEveryTermOrItsTranscriptMatched() {
+        let rows = LibraryFixtures.sessions
+        let match = TranscriptMatch(count: 2, firstStartMs: 5_000, firstText: "The budget")
+        let kept = LibrarySection.make(rows: rows, query: SearchQuery("budget kick"), matches: [7: match], calendar: calendar)
+        #expect(kept.flatMap(\.rows).map(\.id) == [7, 2])
+        // Terms may come in any order, and a title needs all of them.
+        #expect(LibrarySection.make(rows: rows, query: SearchQuery("kickoff budget"), calendar: calendar).flatMap(\.rows).map(\.id) == [2])
+        #expect(LibrarySection.make(rows: rows, query: SearchQuery("budget review"), calendar: calendar).isEmpty)
+        // Without a query the matches do not narrow anything.
+        #expect(LibrarySection.make(rows: rows, query: SearchQuery(""), matches: [7: match], calendar: calendar).flatMap(\.rows).count == rows.count)
+    }
+
+    @Test func transcriptMatchesKeepDayGroupingAndOrder() {
+        let match = TranscriptMatch(count: 1, firstStartMs: 0, firstText: "x")
+        let sections = LibrarySection.make(
+            rows: LibraryFixtures.sessions, query: SearchQuery("zzz"), matches: [1: match, 5: match, 8: match, 3: match], calendar: calendar)
+        #expect(sections.map(\.rows.count) == [1, 1, 1, 1])
+        #expect(sections.flatMap(\.rows).map(\.id) == [8, 5, 3, 1])
+        #expect(sections.map(\.id) == sections.map(\.id).sorted(by: >))
+    }
+
+    @Test func searchFindsTheParagraphsThatContainEveryTerm() throws {
+        let paragraphs = TranscriptParagraph.merging(LibraryFixtures.searchTranscripts[7] ?? [])
+        let ids = TranscriptSearch.matchingIDs(in: paragraphs, terms: ["budget"])
+        #expect(ids == [1, 2, 4, 7, 11, 12])
+        #expect(TranscriptSearch.matchingIDs(in: paragraphs, terms: ["budget", "event"]).isEmpty)
+        #expect(TranscriptSearch.matchingIDs(in: paragraphs, terms: ["BUDGET", "q1"]) == [7])
+        let search = try #require(TranscriptSearch(terms: ["budget"], paragraphIDs: ids, currentIndex: 99))
+        #expect(search.currentIndex == 5)
+        #expect(search.currentID == 12)
+        #expect(search.contains(7) && !search.contains(3))
+        #expect(TranscriptSearch(terms: ["budget"], paragraphIDs: [], currentIndex: 0) == nil)
     }
 
     @Test func transcriptStateFollowsTheSession() {
@@ -57,9 +91,9 @@ import Testing
         }
         let clock = ContinuousClock()
         var sections: [LibrarySection] = []
-        let grouping = clock.measure { sections = LibrarySection.make(rows: rows, filter: "", calendar: calendar) }
+        let grouping = clock.measure { sections = LibrarySection.make(rows: rows, query: SearchQuery(""), calendar: calendar) }
         #expect(sections.flatMap(\.rows).count == 5_000)
-        let filtering = clock.measure { sections = LibrarySection.make(rows: rows, filter: "meeting 4", calendar: calendar) }
+        let filtering = clock.measure { sections = LibrarySection.make(rows: rows, query: SearchQuery("meeting 4"), calendar: calendar) }
         #expect(!sections.isEmpty)
         #expect(grouping < .milliseconds(50))
         #expect(filtering < .milliseconds(50))
@@ -77,6 +111,18 @@ import Testing
         guard case .ready(let paragraphs) = state else { throw TestFailure() }
         #expect(paragraphs.count > 1_000)
         #expect(elapsed < .milliseconds(50))
+    }
+
+    @Test func findingTheMatchingParagraphsOfFourThousandIsFast() {
+        let paragraphs = (0..<4_000).map { index in
+            TranscriptParagraph(
+                id: Int64(index + 1), track: .microphone, startMs: index * 5_000, endMs: index * 5_000 + 4_000,
+                text: "Paragraph number \(index) with a handful of ordinary words about the quarterly budget in it, and some more to make it longer.")
+        }
+        var ids: [Int64] = []
+        let elapsed = ContinuousClock().measure { ids = TranscriptSearch.matchingIDs(in: paragraphs, terms: ["BUDGET", "ordinary"]) }
+        #expect(ids.count == 4_000)
+        #expect(elapsed < .milliseconds(150))
     }
 
     @Test func playbackFollowsTheParagraphBeingPlayed() {

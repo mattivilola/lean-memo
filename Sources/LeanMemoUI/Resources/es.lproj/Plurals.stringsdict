@@ -76,5 +76,23 @@
             <string>%d grabaciones esperan el modelo de voz</string>
         </dict>
     </dict>
+    <key>library.matches</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>d</string>
+            <key>one</key>
+            <string>%d coincidencia</string>
+            <key>many</key>
+            <string>%d de coincidencias</string>
+            <key>other</key>
+            <string>%d coincidencias</string>
+        </dict>
+    </dict>
 </dict>
 </plist>

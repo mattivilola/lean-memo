@@ -71,21 +71,90 @@ enum LibraryFixtures {
 
     static var paragraphs: [TranscriptParagraph] { TranscriptParagraph.merging(segments) }
 
+    private static func line(_ id: Int64, _ session: Int64, _ track: Segment.Track, _ start: Int, _ end: Int, _ text: String) -> Segment {
+        Segment(id: id, sessionID: session, track: track, startMs: start * 1000, endMs: end * 1000, text: text, language: "en")
+    }
+
+    /// Other transcripts of the invented library, which the search pictures look into. `planning` has a different one here, about a budget.
+    static let searchTranscripts: [Int64: [Segment]] = [
+        7: [
+            line(1, 7, .system, 4, 10, "Morning everyone. Quick one today: the launch budget, then the schedule."),
+            line(2, 7, .microphone, 11, 19, "Sure. We are at eighty-two percent of the marketing budget with six weeks to go, so there is room, but not much."),
+            line(3, 7, .system, 22, 30, "What is eating most of it?"),
+            line(4, 7, .microphone, 32, 44, "Paid ads in the last two weeks. If we pause the second campaign we get back about nine thousand, and the budget stays on track."),
+            line(5, 7, .system, 47, 55, "I would rather keep it running and cut the event instead."),
+            line(6, 7, .microphone, 58, 66, "The event is already paid for. Cancelling costs us the deposit."),
+            line(7, 7, .system, 70, 81, "Fair. Then let’s keep both and ask finance whether the Q1 budget can absorb the difference."),
+            line(8, 7, .microphone, 84, 91, "I’ll write that up today. It needs a number, so I’ll pull the actual spend first."),
+            line(9, 7, .system, 95, 102, "Good. Anything blocking the onboarding video?"),
+            line(10, 7, .microphone, 105, 113, "Only the screen recordings. I’ll have them by Thursday."),
+            line(11, 7, .system, 116, 122, "Great. Let’s also confirm who owns the budget report for the board meeting."),
+            line(12, 7, .microphone, 125, 131, "I can take it. The budget view in the spreadsheet is almost ready."),
+            line(13, 7, .system, 134, 140, "Perfect, thanks everyone."),
+        ],
+        5: [
+            line(1, 5, .system, 5, 12, "So how do you decide on a tool like this? Is there a budget set aside each year?"),
+            line(2, 5, .microphone, 15, 26, "Not really. Each team asks for what it needs, and the owner of the cost centre signs it off."),
+        ],
+        3: [
+            line(1, 3, .system, 8, 16, "Revenue is on plan for the quarter, but the travel budget is already used up."),
+            line(2, 3, .microphone, 20, 27, "Let’s move the training budget to next quarter."),
+            line(3, 3, .system, 40, 46, "Agreed. I will update the budget sheet after this call."),
+        ],
+        2: [
+            line(1, 2, .system, 3, 9, "Welcome all. Today is about how we plan the year, not about numbers yet."),
+            line(2, 2, .microphone, 12, 22, "First question: do we start from last year’s budget or from zero?"),
+            line(3, 2, .system, 25, 34, "I would start from zero for marketing and keep the rest as it was."),
+            line(4, 2, .microphone, 60, 70, "Then every team brings a one-page budget proposal to the next meeting."),
+            line(5, 2, .system, 90, 99, "Good. Deadline for the budget proposals is the end of the month."),
+        ],
+        1: [
+            line(1, 1, .microphone, 4, 14, "Remember to send the revised budget to the accountant before Friday."),
+        ],
+    ]
+
+    /// What the transcript search finds in `searchTranscripts` for `query`, as the app computes it from its index.
+    static func matches(for query: SearchQuery) -> [Int64: TranscriptMatch] {
+        guard !query.indexedTerms.isEmpty else { return [:] }
+        var result: [Int64: TranscriptMatch] = [:]
+        for (id, segments) in searchTranscripts {
+            let hits = segments.filter { TextMatches.contains($0.text, allOf: query.indexedTerms) }.sorted { $0.startMs < $1.startMs }
+            if let first = hits.first { result[id] = TranscriptMatch(count: hits.count, firstStartMs: first.startMs, firstText: first.text) }
+        }
+        return result
+    }
+
+    /// The Library with `filter` typed into the search field and the transcript of `selected` taken from `searchTranscripts`.
+    /// `currentMatch` is the position of the match the person has stepped to.
+    static func searchState(filter: String, selected: SessionSummary? = planning, currentMatch: Int = 0) -> LibraryState {
+        let query = SearchQuery(filter)
+        return state(
+            selected: selected, filter: filter, matches: matches(for: query), segments: selected.flatMap { searchTranscripts[$0.id] } ?? [],
+            currentMatch: currentMatch)
+    }
+
     static func state(
         selected: SessionSummary? = planning, filter: String = "", transcript: TranscriptState? = nil, player: PlayerAvailability = .ready,
-        rows: [SessionSummary] = sessions
+        rows: [SessionSummary] = sessions, matches: [Int64: TranscriptMatch] = [:], segments: [Segment] = segments, currentMatch: Int = 0
     ) -> LibraryState {
+        let query = SearchQuery(filter)
         let detail = selected.map { session in
-            LibraryDetail(
-                session: session, transcript: transcript ?? TranscriptState(session: session, segments: segments, progress: nil),
-                player: player)
+            let transcript = transcript ?? TranscriptState(session: session, segments: segments, progress: nil)
+            var search: TranscriptSearch?
+            if case .ready(let paragraphs) = transcript {
+                search = TranscriptSearch(
+                    terms: query.indexedTerms, paragraphIDs: TranscriptSearch.matchingIDs(in: paragraphs, terms: query.indexedTerms),
+                    currentIndex: currentMatch)
+            }
+            return LibraryDetail(session: session, transcript: transcript, player: player, search: search)
         }
         return LibraryState(
-            sections: LibrarySection.make(rows: rows, filter: filter, calendar: calendar), hasSessions: !rows.isEmpty, filter: filter,
-            selectedID: selected?.id, detail: detail, now: now, calendar: calendar)
+            sections: LibrarySection.make(rows: rows, query: query, matches: matches, calendar: calendar), hasSessions: !rows.isEmpty,
+            filter: filter, query: query, matches: matches, selectedID: selected?.id, detail: detail, now: now, calendar: calendar)
     }
 
     static var noActions: LibraryActions { LibraryActions(
         select: { _ in }, setFilter: { _ in }, rename: { _, _ in }, showInFinder: { _ in }, exportMarkdown: { _ in }, transcribeAgain: { _ in },
-        delete: { _ in }, togglePlayback: {}, seek: { _ in }, skip: { _ in }, playFrom: { _ in }, setSpeed: { _ in }, setBalance: { _ in }) }
+        delete: { _ in }, togglePlayback: {}, seek: { _ in }, skip: { _ in }, playFrom: { _ in }, setSpeed: { _ in }, setBalance: { _ in },
+        nextMatch: {}, previousMatch: {}) }
 }

@@ -15,7 +15,8 @@ struct SessionDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SessionHeader(session: detail.session, actions: actions, isRenaming: $isRenaming, askToDelete: askToDelete)
+            SessionHeader(
+                session: detail.session, search: detail.search, actions: actions, isRenaming: $isRenaming, askToDelete: askToDelete)
             player
             transcript
         }
@@ -42,7 +43,7 @@ struct SessionDetail: View {
         Divider()
         switch detail.transcript {
         case .ready(let paragraphs):
-            TranscriptView(paragraphs: paragraphs, playback: playback, actions: actions)
+            TranscriptView(paragraphs: paragraphs, search: detail.search, playback: playback, actions: actions)
         case .recording:
             Placeholder(symbol: "record.circle", title: t("transcript.recording"))
         case .waiting:
@@ -79,6 +80,7 @@ private struct Note: View {
 
 private struct SessionHeader: View {
     let session: SessionSummary
+    let search: TranscriptSearch?
     let actions: LibraryActions
     @Binding var isRenaming: Bool
     let askToDelete: (SessionSummary) -> Void
@@ -97,6 +99,9 @@ private struct SessionHeader: View {
                     .textSelection(.enabled)
             }
             Spacer(minLength: 8)
+            if let search {
+                MatchStepper(search: search, actions: actions)
+            }
             Menu {
                 SessionMenuItems(session: session, actions: actions, rename: { _ in isRenaming = true }, askToDelete: askToDelete)
             } label: {
@@ -130,6 +135,36 @@ private struct SessionHeader: View {
         }
         if session.status == .interrupted { parts.append(t("today.interrupted")) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// "3 of 12" with buttons to step to the previous and the next match of the search in the transcript.
+private struct MatchStepper: View {
+    let search: TranscriptSearch
+    let actions: LibraryActions
+    private let t = Strings()
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(t("library.match.position", search.currentIndex + 1, search.count))
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(t("library.match.accessibility", search.currentIndex + 1, search.count))
+            Button(action: actions.previousMatch) {
+                Image(systemName: "chevron.up")
+            }
+            .accessibilityLabel(t("library.match.previous"))
+            .help(t("library.match.previous"))
+            Button(action: actions.nextMatch) {
+                Image(systemName: "chevron.down")
+            }
+            .accessibilityLabel(t("library.match.next"))
+            .help(t("library.match.next"))
+        }
+        .buttonStyle(.borderless)
+        .font(.callout.weight(.semibold))
+        .fixedSize()
+        .accessibilityElement(children: .contain)
     }
 }
 

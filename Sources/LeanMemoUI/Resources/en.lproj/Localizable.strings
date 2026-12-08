@@ -278,9 +278,9 @@
 "library.empty.title" = "No recordings yet";
 "library.empty.message" = "Start a note from the menu-bar icon, or let Lean Memo record your next meeting.";
 "library.noMatches" = "No recordings match “%@”";
-"library.filter" = "Filter";
-"library.filter.accessibility" = "Filter recordings by name";
-"library.filter.clear" = "Clear filter";
+"library.search" = "Search";
+"library.search.accessibility" = "Search recordings and transcripts";
+"library.search.clear" = "Clear search";
 "library.yesterday" = "Yesterday";
 "library.noAudio" = "Audio deleted";
 "library.rename.hint" = "Click to rename";
@@ -329,3 +329,9 @@
 "menu.minimize" = "Minimize";
 "menu.zoom" = "Zoom";
 "menu.hide" = "Hide Lean Memo";
+"library.match.position" = "%d of %d";
+"library.match.accessibility" = "Match %d of %d";
+"library.match.next" = "Next Match";
+"library.match.previous" = "Previous Match";
+"menu.findNext" = "Find Next";
+"menu.findPrevious" = "Find Previous";
