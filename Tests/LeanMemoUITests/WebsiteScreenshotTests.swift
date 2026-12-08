@@ -15,7 +15,7 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
     private let popoverActions = PopoverActions(
         startNote: {}, recordLiveCall: {}, stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, turnOn: {}, turnOff: {},
         quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {}, dismiss: { _ in },
-        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in })
+        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in }, takeScreenshot: {})
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
     private let meter = LiveMeter(elapsed: 754, microphoneLevel: 0.35, systemLevel: 0.2)
@@ -29,7 +29,7 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
                 SessionRowState(id: 2, title: "Supplier call", startedAt: morning.addingTimeInterval(3_600), duration: 2_460),
                 SessionRowState(id: 1, title: "Weekly planning", startedAt: morning, duration: 1_500),
             ],
-            shortcuts: PopoverState.Shortcuts(toggleNote: "⌃⌥N", pause: "⌃⌥P", muteMicrophone: "⌃⌥M"))
+            shortcuts: PopoverState.Shortcuts(toggleNote: "⌃⌥N", pause: "⌃⌥P", muteMicrophone: "⌃⌥M", screenshot: "⌃⌥S"))
     }
 
     @Test func renderWebsiteImages() throws {
@@ -54,6 +54,12 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
         try render(
             LaunchNoticeView(state: LaunchNoticeState(isEnabled: true, showsPointer: true, pointerOffset: 70), dismiss: {}, animatesAppearance: false),
             as: "launch-notice", scheme: .dark)
+        try render(
+            ScreenshotNoticeView(
+                state: ScreenshotNoticeState(kind: .saved, thumbnail: testSlide, sessionTitle: "Supplier call"),
+                actions: ScreenshotNoticeActions(showInFinder: {}, delete: {}, openSystemSettings: {}, hoverChanged: { _ in }, dismiss: {}),
+                animatesAppearance: false),
+            as: "screenshot-notice", scheme: .dark)
     }
 
     private func render(_ view: some View, as name: String, scheme: ColorScheme) throws {

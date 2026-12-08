@@ -27,7 +27,7 @@ public enum BannerState: Equatable, Sendable {
 }
 
 public enum AttentionItem: Hashable, Sendable, CaseIterable {
-    case microphonePermission, systemAudioSilent, recordingFailed, storageUnavailable, diskSpaceLow
+    case microphonePermission, systemAudioSilent, recordingFailed, storageUnavailable, diskSpaceLow, screenRecordingPermission
 }
 
 /// Owns the capture state machine and the meeting detector, and is the only place that executes capture effects.
@@ -147,6 +147,11 @@ public final class CaptureCoordinator {
 
     public func dismiss(_ item: AttentionItem) {
         attention.remove(item)
+    }
+
+    /// Raises or clears an item that does not come from the capture flow, such as the missing Screen Recording permission.
+    public func setAttention(_ item: AttentionItem, isRaised: Bool) {
+        if isRaised { attention.insert(item) } else { attention.remove(item) }
     }
 
     public func bannerDismissed() {

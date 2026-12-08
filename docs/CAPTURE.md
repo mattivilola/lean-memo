@@ -30,7 +30,7 @@ Per recording the app creates, and destroys when the recording ends:
    metering. A writer thread converts to 24 kHz and encodes.
 
 System audio capture needs the user's permission (System Audio Recording); the microphone needs Microphone
-permission. Lean Memo does not capture the screen, the camera or any other process's memory.
+permission. Lean Memo does not record video, use the camera or read any other process's memory. It takes a picture of the screen only when the person asks for one (see Screenshots).
 
 ## File
 
@@ -62,3 +62,21 @@ channel only.
   input device keeps running.
 - Not verified here: denied permissions, input device switching, sleep and wake, output device switching, and a
   real call in Teams, Zoom or Meet.
+
+## Screenshots
+
+A screenshot is taken only when the person presses the camera button in the popover or the global shortcut
+(Control-Option-S by default), during a recording or not. Nothing is captured while a recording is paused.
+
+- **API.** `SCScreenshotManager.captureImage` from ScreenCaptureKit, with an `SCContentFilter` for the display
+  that contains the pointer, excluding every window of Lean Memo itself. The picture has the display's native
+  pixel size and no pointer. It needs the Screen Recording permission (checked with
+  `CGPreflightScreenCaptureAccess`, requested with `CGRequestScreenCaptureAccess`); macOS has no purpose string
+  for it. Without the permission nothing is captured and Lean Memo says so.
+- **File.** HEIC at quality 0.8 in the image's own colour space, written atomically. During a recording it goes
+  into the session folder as `screenshot-<HHmmss>.heic`, otherwise into `Screenshots/<yyyy-MM>/` under the data
+  folder as `<yyyy-MM-dd> <HHmmss>.heic`. A name that exists gets `-2`, `-3`. The database row (`screenshot`) links
+  the picture to the session and records its time offset from the start of the recording.
+- **Text.** After saving, Vision (`VNRecognizeTextRequest`, accurate level, language correction on, the preferred
+  languages that Vision supports plus English) reads the text on the Mac. The text is stored with the row so the
+  picture can be searched. A picture whose text was not read before a quit is read again at the next launch.

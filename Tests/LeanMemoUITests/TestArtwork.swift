@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import AppKit
+import CoreGraphics
 import SwiftUI
 @testable import LeanMemoUI
 
@@ -12,4 +13,31 @@ import SwiftUI
         let glyph = NSImage(contentsOf: root.appending(path: "branding/approved/menubar/idle.pdf"))
     else { return nil }
     return BrandArtwork(appIcon: Image(nsImage: icon), symbol: Image(nsImage: glyph))
+}()
+
+/// An invented presentation slide with a title, a few lines and a bar chart, standing in for a screenshot.
+let testSlide: CGImage? = {
+    let (width, height) = (1_280, 800)
+    guard let context = CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return nil }
+    func fill(_ rect: CGRect, _ red: CGFloat, _ green: CGFloat, _ blue: CGFloat, radius: CGFloat = 0) {
+        context.setFillColor(red: red, green: green, blue: blue, alpha: 1)
+        context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+        context.fillPath()
+    }
+    fill(CGRect(x: 0, y: 0, width: width, height: height), 0.96, 0.95, 0.98)
+    fill(CGRect(x: 0, y: 700, width: width, height: 100), 0.39, 0.20, 0.68)
+    fill(CGRect(x: 80, y: 726, width: 520, height: 36), 0.95, 0.91, 1, radius: 8)
+    for (row, length) in [620, 540, 580, 380].enumerated() {
+        let y = CGFloat(560 - row * 90)
+        fill(CGRect(x: 80, y: y, width: 16, height: 16), 0.39, 0.20, 0.68, radius: 8)
+        fill(CGRect(x: 120, y: y - 4, width: CGFloat(length), height: 24), 0.78, 0.76, 0.84, radius: 12)
+    }
+    for (index, bar) in [180, 260, 220, 340, 400].enumerated() {
+        fill(CGRect(x: CGFloat(820 + index * 80), y: 180, width: 52, height: CGFloat(bar)), 0.39, 0.20, 0.68, radius: 6)
+    }
+    fill(CGRect(x: 800, y: 168, width: 440, height: 6), 0.7, 0.68, 0.76)
+    return context.makeImage()
 }()

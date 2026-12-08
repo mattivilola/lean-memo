@@ -21,6 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItemController: StatusItemController?
     private var popoverController: PopoverController?
     private var overlayController: OverlayController?
+    private var screenshots: ScreenshotService?
+    private var screenshotFeedback: ScreenshotFeedback?
     private var terminationSignal: DispatchSourceSignal?
     private var retentionTimer: Timer?
 
@@ -60,12 +62,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ownBundleID: AppIdentity.bundleIdentifier, noteTitle: L10n.string("note.title"), freeSpace: Self.freeSpace)
         self.coordinator = coordinator
 
-        let commands = AppCommands(coordinator: coordinator, library: library, settings: settings) { [weak self] in self?.showSettings($0) }
+        let screenshots = ScreenshotService(
+            store: library.store, capturer: ScreenCaptureKitCapturer(), recognizer: VisionTextRecognizer(),
+            activeSession: { [unowned coordinator] in coordinator.activeSession },
+            isPaused: { [unowned coordinator] in if case .paused = coordinator.phase { true } else { false } }, now: { .now },
+            calendar: .current)
+        self.screenshots = screenshots
+
+        let commands = AppCommands(coordinator: coordinator, library: library, settings: settings, screenshots: screenshots) { [weak self] in
+            self?.showSettings($0)
+        }
         let hotkeys = GlobalHotKeys()
         hotkeys.onAction = { [commands] in commands.perform($0) }
         let folderChange = FolderChange(
             library: library, settings: settings, prompts: FolderAlerts(), isCaptureIdle: { [unowned coordinator] in !coordinator.phase.isCapturing },
-            settle: { [unowned coordinator] in await coordinator.idle() })
+            settle: { [unowned coordinator] in
+                await coordinator.idle()
+                await screenshots.idle()
+            })
         let model = SettingsModel(
             settings: settings, coordinator: coordinator, library: library, commands: commands, hotkeys: hotkeys,
             openAtLogin: OpenAtLogin(item: SystemLoginItem()), folderChange: folderChange)
@@ -85,12 +99,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             coordinator: coordinator, settings: settings, commands: commands, meterDriver: meterDriver,
             artwork: artwork, isStatusItemOnScreen: { [weak statusItem] in statusItem?.isOnScreen ?? false })
         statusItem.onVisibilityChange = { [weak overlay] in overlay?.update() }
+        let feedback = ScreenshotFeedback(commands: commands, artwork: artwork) { [unowned overlay] in overlay.freeTop(on: $0) }
+        screenshotFeedback = feedback
+        screenshots.onEvent = { [weak coordinator, feedback] event in
+            switch event {
+            case .permissionNeeded: coordinator?.setAttention(.screenRecordingPermission, isRaised: true)
+            case .saved: coordinator?.setAttention(.screenRecordingPermission, isRaised: false)
+            default: break
+            }
+            feedback.handle(event)
+        }
         popoverController = popover
         statusItemController = statusItem
         overlayController = overlay
-        library.onChange = { [weak coordinator, weak popover] store in
+        library.onChange = { [weak coordinator, weak popover, weak screenshots] store in
             coordinator?.setStore(store)
             popover?.setStore(store)
+            screenshots?.setStore(store)
         }
         settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: UserDefaults.standard, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.settingsDidChange() }
@@ -99,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let monitor = AudioProcessMonitor { [weak coordinator] clients in coordinator?.micClientsChanged(clients) }
         processMonitor = monitor
         coordinator.start()
+        screenshots.start()
         monitor.start()
         model.settingsChanged()
         scheduleRetention(coordinator)

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 public enum HotkeyAction: String, CaseIterable, Codable, Sendable {
-    case toggleNote, pause, muteMic
+    case toggleNote, pause, muteMic, screenshot
 }
 
 public struct Hotkey: Codable, Hashable, Sendable {
@@ -31,6 +31,7 @@ public struct Hotkey: Codable, Hashable, Sendable {
         .toggleNote: Hotkey(keyCode: 45, modifiers: [.control, .option]),
         .pause: Hotkey(keyCode: 35, modifiers: [.control, .option]),
         .muteMic: Hotkey(keyCode: 46, modifiers: [.control, .option]),
+        .screenshot: Hotkey(keyCode: 1, modifiers: [.control, .option]),
     ]
 
     /// A global shortcut needs at least one of control, option or command.

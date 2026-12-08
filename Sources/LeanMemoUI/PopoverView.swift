@@ -22,7 +22,11 @@ public struct PopoverView: View {
         VStack(spacing: 0) {
             VStack(spacing: 12) {
                 StatusHeader(status: state.status, meter: meter)
-                primaryAction
+                HStack(spacing: 8) {
+                    primaryAction
+                    screenshotButton
+                }
+                .fixedSize(horizontal: false, vertical: true)
                 if isRecordingOrPaused {
                     secondaryActions
                     if case .recording = state.status { LevelMeters(meter: meter) }
@@ -73,6 +77,19 @@ public struct PopoverView: View {
             Button(t("action.turnOn"), action: actions.turnOn)
                 .buttonStyle(ProminentButtonStyle(fill: BrandColor.accent))
         }
+    }
+
+    /// Never while paused: a picture would show what the pause is meant to leave out.
+    private var screenshotButton: some View {
+        Button(action: actions.takeScreenshot) {
+            Image(systemName: "camera")
+                .frame(maxHeight: .infinity)
+        }
+        .secondaryButton()
+        .controlSize(.large)
+        .disabled(state.status == .paused)
+        .accessibilityLabel(t("action.screenshot"))
+        .help(tooltip(t("action.screenshot"), state.shortcuts.screenshot))
     }
 
     private var secondaryActions: some View {
@@ -300,12 +317,13 @@ private struct AttentionRow: View {
         case .recordingFailed: t("attention.failed.message")
         case .storageUnavailable: t("attention.storage.message")
         case .diskSpaceLow: t("attention.disk.message")
+        case .screenRecordingPermission: t("attention.screenRecording.message")
         }
     }
 
     private var actionTitle: String {
         switch item {
-        case .microphonePermission, .systemAudioSilent: t("attention.privacy.action")
+        case .microphonePermission, .systemAudioSilent, .screenRecordingPermission: t("attention.privacy.action")
         case .storageUnavailable: t("attention.storage.action")
         case .recordingFailed, .diskSpaceLow: t("attention.dismiss")
         }
@@ -313,7 +331,7 @@ private struct AttentionRow: View {
 
     private func perform() {
         switch item {
-        case .microphonePermission, .systemAudioSilent: actions.openPrivacySettings(item)
+        case .microphonePermission, .systemAudioSilent, .screenRecordingPermission: actions.openPrivacySettings(item)
         case .storageUnavailable: actions.showFolderSetting()
         case .recordingFailed, .diskSpaceLow: actions.dismiss(item)
         }

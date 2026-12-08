@@ -85,3 +85,28 @@ public struct Exclusion: Codable, FetchableRecord, MutablePersistableRecord, Sen
         id = inserted.rowID
     }
 }
+
+/// A picture of a screen, saved as a file in the library. `relativePath` is relative to the storage root.
+public struct Screenshot: Codable, FetchableRecord, MutablePersistableRecord, Sendable, Equatable, Identifiable {
+    public enum TextStatus: String, Codable, Sendable { case pending, done, failed }
+
+    public static let databaseTableName = "screenshot"
+
+    public var id: Int64?
+    /// The session that was being recorded when the picture was taken.
+    public var sessionID: Int64?
+    public var takenAt: Date
+    /// Milliseconds from the start of the session, so the picture can be placed on its timeline.
+    public var offsetMs: Int?
+    public var relativePath: String
+    public var width: Int
+    public var height: Int
+    public var displayName: String
+    /// The text recognised in the picture; nil until `textStatus` is done.
+    public var text: String?
+    public var textStatus: TextStatus
+
+    public mutating func didInsert(_ inserted: InsertionSuccess) {
+        id = inserted.rowID
+    }
+}

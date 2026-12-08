@@ -14,7 +14,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
     private let noActions = PopoverActions(
         startNote: {}, recordLiveCall: {}, stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, turnOn: {}, turnOff: {},
         quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {}, dismiss: { _ in },
-        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in })
+        showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in }, takeScreenshot: {})
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
 
@@ -32,7 +32,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
     private let meter = LiveMeter(elapsed: 754, microphoneLevel: 0.35, systemLevel: 0.08)
 
     private func popoverCases() -> [(name: String, state: PopoverState)] {
-        let shortcuts = PopoverState.Shortcuts(toggleNote: "⌃⌥N", pause: "⌃⌥P", muteMicrophone: "⌃⌥M")
+        let shortcuts = PopoverState.Shortcuts(toggleNote: "⌃⌥N", pause: "⌃⌥P", muteMicrophone: "⌃⌥M", screenshot: "⌃⌥S")
         func state(_ status: PopoverState.Status, liveCall: String? = nil, attention: [AttentionItem] = [], sessions: [SessionRowState]? = nil) -> PopoverState {
             PopoverState(status: status, liveCall: liveCall, attention: attention, sessions: sessions ?? finishedSessions, shortcuts: shortcuts)
         }
@@ -49,10 +49,10 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         ]
         let items: [(String, AttentionItem)] = [
             ("microphone", .microphonePermission), ("system-audio", .systemAudioSilent), ("failed", .recordingFailed),
-            ("storage", .storageUnavailable), ("disk", .diskSpaceLow),
+            ("storage", .storageUnavailable), ("disk", .diskSpaceLow), ("screen-recording", .screenRecordingPermission),
         ]
         cases += items.map { ("attention-\($0.0)", state(.idle(autoRecord: true), attention: [$0.1])) }
-        cases.append(("attention-all", state(.idle(autoRecord: true), attention: [.microphonePermission, .systemAudioSilent, .recordingFailed, .storageUnavailable, .diskSpaceLow])))
+        cases.append(("attention-all", state(.idle(autoRecord: true), attention: AttentionItem.allCases)))
         return cases
     }
 
@@ -107,6 +107,29 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
                     try render(
                         LaunchNoticeView(state: state, dismiss: {}, animatesAppearance: false), as: name, scheme: .dark, language: language,
                         backdrop: backdrop)
+                }
+            }
+        }
+    }
+
+    private let noticeActions = ScreenshotNoticeActions(
+        showInFinder: {}, delete: {}, openSystemSettings: {}, hoverChanged: { _ in }, dismiss: {})
+
+    @Test func renderScreenshotNotice() throws {
+        let slide = try #require(testSlide)
+        for (name, state) in [
+            ("screenshot-notice-recording", ScreenshotNoticeState(kind: .saved, thumbnail: slide, sessionTitle: "Microsoft Teams")),
+            ("screenshot-notice-note", ScreenshotNoticeState(kind: .saved, thumbnail: slide, sessionTitle: "Note")),
+            ("screenshot-notice-not-recording", ScreenshotNoticeState(kind: .saved, thumbnail: slide)),
+            ("screenshot-notice-paused", ScreenshotNoticeState(kind: .paused)),
+            ("screenshot-notice-permission", ScreenshotNoticeState(kind: .permissionNeeded)),
+            ("screenshot-notice-failed", ScreenshotNoticeState(kind: .failed)),
+        ] {
+            for language in ["en", "fi", "es"] {
+                for backdrop in Backdrop.allCases {
+                    try render(
+                        ScreenshotNoticeView(state: state, actions: noticeActions, animatesAppearance: false), as: name, scheme: .dark,
+                        language: language, backdrop: backdrop)
                 }
             }
         }

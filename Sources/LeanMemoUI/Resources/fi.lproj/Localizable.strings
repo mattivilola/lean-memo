@@ -140,3 +140,13 @@
 "launch.title" = "Lean Memo on käynnissä";
 "launch.subtitle" = "Löydät sen täältä valikkoriviltä.";
 "launch.subtitle.off" = "Se on pois päältä. Kytke se päälle napsauttamalla kuvaketta.";
+"action.screenshot" = "Ota kuvakaappaus";
+"shortcuts.screenshot" = "Ota kuvakaappaus";
+"attention.screenRecording.message" = "Näytön tallennuksen käyttöoikeus on pois päältä, joten Lean Memo ei voi ottaa kuvakaappauksia.";
+"screenshot.saved" = "Kuvakaappaus tallennettu";
+"screenshot.notRecording" = "Ei tallenteessa";
+"screenshot.delete" = "Poista";
+"screenshot.paused" = "Tauolla. Kuvakaappausta ei otettu.";
+"screenshot.permission" = "Lean Memo tarvitsee näytön tallennuksen käyttöoikeuden kuvakaappausten ottamiseen";
+"screenshot.openSettings" = "Avaa Järjestelmäasetukset";
+"screenshot.failed" = "Kuvakaappausta ei voitu tallentaa.";

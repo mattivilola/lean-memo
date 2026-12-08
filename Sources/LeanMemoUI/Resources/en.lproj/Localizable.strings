@@ -140,3 +140,13 @@
 "launch.title" = "Lean Memo is running";
 "launch.subtitle" = "It lives here in the menu bar.";
 "launch.subtitle.off" = "It is switched off. Click the icon to turn it on.";
+"action.screenshot" = "Take screenshot";
+"shortcuts.screenshot" = "Take a screenshot";
+"attention.screenRecording.message" = "Screen Recording access is off, so Lean Memo can’t take screenshots.";
+"screenshot.saved" = "Screenshot saved";
+"screenshot.notRecording" = "Not in a recording";
+"screenshot.delete" = "Delete";
+"screenshot.paused" = "Paused. No screenshot taken.";
+"screenshot.permission" = "Lean Memo needs Screen Recording permission to take screenshots";
+"screenshot.openSettings" = "Open System Settings";
+"screenshot.failed" = "The screenshot could not be saved.";
