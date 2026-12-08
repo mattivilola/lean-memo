@@ -436,7 +436,8 @@ final class FakeCommands: LibraryCommands {
         }
     }
 
-    @Test func aLargeLibraryOpensQuickly() async throws {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CI"] == nil, "speed is measured on a developer's Mac, not on a shared CI machine"))
+    func aLargeLibraryOpensQuickly() async throws {
         try await withFixture { fixture in
             try fixture.store.database.writer.write { db in
                 for index in 0..<5_000 {

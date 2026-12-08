@@ -8,6 +8,9 @@ import Testing
 @testable import LeanMemoCore
 @testable import LeanMemoUI
 
+/// A shared CI machine runs every test at once on a few slow cores, so a time limit says nothing there. GitHub Actions sets `CI`.
+private let measuresSpeed = ProcessInfo.processInfo.environment["CI"] == nil
+
 @MainActor
 @Suite struct LibraryStateTests {
     private let calendar = LibraryFixtures.calendar
@@ -81,7 +84,7 @@ import Testing
         if case .ready(let paragraphs) = state(.done, segments: LibraryFixtures.segments) { #expect(paragraphs.count == 11) } else { Issue.record("not ready") }
     }
 
-    @Test func buildingTheListStateForFiveThousandSessionsIsFast() {
+    @Test(.enabled(if: measuresSpeed, "speed is measured on a developer's Mac, not on a shared CI machine")) func buildingTheListStateForFiveThousandSessionsIsFast() {
         let start = LibraryFixtures.now
         let rows = (0..<5_000).map { index in
             SessionSummary(
@@ -99,7 +102,7 @@ import Testing
         #expect(filtering < .milliseconds(50))
     }
 
-    @Test func buildingTheTranscriptStateForFourThousandSegmentsIsFast() throws {
+    @Test(.enabled(if: measuresSpeed, "speed is measured on a developer's Mac, not on a shared CI machine")) func buildingTheTranscriptStateForFourThousandSegmentsIsFast() throws {
         let segments = (0..<4_000).map { index in
             Segment(
                 id: Int64(index + 1), sessionID: 1, track: index % 3 == 0 ? .system : .microphone, startMs: index * 2_700, endMs: index * 2_700 + 2_000,
@@ -113,7 +116,7 @@ import Testing
         #expect(elapsed < .milliseconds(50))
     }
 
-    @Test func findingTheMatchingParagraphsOfFourThousandIsFast() {
+    @Test(.enabled(if: measuresSpeed, "speed is measured on a developer's Mac, not on a shared CI machine")) func findingTheMatchingParagraphsOfFourThousandIsFast() {
         let paragraphs = (0..<4_000).map { index in
             TranscriptParagraph(
                 id: Int64(index + 1), track: .microphone, startMs: index * 5_000, endMs: index * 5_000 + 4_000,
