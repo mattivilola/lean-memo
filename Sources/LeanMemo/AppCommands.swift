@@ -14,27 +14,31 @@ final class AppCommands {
     private let settings: AppSettings
     private let screenshots: ScreenshotService
     private let transcription: TranscriptionService
+    private let updates: Updates
     private let presentSettings: (SettingsPane?) -> Void
     private let presentLibrary: (Int64?) -> Void
 
     private static let checkoutURL = URL(string: "https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH")
     private static let customerPortalURL = URL(string: "https://polar.sh/iloapplications/portal")
+    private let presentWhatsNew: () -> Void
 
     private var store: SessionStore? { library.store }
 
     init(
         coordinator: CaptureCoordinator, library: Library, settings: AppSettings, screenshots: ScreenshotService,
-        transcription: TranscriptionService,
+        transcription: TranscriptionService, updates: Updates,
         presentSettings: @escaping (SettingsPane?) -> Void,
-        presentLibrary: @escaping (Int64?) -> Void
+        presentLibrary: @escaping (Int64?) -> Void, presentWhatsNew: @escaping () -> Void
     ) {
         self.coordinator = coordinator
         self.library = library
         self.settings = settings
         self.screenshots = screenshots
         self.transcription = transcription
+        self.updates = updates
         self.presentSettings = presentSettings
         self.presentLibrary = presentLibrary
+        self.presentWhatsNew = presentWhatsNew
     }
 
     func startNote() { coordinator.send(.startNote) }
@@ -58,6 +62,9 @@ final class AppCommands {
 
     func showSettings(_ pane: SettingsPane? = nil) { presentSettings(pane) }
     func showAbout() { showSettings(.about) }
+    func showWhatsNew() { presentWhatsNew() }
+    var canCheckForUpdates: Bool { updates.isAvailable }
+    func checkForUpdates() { updates.checkForUpdates() }
 
     /// Opens the Library window, with the session selected when one is given.
     func showLibrary(sessionID: Int64? = nil) { presentLibrary(sessionID) }
@@ -201,7 +208,9 @@ final class AppCommands {
             showTranscriptionSettings: { [self] in showSettings(.transcription) },
             dismissSpeechModelPrompt: { [transcription] in transcription.dismissModelPrompt() },
             showLibrary: { [self] in showLibrary() },
-            showSession: { [self] in showLibrary(sessionID: $0) })
+            showSession: { [self] in showLibrary(sessionID: $0) },
+            checkForUpdates: { [self] in checkForUpdates() })
+
     }
 
     var bannerActions: BannerActions {

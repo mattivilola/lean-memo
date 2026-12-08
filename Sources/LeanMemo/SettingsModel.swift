@@ -42,13 +42,14 @@ final class SettingsModel {
     @ObservationIgnored private let flavor: BuildFlavor
     @ObservationIgnored private let storage: StorageModel
     @ObservationIgnored private let transcription: TranscriptionService
+    @ObservationIgnored private let updates: Updates
     @ObservationIgnored private var isRecordingShortcut = false
     @ObservationIgnored private let catalog = MeetingAppCatalog.standard
 
     init(
         settings: AppSettings, coordinator: CaptureCoordinator, library: Library, commands: AppCommands, hotkeys: GlobalHotKeys,
         openAtLogin: OpenAtLogin, folderChange: FolderChange, license: LicenseManager, flavor: BuildFlavor,
-        transcription: TranscriptionService
+        transcription: TranscriptionService, updates: Updates
     ) {
         self.settings = settings
         self.coordinator = coordinator
@@ -61,6 +62,7 @@ final class SettingsModel {
         self.flavor = flavor
         storage = StorageModel(library: library)
         self.transcription = transcription
+        self.updates = updates
     }
 
     /// Call after any change to the settings: the shortcuts are registered again and the views update.
@@ -90,7 +92,9 @@ final class SettingsModel {
 
     var generalState: GeneralPaneState {
         _ = revision
-        return GeneralPaneState(isEnabled: settings.isEnabled, openAtLogin: openAtLogin.state, recordingPill: settings.recordingPill)
+        return GeneralPaneState(
+            isEnabled: settings.isEnabled, openAtLogin: openAtLogin.state, recordingPill: settings.recordingPill,
+            updates: AutomaticUpdatesState(isAvailable: updates.isAvailable, isOn: updates.automaticallyChecks))
     }
 
     var generalActions: GeneralPaneActions {
@@ -98,6 +102,7 @@ final class SettingsModel {
             setEnabled: { [commands] in commands.setEnabled($0) },
             setOpenAtLogin: { [openAtLogin] in openAtLogin.set($0) },
             setRecordingPill: { [settings] in settings.recordingPill = $0 },
+            setAutomaticUpdates: { [updates] in updates.automaticallyChecks = $0 },
             openLoginItemsSettings: { [openAtLogin] in openAtLogin.openSystemSettings() },
             appeared: { [openAtLogin] in openAtLogin.refresh() })
     }
@@ -211,7 +216,7 @@ final class SettingsModel {
         _ = revision
         return PrivacyPaneState(
             microphone: microphone, systemAudio: .unknown, folderPath: library.storage.root.path,
-            destinations: NetworkDestination.used(by: flavor))
+            flavor: flavor)
     }
 
     var privacyActions: PrivacyPaneActions {
@@ -320,13 +325,16 @@ final class SettingsModel {
         let acknowledgements = Bundle.main.url(forResource: "Acknowledgements", withExtension: "md")
             .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
         return AboutPaneState(
-            version: version ?? L10n.string("about.development"), build: build == version ? nil : build, acknowledgements: acknowledgements)
+            version: version ?? L10n.string("about.development"), build: build == version ? nil : build, acknowledgements: acknowledgements,
+            canCheckForUpdates: updates.isAvailable)
     }
 
     var aboutActions: AboutPaneActions {
         AboutPaneActions(
             openWebsite: { if let url = Self.websiteURL { NSWorkspace.shared.open(url) } },
-            openSourceCode: { if let url = Self.sourceURL { NSWorkspace.shared.open(url) } })
+            openSourceCode: { if let url = Self.sourceURL { NSWorkspace.shared.open(url) } },
+            checkForUpdates: { [commands] in commands.checkForUpdates() },
+            showWhatsNew: { [commands] in commands.showWhatsNew() })
     }
 
     private static func icon(for app: MeetingApp) -> NSImage {

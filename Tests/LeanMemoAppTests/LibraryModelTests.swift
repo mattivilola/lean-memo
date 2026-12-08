@@ -27,6 +27,8 @@ final class FakeCommands: LibraryCommands {
     func transcribeAgain(sessionID: Int64) { transcribed.append(sessionID) }
     func showSettings(_ pane: SettingsPane?) {}
     func showAbout() {}
+    var canCheckForUpdates: Bool { false }
+    func checkForUpdates() {}
     func quit() {}
 }
 

@@ -265,12 +265,9 @@
 "transcript.retry" = "Reintentar";
 "attention.model.message" = "Descarga el modelo de voz para obtener transcripciones";
 "attention.model.action" = "Descargar…";
-"network.gitHub.purpose" = "Descarga del modelo de voz";
-"network.gitHub.trigger" = "Cuando haces clic en Descargar";
-"network.gitHub.sent" = "Nada sobre ti. GitHub ve tu dirección IP.";
-"network.gitHubDownloads.purpose" = "Descarga del modelo de voz";
-"network.gitHubDownloads.trigger" = "Cuando haces clic en Descargar";
-"network.gitHubDownloads.sent" = "Nada sobre ti. GitHub ve tu dirección IP.";
+"network.speechModel.purpose" = "Descarga del modelo de voz";
+"network.speechModel.trigger" = "Cuando haces clic en Descargar";
+"network.speechModel.sent" = "Nada sobre ti. GitHub ve tu dirección IP.";
 
 /* Library window */
 "library.open" = "Abrir biblioteca";
@@ -329,3 +326,17 @@
 "menu.minimize" = "Minimizar";
 "menu.zoom" = "Ampliar";
 "menu.hide" = "Ocultar Lean Memo";
+/* Updates and what's new */
+"menu.checkForUpdates" = "Buscar actualizaciones…";
+"updates.available" = "Lean Memo %@ está disponible";
+"updates.install" = "Actualizar…";
+"general.updates" = "Buscar actualizaciones automáticamente";
+"general.updates.unavailable" = "Las actualizaciones automáticas vienen con la versión oficial.";
+"about.whatsNew" = "Novedades";
+"whatsNew.title" = "Novedades de Lean Memo";
+"whatsNew.version" = "Versión %@";
+"whatsNew.current" = "Tienes esta versión";
+"whatsNew.empty" = "No hay notas de cambios para esta versión.";
+"network.update.purpose" = "Búsqueda y descarga de actualizaciones";
+"network.update.trigger" = "Una vez al día y cuando eliges Buscar actualizaciones. Se puede desactivar.";
+"network.update.sent" = "Nada sobre ti. GitHub ve tu dirección IP y la versión de la app.";

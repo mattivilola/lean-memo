@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Stage the local app while protecting an active recording with a file lock."""
 from pathlib import Path
+import base64
 import fcntl
 import os
 import plistlib
@@ -13,6 +14,8 @@ import sys
 import tempfile
 import time
 
+from signing import sign_bundle
+
 root = Path(__file__).resolve().parents[1]
 product = 'LeanMemo'
 worker = 'LeanMemoWorker'
@@ -21,6 +24,17 @@ identifier = 'com.mattivilola.leanmemo'
 version = (root / 'VERSION').read_text().strip()
 if not re.fullmatch(r'\d+\.\d+\.\d+', version):
     raise SystemExit('VERSION must contain a three-part numeric version.')
+# Only the official build updates itself: it carries the update feed and the key that verifies updates.
+official = os.environ.get('LEANMEMO_OFFICIAL_BUILD') == '1'
+public_key = ''
+if official:
+    try:
+        public_key = (root / 'release/sparkle-public-key.txt').read_text().strip()
+        valid = len(base64.b64decode(public_key, validate=True)) == 32
+    except (OSError, ValueError):
+        valid = False
+    if not valid:
+        raise SystemExit('The official build needs release/sparkle-public-key.txt with a 32-byte Sparkle public key; see docs/RELEASING.md.')
 app = root / 'dist' / f'{name}.app'
 resources = app / 'Contents/Resources'
 resources.mkdir(parents=True, exist_ok=True)
@@ -49,6 +63,8 @@ with lock_path.open('rb') as lock:
     shutil.copy2(root / '.build/release' / worker, executable.parent / worker)
     shutil.copy2(root / 'LICENSE', resources / 'LICENSE.txt')
     shutil.copy2(root / 'Acknowledgements.md', resources / 'Acknowledgements.md')
+    shutil.copy2(root / 'CHANGELOG.md', resources / 'CHANGELOG.md')
+    shutil.copy2(root / 'release/SPARKLE-LICENSE.txt', resources / 'SPARKLE-LICENSE.txt')
 
     def replace_tree(source, destination):
         if not source.is_dir():
@@ -61,6 +77,12 @@ with lock_path.open('rb') as lock:
     for leftover in (resources / 'menubar').glob('*.svg'):
         leftover.unlink()
     replace_tree(root / '.build/release/LeanMemo_LeanMemoUI.bundle', resources / 'LeanMemo_LeanMemoUI.bundle')
+    # The app links Sparkle in every flavour, so every bundle carries the framework; only the official build starts it.
+    (app / 'Contents/Frameworks').mkdir(exist_ok=True)
+    replace_tree(root / '.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework',
+                 app / 'Contents/Frameworks/Sparkle.framework')
+    if '@executable_path/../Frameworks' not in subprocess.check_output(['otool', '-l', str(executable)], text=True):
+        subprocess.run(['install_name_tool', '-add_rpath', '@executable_path/../Frameworks', str(executable)], check=True)
     languages = {
         'en': ('Lean Memo records your microphone during meetings and notes you start, and keeps the recording on this Mac.',
                'Lean Memo records the audio of your calls so both sides are in the recording. It stays on this Mac.'),
@@ -112,6 +134,17 @@ with lock_path.open('rb') as lock:
                 info['CFBundleIconName'] = layered_icon.stem
             else:
                 print('actool could not compile the layered icon; the app gets the .icns icon only.')
+    if official:
+        info.update({
+            'SUFeedURL': 'https://github.com/mattivilola/lean-memo/releases/latest/download/appcast.xml',
+            'SUPublicEDKey': public_key,
+            'SUEnableAutomaticChecks': True,
+            'SUScheduledCheckInterval': 86400,
+            'SUAutomaticallyUpdate': True,
+            'SUEnableSystemProfiling': False,
+            'SUVerifyUpdateBeforeExtraction': True,
+            'SURequireSignedFeed': True,
+        })
     try:
         info['LeanMemoSourceRevision'] = subprocess.check_output(
             ['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True, stderr=subprocess.DEVNULL).strip()
@@ -130,12 +163,11 @@ with lock_path.open('rb') as lock:
     else:
         identity = '-'
         print(f'Signing identity "{wanted}" is not available; signing ad-hoc. macOS will ask for permissions again after each rebuild.')
-    # The worker runs the speech model in its own process and needs no entitlements. It is signed before the app,
-    # whose signature seals it.
+    # The worker runs the speech model in its own process and needs no entitlements. It gets its identifier here;
+    # sign_bundle then signs everything inside the app, keeping that identifier, and the app last.
     subprocess.run(['codesign', '--force', '--sign', identity, '--options', 'runtime', '--timestamp=none',
                     '--identifier', f'{identifier}.worker', str(executable.parent / worker)], check=True)
-    subprocess.run(['codesign', '--force', '--sign', identity, '--options', 'runtime', '--timestamp=none',
-                    '--entitlements', str(root / 'script/LeanMemo.entitlements'), str(app)], check=True)
+    sign_bundle(app, identity, root / 'script/LeanMemo.entitlements', timestamp=False)
     if subprocess.run(['codesign', '--verify', '--strict', '--deep', str(app)]).returncode != 0:
         raise SystemExit('Code signature verification failed.')
 print(app)

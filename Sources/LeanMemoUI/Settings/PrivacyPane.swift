@@ -15,14 +15,17 @@ public struct PrivacyPaneState: Equatable, Sendable {
     public var microphone: PermissionStatus
     public var systemAudio: PermissionStatus
     public var folderPath: String
-    /// Every host this build may contact; empty when it makes no network connections.
-    public var destinations: [NetworkDestination]
+    /// Decides which hosts are listed and what each is used for.
+    public var flavor: BuildFlavor
 
-    public init(microphone: PermissionStatus, systemAudio: PermissionStatus, folderPath: String, destinations: [NetworkDestination]) {
+    /// Every host this build may contact; empty when it makes no network connections.
+    public var destinations: [NetworkDestination] { NetworkDestination.used(by: flavor) }
+
+    public init(microphone: PermissionStatus, systemAudio: PermissionStatus, folderPath: String, flavor: BuildFlavor) {
         self.microphone = microphone
         self.systemAudio = systemAudio
         self.folderPath = folderPath
-        self.destinations = destinations
+        self.flavor = flavor
     }
 }
 
@@ -100,13 +103,15 @@ public struct PrivacyPane: View {
     }
 
     private func destinationRow(_ destination: NetworkDestination) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(destination.host).font(.body.weight(.medium)).textSelection(.enabled)
-                Text(t(destination.purposeKey)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(destination.host).font(.body.weight(.medium)).textSelection(.enabled)
+            ForEach(destination.uses(in: state.flavor), id: \.self) { use in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(t(use.purposeKey)).foregroundStyle(.secondary)
+                    detail(t("privacy.network.when"), t(use.triggerKey))
+                    detail(t("privacy.network.sent"), t(use.sentKey))
+                }
             }
-            detail(t("privacy.network.when"), t(destination.triggerKey))
-            detail(t("privacy.network.sent"), t(destination.sentKey))
         }
         .padding(.vertical, 2)
     }

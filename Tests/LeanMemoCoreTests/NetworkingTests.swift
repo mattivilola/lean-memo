@@ -82,7 +82,7 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     private let client = AllowListedHTTPClient(protocolClasses: [StubURLProtocol.self])
 
-    @Test func theListHoldsExactlyPolarAndTheSpeechModelHosts() {
+    @Test func theListHoldsExactlyPolarAndGitHub() {
         #expect(NetworkDestination.allCases == [.polarLicensing, .gitHub, .gitHubDownloads])
         #expect(NetworkDestination.gitHub.host == "github.com")
         #expect(NetworkDestination.gitHubDownloads.host == "release-assets.githubusercontent.com")
@@ -90,9 +90,13 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         #expect(NetworkDestination.polarLicensing.url(path: "/v1/x")?.absoluteString == "https://api.polar.sh/v1/x")
     }
 
-    @Test func onlyTheOfficialBuildContactsPolar() {
+    @Test func onlyTheOfficialBuildContactsPolarAndChecksForUpdates() {
         #expect(NetworkDestination.used(by: .official) == [.polarLicensing, .gitHub, .gitHubDownloads])
         #expect(NetworkDestination.used(by: .community) == [.gitHub, .gitHubDownloads])
+        #expect(NetworkDestination.gitHub.uses(in: .official) == [.updates, .speechModel])
+        #expect(NetworkDestination.gitHubDownloads.uses(in: .official) == [.updates, .speechModel])
+        #expect(NetworkDestination.gitHub.uses(in: .community) == [.speechModel])
+        #expect(NetworkDestination.polarLicensing.uses(in: .community).isEmpty)
     }
 
     @Test func allowsOnlyHTTPSOnAListedHost() throws {

@@ -16,6 +16,9 @@ protocol LibraryCommands: AnyObject {
     func transcribeAgain(sessionID: Int64)
     func showSettings(_ pane: SettingsPane?)
     func showAbout()
+    /// False in a build without an updater.
+    var canCheckForUpdates: Bool { get }
+    func checkForUpdates()
     func quit()
 }
 

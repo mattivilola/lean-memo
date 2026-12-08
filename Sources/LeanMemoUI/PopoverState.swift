@@ -39,10 +39,11 @@ public struct PopoverState: Equatable, Sendable {
     public var shortcuts: Shortcuts
     /// Recordings wait for transcripts and the speech model is not downloaded.
     public var needsSpeechModel: Bool
+    public var updates: UpdateStatus
 
     public init(
         status: Status, liveCall: String? = nil, attention: [AttentionItem] = [], sessions: [SessionRowState] = [],
-        shortcuts: Shortcuts = Shortcuts(), needsSpeechModel: Bool = false
+        shortcuts: Shortcuts = Shortcuts(), needsSpeechModel: Bool = false, updates: UpdateStatus = UpdateStatus(canCheck: false)
     ) {
         self.status = status
         self.liveCall = liveCall
@@ -50,6 +51,7 @@ public struct PopoverState: Equatable, Sendable {
         self.sessions = sessions
         self.shortcuts = shortcuts
         self.needsSpeechModel = needsSpeechModel
+        self.updates = updates
     }
 }
 
@@ -126,6 +128,7 @@ public struct PopoverActions {
     public var dismissSpeechModelPrompt: () -> Void
     public var showLibrary: () -> Void
     public var showSession: (Int64) -> Void
+    public var checkForUpdates: () -> Void
 
     public init(
         startNote: @escaping () -> Void, recordLiveCall: @escaping () -> Void, stop: @escaping () -> Void,
@@ -138,7 +141,8 @@ public struct PopoverActions {
         delete: @escaping (Int64) -> Void, buyLicense: @escaping () -> Void, showLicenseSettings: @escaping () -> Void,
         takeScreenshot: @escaping () -> Void, retryTranscript: @escaping (Int64) -> Void,
         showTranscriptionSettings: @escaping () -> Void, dismissSpeechModelPrompt: @escaping () -> Void,
-        showLibrary: @escaping () -> Void, showSession: @escaping (Int64) -> Void
+        showLibrary: @escaping () -> Void, showSession: @escaping (Int64) -> Void,
+        checkForUpdates: @escaping () -> Void
     ) {
         self.startNote = startNote
         self.recordLiveCall = recordLiveCall
@@ -166,5 +170,6 @@ public struct PopoverActions {
         self.dismissSpeechModelPrompt = dismissSpeechModelPrompt
         self.showLibrary = showLibrary
         self.showSession = showSession
+        self.checkForUpdates = checkForUpdates
     }
 }

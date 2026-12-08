@@ -265,12 +265,9 @@
 "transcript.retry" = "Retry";
 "attention.model.message" = "Download the speech model to get transcripts";
 "attention.model.action" = "Download…";
-"network.gitHub.purpose" = "Speech model download";
-"network.gitHub.trigger" = "When you click Download";
-"network.gitHub.sent" = "Nothing about you. GitHub sees your IP address.";
-"network.gitHubDownloads.purpose" = "Speech model download";
-"network.gitHubDownloads.trigger" = "When you click Download";
-"network.gitHubDownloads.sent" = "Nothing about you. GitHub sees your IP address.";
+"network.speechModel.purpose" = "Speech model download";
+"network.speechModel.trigger" = "When you click Download";
+"network.speechModel.sent" = "Nothing about you. GitHub sees your IP address.";
 
 /* Library window */
 "library.open" = "Open Library";
@@ -329,3 +326,17 @@
 "menu.minimize" = "Minimize";
 "menu.zoom" = "Zoom";
 "menu.hide" = "Hide Lean Memo";
+/* Updates and what's new */
+"menu.checkForUpdates" = "Check for Updates…";
+"updates.available" = "Lean Memo %@ is available";
+"updates.install" = "Update…";
+"general.updates" = "Check for updates automatically";
+"general.updates.unavailable" = "Automatic updates come with the official build.";
+"about.whatsNew" = "What’s New";
+"whatsNew.title" = "What’s New in Lean Memo";
+"whatsNew.version" = "Version %@";
+"whatsNew.current" = "You have this version";
+"whatsNew.empty" = "There are no release notes for this version.";
+"network.update.purpose" = "Update check and download";
+"network.update.trigger" = "Once a day, and when you click Check for Updates. Can be switched off.";
+"network.update.sent" = "Nothing about you. GitHub sees your IP address and the app’s version.";

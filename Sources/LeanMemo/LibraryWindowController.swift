@@ -125,6 +125,10 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         commands.showAbout()
     }
 
+    @objc private func checkForUpdates(_ sender: Any?) {
+        commands.checkForUpdates()
+    }
+
     @objc private func quit(_ sender: Any?) {
         commands.quit()
     }
@@ -132,6 +136,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
     /// The keys that move the playhead are menu shortcuts, so they must give way to a text field the person is typing in.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if [#selector(showAbout(_:)), #selector(showSettings(_:)), #selector(quit(_:))].contains(item.action) { return true }
+        if item.action == #selector(checkForUpdates(_:)) { return commands.canCheckForUpdates }
         guard window.isKeyWindow else { return false }
         let isTyping = window.firstResponder is NSText
         switch item.action {
@@ -167,6 +172,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         }
         add(AppIdentity.displayName, [
             item("menu.about", #selector(showAbout(_:)), target: self),
+            item("menu.checkForUpdates", #selector(checkForUpdates(_:)), target: self),
             .separator(),
             item("menu.settings", #selector(showSettings(_:)), ",", target: self),
             .separator(),

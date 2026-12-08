@@ -96,11 +96,11 @@ import Testing
         #expect(keys.count > 40)
     }
 
-    @Test func everyNetworkDestinationFactHasAString() throws {
+    @Test func everyNetworkUseHasItsStrings() throws {
         for language in Self.languages {
             let strings = try table(language)
-            for destination in NetworkDestination.allCases {
-                for key in [destination.purposeKey, destination.triggerKey, destination.sentKey] {
+            for use in NetworkDestination.allCases.flatMap({ $0.uses(in: .official) }) {
+                for key in [use.purposeKey, use.triggerKey, use.sentKey] {
                     #expect(strings[key] != nil, "\(language): missing key \(key)")
                 }
             }

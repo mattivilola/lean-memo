@@ -64,6 +64,7 @@ private struct PopoverHost: View {
     let today: TodaySessions
     let transcription: TranscriptionService
     let model: SettingsModel
+    let updates: Updates
     let meter: LiveMeter
     let actions: PopoverActions
     let artwork: BrandArtwork?
@@ -86,7 +87,8 @@ private struct PopoverHost: View {
         if case .idle = coordinator.phase, coordinator.recordingAllowed { liveCall = coordinator.liveMeeting?.appName }
         return PopoverState(
             status: status, liveCall: liveCall, attention: AttentionItem.allCases.filter(coordinator.attention.contains),
-            sessions: today.rows, shortcuts: model.popoverShortcuts, needsSpeechModel: transcription.needsSpeechModel)
+            sessions: today.rows, shortcuts: model.popoverShortcuts, needsSpeechModel: transcription.needsSpeechModel,
+            updates: UpdateStatus(canCheck: updates.isAvailable, availableVersion: updates.availableVersion))
     }
 }
 
@@ -106,7 +108,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     private let meterDriver: MeterDriver
 
     init(
-        coordinator: CaptureCoordinator, store: SessionStore?, model: SettingsModel, transcription: TranscriptionService,
+        coordinator: CaptureCoordinator, store: SessionStore?, model: SettingsModel, transcription: TranscriptionService, updates: Updates,
         meterDriver: MeterDriver, artwork: BrandArtwork?, actions: PopoverActions
     ) {
         today = TodaySessions(store: store, transcription: transcription)
@@ -120,7 +122,9 @@ final class PopoverController: NSObject, NSPopoverDelegate {
             takeScreenshot()
         }
         let host = NSHostingController(
-            rootView: PopoverHost(coordinator: coordinator, today: today, transcription: transcription, model: model, meter: meterDriver.meter, actions: actions, artwork: artwork))
+            rootView: PopoverHost(
+                coordinator: coordinator, today: today, transcription: transcription, model: model, updates: updates,
+                meter: meterDriver.meter, actions: actions, artwork: artwork))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         popover.behavior = .transient

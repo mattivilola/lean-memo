@@ -17,7 +17,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         showStorageSetting: {}, dismiss: { _ in },
         showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in }, buyLicense: {}, showLicenseSettings: {}, takeScreenshot: {},
         retryTranscript: { _ in }, showTranscriptionSettings: {}, dismissSpeechModelPrompt: {},
-        showLibrary: {}, showSession: { _ in })
+        showLibrary: {}, showSession: { _ in }, checkForUpdates: {})
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
 
@@ -48,11 +48,11 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         let shortcuts = PopoverState.Shortcuts(toggleNote: "⌃⌥N", pause: "⌃⌥P", muteMicrophone: "⌃⌥M", screenshot: "⌃⌥S")
         func state(
             _ status: PopoverState.Status, liveCall: String? = nil, attention: [AttentionItem] = [], sessions: [SessionRowState]? = nil,
-            needsSpeechModel: Bool = false
+            needsSpeechModel: Bool = false, updates: UpdateStatus = UpdateStatus(canCheck: true)
         ) -> PopoverState {
             PopoverState(
                 status: status, liveCall: liveCall, attention: attention, sessions: sessions ?? finishedSessions, shortcuts: shortcuts,
-                needsSpeechModel: needsSpeechModel)
+                needsSpeechModel: needsSpeechModel, updates: updates)
         }
         var cases: [(String, PopoverState)] = [
             ("idle", state(.idle(autoRecord: true))),
@@ -68,6 +68,8 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("transcripts", state(.idle(autoRecord: true), sessions: transcriptSessions)),
             ("speech-model", state(.idle(autoRecord: true), sessions: waitingSessions, needsSpeechModel: true)),
             ("speech-model-attention", state(.idle(autoRecord: true), attention: [.diskSpaceLow], sessions: waitingSessions, needsSpeechModel: true)),
+            ("update", state(.idle(autoRecord: true), updates: UpdateStatus(canCheck: true, availableVersion: "0.2.0"))),
+            ("update-recording", state(.recording(app: "Zoom", isMicrophoneMuted: false), sessions: sessions, updates: UpdateStatus(canCheck: true, availableVersion: "0.2.0"))),
         ]
         let items: [(String, AttentionItem)] = [
             ("microphone", .microphonePermission), ("system-audio", .systemAudioSilent), ("failed", .recordingFailed),
@@ -84,7 +86,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
                 try render(PopoverView(state: state, actions: noActions, meter: meter), as: "popover-\(name)", scheme: scheme, language: "en")
             }
         }
-        for name in ["recording", "muted", "unlicensed", "transcripts", "speech-model"] {
+        for name in ["recording", "muted", "unlicensed", "transcripts", "speech-model", "update"] {
             let translated = try #require(popoverCases().first { $0.name == name })
             for language in ["fi", "es"] {
                 for scheme in [ColorScheme.light, .dark] {
@@ -162,7 +164,9 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
     private func settingsCases() -> [(name: String, languages: [String], view: AnyView)] {
         let login = OpenAtLoginState(isOn: false)
         let general = GeneralPaneActions(
-            setEnabled: { _ in }, setOpenAtLogin: { _ in }, setRecordingPill: { _ in }, openLoginItemsSettings: {}, appeared: {})
+            setEnabled: { _ in }, setOpenAtLogin: { _ in }, setRecordingPill: { _ in }, setAutomaticUpdates: { _ in }, openLoginItemsSettings: {},
+            appeared: {})
+        let about = AboutPaneActions(openWebsite: {}, openSourceCode: {}, checkForUpdates: {}, showWhatsNew: {})
         let apps = MeetingCatalogSample.apps.enumerated().map { index, name in
             MeetingAppState(id: name, name: name, icon: genericIcon, isEnabled: index != 2 && index != 8)
         }
@@ -193,9 +197,17 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         customized[.pause] = Hotkey(keyCode: 49, modifiers: [.control, .option, .command])
         return licenseCases() + privacyCases() + [
             ("general", ["en", "fi", "es"], AnyView(GeneralPane(
-                state: GeneralPaneState(isEnabled: true, openAtLogin: login, recordingPill: .automatic), actions: general))),
+                state: GeneralPaneState(
+                    isEnabled: true, openAtLogin: login, recordingPill: .automatic, updates: AutomaticUpdatesState(isAvailable: true, isOn: true)),
+                actions: general))),
             ("general-approval", ["en"], AnyView(GeneralPane(
-                state: GeneralPaneState(isEnabled: true, openAtLogin: OpenAtLoginState(isOn: true, needsApproval: true), recordingPill: .always),
+                state: GeneralPaneState(
+                    isEnabled: true, openAtLogin: OpenAtLoginState(isOn: true, needsApproval: true), recordingPill: .always,
+                    updates: AutomaticUpdatesState(isAvailable: true, isOn: false)),
+                actions: general))),
+            ("general-community", ["en", "fi", "es"], AnyView(GeneralPane(
+                state: GeneralPaneState(
+                    isEnabled: true, openAtLogin: login, recordingPill: .automatic, updates: AutomaticUpdatesState(isAvailable: false, isOn: false)),
                 actions: general))),
             ("meetings", ["en", "fi", "es"], AnyView(MeetingsPane(
                 state: MeetingsPaneState(autoRecord: true, apps: apps), actions: MeetingsPaneActions(setAutoRecord: { _ in }, setAppEnabled: { _, _ in })))),
@@ -247,8 +259,11 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
                 state: ShortcutsPaneState(bindings: Hotkey.defaults, unavailable: [.muteMic]), actions: shortcutActions,
                 rejections: [.toggleNote: .conflict(.pause), .pause: .needsModifier]))),
             ("about", ["en", "fi", "es"], AnyView(AboutPane(
-                state: AboutPaneState(version: "0.1.0", build: nil, acknowledgements: "Acknowledgements"),
-                actions: AboutPaneActions(openWebsite: {}, openSourceCode: {})))),
+                state: AboutPaneState(version: "0.1.0", build: nil, acknowledgements: "Acknowledgements", canCheckForUpdates: true),
+                actions: about))),
+            ("about-community", ["en"], AnyView(AboutPane(
+                state: AboutPaneState(version: "0.1.0", build: nil, acknowledgements: "Acknowledgements", canCheckForUpdates: false),
+                actions: about))),
         ]
     }
 
@@ -283,18 +298,18 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
 
     private func privacyCases() -> [(name: String, languages: [String], view: AnyView)] {
         let actions = PrivacyPaneActions(openMicrophoneSettings: {}, openSystemAudioSettings: {}, appeared: {})
-        func pane(microphone: PermissionStatus, destinations: [NetworkDestination]) -> AnyView {
+        func pane(microphone: PermissionStatus, flavor: BuildFlavor) -> AnyView {
             AnyView(PrivacyPane(
                 state: PrivacyPaneState(
                     microphone: microphone, systemAudio: .unknown, folderPath: "/Users/anna/Library/Application Support/Lean Memo",
-                    destinations: destinations),
+                    flavor: flavor),
                 actions: actions))
         }
         return [
-            ("privacy", ["en", "fi", "es"], pane(microphone: .allowed, destinations: NetworkDestination.used(by: .official))),
-            ("privacy-denied", ["en"], pane(microphone: .denied, destinations: NetworkDestination.used(by: .official))),
-            ("privacy-not-asked", ["en"], pane(microphone: .notAsked, destinations: NetworkDestination.used(by: .official))),
-            ("privacy-community", ["en", "fi", "es"], pane(microphone: .allowed, destinations: NetworkDestination.used(by: .community))),
+            ("privacy", ["en", "fi", "es"], pane(microphone: .allowed, flavor: .official)),
+            ("privacy-denied", ["en"], pane(microphone: .denied, flavor: .official)),
+            ("privacy-not-asked", ["en"], pane(microphone: .notAsked, flavor: .official)),
+            ("privacy-community", ["en", "fi", "es"], pane(microphone: .allowed, flavor: .community)),
         ]
     }
 
@@ -306,6 +321,36 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
                 }
             }
         }
+    }
+
+    @Test func renderWhatsNew() throws {
+        let changelog = Changelog(markdown: """
+            ## Unreleased
+
+            - Not shipped.
+
+            ## 0.2.0 - 2026-12-20
+
+            - **Updates** arrive quietly: Lean Memo tells you in the menu-bar popover and never restarts while you record.
+            - Pick the apps to watch in [Settings](https://leanmemo.com).
+            - A fix for a recording that stopped after the Mac woke from sleep.
+
+            ## 0.1.1 - 2026-12-12
+
+            - Faster start-up.
+            - The consent line can be copied from the recording indicator.
+
+            ## 0.1.0 - 2026-12-08
+
+            - Lean Memo notices a call in Zoom, Microsoft Teams, Slack, Webex, FaceTime or a browser and records it after a short countdown.
+            - Recordings stay in a folder on your Mac that you choose.
+            """)
+        for language in ["en", "fi", "es"] {
+            for scheme in [ColorScheme.light, .dark] {
+                try render(WhatsNewView(changelog: changelog, current: AppVersion("0.2.0")), as: "whats-new", scheme: scheme, language: language)
+            }
+        }
+        try render(WhatsNewView(changelog: Changelog(markdown: ""), current: AppVersion("0.1.0")), as: "whats-new-empty", scheme: .light, language: "en")
     }
 
     private enum Backdrop: String, CaseIterable {

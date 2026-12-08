@@ -43,6 +43,7 @@ public struct AppSettings: Sendable {
         static let transcriptionLanguage = "transcriptionLanguage"
         static let transcriptionVocabulary = "transcriptionVocabulary"
         static let modelsPath = "modelsPath"
+        static let lastLaunchedVersion = "lastLaunchedVersion"
     }
 
     // UserDefaults is documented as thread-safe but not annotated Sendable.
@@ -130,6 +131,12 @@ public struct AppSettings: Sendable {
     /// Replaces the folder for the speech model files. Set with the `-modelsPath` launch argument.
     public var modelsPath: String? {
         defaults.string(forKey: Key.modelsPath)
+    }
+
+    /// The version that ran last, so a new version can be announced once. Nil before the first launch.
+    public var lastLaunchedVersion: String? {
+        get { defaults.string(forKey: Key.lastLaunchedVersion) }
+        nonmutating set { defaults.set(newValue, forKey: Key.lastLaunchedVersion) }
     }
 
     private func bool(_ key: String, default fallback: Bool) -> Bool {

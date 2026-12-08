@@ -48,3 +48,14 @@ Transcription uses whisper.cpp, which is built from pinned source on your machin
 and writes `.vendor/whisper.xcframework`; `make build`, `make run` and `make test` run it first. The first build
 takes a few minutes, later ones skip it. `make build` also builds the `LeanMemoWorker` executable and packages it into the
 app. See [TRANSCRIPTION.md](TRANSCRIPTION.md).
+
+## Updates and releases
+
+The app links [Sparkle](https://sparkle-project.org) in every build, but only the official build (`OFFICIAL=1`)
+starts it: the official bundle carries the update feed and the public key that verifies updates, a community build
+carries neither and has no updater. The packaging step embeds `Sparkle.framework` and signs it, its helpers and any
+other helper executable inside the bundle with the same identity as the app.
+
+`CHANGELOG.md` is copied into the bundle and shown in the app as What's New. `make test` also runs
+`script/test_release.py`, which tests the release scripts without network, Keychain or notary service. Making and
+publishing a release is described in [RELEASING.md](RELEASING.md).

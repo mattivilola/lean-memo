@@ -15,7 +15,8 @@ let package = Package(
         .library(name: "LeanMemoCapture", targets: ["LeanMemoCapture"])
     ],
     dependencies: [
-        .package(url: "https://github.com/groue/GRDB.swift", exact: "7.7.1")
+        .package(url: "https://github.com/groue/GRDB.swift", exact: "7.7.1"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1")
     ],
     targets: [
         // whisper.cpp is built from pinned source by script/build_whisper.sh (also run by script/build_and_run.sh).
@@ -41,7 +42,9 @@ let package = Package(
             ]
         ),
         .executableTarget(name: "LeanMemoWorker", dependencies: ["LeanMemoSpeech", "LeanMemoWhisper"]),
-        .executableTarget(name: "LeanMemo", dependencies: ["LeanMemoCore", "LeanMemoCapture", "LeanMemoSpeech", "LeanMemoUI"]),
+        .executableTarget(
+            name: "LeanMemo",
+            dependencies: ["LeanMemoCore", "LeanMemoCapture", "LeanMemoSpeech", "LeanMemoUI", .product(name: "Sparkle", package: "Sparkle")]),
         .testTarget(name: "LeanMemoCoreTests", dependencies: ["LeanMemoCore"]),
         .testTarget(name: "LeanMemoCaptureTests", dependencies: ["LeanMemoCapture", "LeanMemoCore"]),
         .testTarget(name: "LeanMemoAppTests", dependencies: ["LeanMemo", "LeanMemoCore", "LeanMemoUI"]),
