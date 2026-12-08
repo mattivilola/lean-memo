@@ -85,6 +85,7 @@ public struct PopoverActions {
     public var openPrivacySettings: (AttentionItem) -> Void
     public var showSettings: () -> Void
     public var showFolderSetting: () -> Void
+    public var showStorageSetting: () -> Void
     public var dismiss: (AttentionItem) -> Void
     public var showInFinder: (Int64) -> Void
     public var rename: (Int64, String) -> Void
@@ -95,7 +96,8 @@ public struct PopoverActions {
         pause: @escaping () -> Void, resume: @escaping () -> Void, toggleMicrophoneMute: @escaping () -> Void,
         turnOn: @escaping () -> Void, turnOff: @escaping () -> Void, quit: @escaping () -> Void,
         openRecordingsFolder: @escaping () -> Void, openPrivacySettings: @escaping (AttentionItem) -> Void,
-        showSettings: @escaping () -> Void, showFolderSetting: @escaping () -> Void, dismiss: @escaping (AttentionItem) -> Void,
+        showSettings: @escaping () -> Void, showFolderSetting: @escaping () -> Void,
+        showStorageSetting: @escaping () -> Void, dismiss: @escaping (AttentionItem) -> Void,
         showInFinder: @escaping (Int64) -> Void, rename: @escaping (Int64, String) -> Void,
         delete: @escaping (Int64) -> Void
     ) {
@@ -112,6 +114,7 @@ public struct PopoverActions {
         self.openPrivacySettings = openPrivacySettings
         self.showSettings = showSettings
         self.showFolderSetting = showFolderSetting
+        self.showStorageSetting = showStorageSetting
         self.dismiss = dismiss
         self.showInFinder = showInFinder
         self.rename = rename

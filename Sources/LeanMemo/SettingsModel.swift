@@ -33,6 +33,7 @@ final class SettingsModel {
     @ObservationIgnored private let hotkeys: GlobalHotKeys
     @ObservationIgnored private let openAtLogin: OpenAtLogin
     @ObservationIgnored private let folderChange: FolderChange
+    @ObservationIgnored private let storage: StorageModel
     @ObservationIgnored private var isRecordingShortcut = false
     @ObservationIgnored private let catalog = MeetingAppCatalog.standard
 
@@ -47,6 +48,7 @@ final class SettingsModel {
         self.hotkeys = hotkeys
         self.openAtLogin = openAtLogin
         self.folderChange = folderChange
+        storage = StorageModel(library: library)
     }
 
     /// Call after any change to the settings: the shortcuts are registered again and the views update.
@@ -127,6 +129,20 @@ final class SettingsModel {
             setConsentLanguage: { [settings] in settings.consentLineLanguage = $0 },
             setCustomConsentLine: { [settings] in settings.customConsentLine = $0.isEmpty ? nil : $0 },
             copyConsentLine: { [commands] in commands.copyConsentLine() })
+    }
+
+    var storageState: StoragePaneState {
+        _ = revision
+        return storage.state(retention: settings.audioRetention)
+    }
+
+    var storageActions: StoragePaneActions {
+        StoragePaneActions(
+            appeared: { [storage] in storage.appeared() },
+            disappeared: { [storage] in storage.disappeared() },
+            setAge: { [storage] in storage.setAge($0) },
+            cleanUp: { [storage] in storage.cleanUp($0) },
+            changeRetention: { [commands] in commands.showSettings(.recording) })
     }
 
     var shortcutsState: ShortcutsPaneState {

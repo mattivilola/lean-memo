@@ -25,6 +25,12 @@ public enum L10n {
         return arguments.isEmpty ? format : String(format: format, locale: locale, arguments: arguments)
     }
 
+    /// A string whose wording depends on `count`, from the `Plurals` table; the languages' plural rules choose the form.
+    public static func plural(_ key: String, count: Int, locale: Locale = .current) -> String {
+        let format = localizedBundle(for: locale).localizedString(forKey: key, value: nil, table: "Plurals")
+        return String(format: format, locale: locale, count)
+    }
+
     private static func localizedBundle(for locale: Locale) -> Bundle {
         let bundle = UIResources.bundle
         let match = Bundle.preferredLocalizations(from: bundle.localizations, forPreferences: [locale.identifier]).first
@@ -38,6 +44,10 @@ public enum L10n {
 /// Looks up strings for the locale of the view's environment.
 struct Strings: DynamicProperty {
     @Environment(\.locale) private var locale
+
+    func plural(_ key: String, count: Int) -> String {
+        L10n.plural(key, count: count, locale: locale)
+    }
 
     func callAsFunction(_ key: String, _ arguments: CVarArg...) -> String {
         L10n.string(key, arguments: arguments, locale: locale)

@@ -104,6 +104,7 @@ final class AppCommands {
             openPrivacySettings: { [self] in openPrivacySettings(for: $0) },
             showSettings: { [self] in showSettings() },
             showFolderSetting: { [self] in showSettings(.recording) },
+            showStorageSetting: { [self] in showSettings(.storage) },
             dismiss: { [coordinator] in coordinator.dismiss($0) },
             showInFinder: { [self] in showInFinder(sessionID: $0) },
             rename: { [self] in rename(sessionID: $0, to: $1) },

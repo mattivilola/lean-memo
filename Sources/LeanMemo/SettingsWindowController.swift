@@ -27,6 +27,7 @@ private struct SettingsPaneHost: View {
             case .general: GeneralPane(state: model.generalState, actions: model.generalActions)
             case .meetings: MeetingsPane(state: model.meetingsState, actions: model.meetingsActions)
             case .recording: RecordingPane(state: model.recordingState, actions: model.recordingActions)
+            case .storage: StoragePane(state: model.storageState, actions: model.storageActions)
             case .shortcuts: ShortcutsPane(state: model.shortcutsState, actions: model.shortcutsActions)
             case .about: AboutPane(state: model.aboutState, actions: model.aboutActions)
             }

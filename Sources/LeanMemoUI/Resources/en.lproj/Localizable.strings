@@ -140,3 +140,33 @@
 "launch.title" = "Lean Memo is running";
 "launch.subtitle" = "It lives here in the menu bar.";
 "launch.subtitle.off" = "It is switched off. Click the icon to turn it on.";
+
+/* Storage */
+"settings.pane.storage" = "Storage";
+"storage.headline" = "Lean Memo uses %@";
+"storage.breakdown" = "Space used by Lean Memo, by kind";
+"storage.audio" = "Audio";
+"storage.screenshots" = "Screenshots";
+"storage.transcripts" = "Transcripts and notes";
+"storage.other" = "Other";
+"storage.none" = "None";
+"storage.disk" = "%1$@ free of %2$@ on %3$@";
+"storage.rule.days" = "Audio older than %d days is deleted automatically.";
+"storage.rule.forever" = "Audio is kept until you delete it.";
+"storage.rule.change" = "Change…";
+"storage.cleanup" = "Clean up";
+"storage.cleanup.age" = "Recordings older than";
+"storage.age.year" = "1 year";
+"storage.age.all" = "All recordings";
+"storage.cleanup.summary" = "%1$@, %2$@ of audio and %3$@ of screenshots";
+"storage.cleanup.summary.audio" = "%1$@, %2$@ of audio";
+"storage.cleanup.nothing" = "Nothing to clean up.";
+"storage.cleanup.button" = "Clean Up…";
+"storage.cleanup.freed" = "Freed %@.";
+"storage.cleanup.scope" = "What to delete";
+"storage.cleanup.filesOnly" = "Delete audio and screenshot files only";
+"storage.cleanup.filesOnly.detail" = "The meetings stay in your list with their transcripts and notes, so you can still read and search them. They can no longer be played.";
+"storage.cleanup.everything" = "Delete everything";
+"storage.cleanup.everything.detail" = "The meetings, their transcripts, notes and files are removed. This cannot be undone.";
+"storage.cleanup.delete" = "Delete";
+"attention.disk.action" = "Show Storage";

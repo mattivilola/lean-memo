@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 ILO Applications S.L. -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>storage.cleanup.count</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>d</string>
+            <key>one</key>
+            <string>%d grabación</string>
+            <key>many</key>
+            <string>%d de grabaciones</string>
+            <key>other</key>
+            <string>%d grabaciones</string>
+        </dict>
+    </dict>
+    <key>storage.cleanup.title</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>d</string>
+            <key>one</key>
+            <string>¿Limpiar %d grabación?</string>
+            <key>many</key>
+            <string>¿Limpiar %d de grabaciones?</string>
+            <key>other</key>
+            <string>¿Limpiar %d grabaciones?</string>
+        </dict>
+    </dict>
+    <key>storage.cleanup.failed</key>
+    <dict>
+        <key>NSStringLocalizedFormatKey</key>
+        <string>%#@count@</string>
+        <key>count</key>
+        <dict>
+            <key>NSStringFormatSpecTypeKey</key>
+            <string>NSStringPluralRuleType</string>
+            <key>NSStringFormatValueTypeKey</key>
+            <string>d</string>
+            <key>one</key>
+            <string>No se pudo limpiar %d grabación.</string>
+            <key>many</key>
+            <string>No se pudieron limpiar %d de grabaciones.</string>
+            <key>other</key>
+            <string>No se pudieron limpiar %d grabaciones.</string>
+        </dict>
+    </dict>
+</dict>
+</plist>

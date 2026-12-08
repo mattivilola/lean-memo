@@ -140,3 +140,33 @@
 "launch.title" = "Lean Memo on käynnissä";
 "launch.subtitle" = "Löydät sen täältä valikkoriviltä.";
 "launch.subtitle.off" = "Se on pois päältä. Kytke se päälle napsauttamalla kuvaketta.";
+
+/* Storage */
+"settings.pane.storage" = "Tallennustila";
+"storage.headline" = "Lean Memo käyttää %@";
+"storage.breakdown" = "Lean Memon käyttämä tila lajeittain";
+"storage.audio" = "Ääni";
+"storage.screenshots" = "Näyttökuvat";
+"storage.transcripts" = "Litteraatit ja muistiinpanot";
+"storage.other" = "Muut";
+"storage.none" = "Ei mitään";
+"storage.disk" = "%1$@ vapaana, yhteensä %2$@ (%3$@)";
+"storage.rule.days" = "Yli %d päivää vanhat äänet poistetaan automaattisesti.";
+"storage.rule.forever" = "Äänet säilytetään, kunnes poistat ne.";
+"storage.rule.change" = "Muuta…";
+"storage.cleanup" = "Siivous";
+"storage.cleanup.age" = "Tallenteen ikä vähintään";
+"storage.age.year" = "1 vuosi";
+"storage.age.all" = "Kaikki tallenteet";
+"storage.cleanup.summary" = "%1$@, ääntä %2$@ ja näyttökuvia %3$@";
+"storage.cleanup.summary.audio" = "%1$@, ääntä %2$@";
+"storage.cleanup.nothing" = "Ei siivottavaa.";
+"storage.cleanup.button" = "Siivoa…";
+"storage.cleanup.freed" = "Vapautettiin %@.";
+"storage.cleanup.scope" = "Mitä poistetaan";
+"storage.cleanup.filesOnly" = "Poista vain ääni- ja kuvatiedostot";
+"storage.cleanup.filesOnly.detail" = "Kokoukset jäävät luetteloosi litteraatteineen ja muistiinpanoineen, joten voit yhä lukea ja hakea niitä. Niitä ei voi enää toistaa.";
+"storage.cleanup.everything" = "Poista kaikki";
+"storage.cleanup.everything.detail" = "Kokoukset sekä niiden litteraatit, muistiinpanot ja tiedostot poistetaan. Tätä ei voi perua.";
+"storage.cleanup.delete" = "Poista";
+"attention.disk.action" = "Näytä tallennustila";

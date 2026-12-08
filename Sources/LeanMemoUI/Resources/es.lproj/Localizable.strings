@@ -140,3 +140,33 @@
 "launch.title" = "Lean Memo se está ejecutando";
 "launch.subtitle" = "Vive aquí, en la barra de menús.";
 "launch.subtitle.off" = "Está desactivada. Haz clic en el icono para activarla.";
+
+/* Storage */
+"settings.pane.storage" = "Almacenamiento";
+"storage.headline" = "Lean Memo usa %@";
+"storage.breakdown" = "Espacio que usa Lean Memo, por tipo";
+"storage.audio" = "Audio";
+"storage.screenshots" = "Capturas de pantalla";
+"storage.transcripts" = "Transcripciones y notas";
+"storage.other" = "Otros";
+"storage.none" = "Ninguno";
+"storage.disk" = "%1$@ libres de %2$@ en %3$@";
+"storage.rule.days" = "El audio de más de %d días se elimina automáticamente.";
+"storage.rule.forever" = "El audio se conserva hasta que lo elimines.";
+"storage.rule.change" = "Cambiar…";
+"storage.cleanup" = "Limpieza";
+"storage.cleanup.age" = "Grabaciones de más de";
+"storage.age.year" = "1 año";
+"storage.age.all" = "Todas las grabaciones";
+"storage.cleanup.summary" = "%1$@, %2$@ de audio y %3$@ de capturas";
+"storage.cleanup.summary.audio" = "%1$@, %2$@ de audio";
+"storage.cleanup.nothing" = "No hay nada que limpiar.";
+"storage.cleanup.button" = "Limpiar…";
+"storage.cleanup.freed" = "Se liberaron %@.";
+"storage.cleanup.scope" = "Qué eliminar";
+"storage.cleanup.filesOnly" = "Eliminar solo los archivos de audio y capturas";
+"storage.cleanup.filesOnly.detail" = "Las reuniones siguen en tu lista con sus transcripciones y notas, así que puedes leerlas y buscarlas. Ya no se pueden reproducir.";
+"storage.cleanup.everything" = "Eliminar todo";
+"storage.cleanup.everything.detail" = "Se eliminan las reuniones, sus transcripciones, notas y archivos. No se puede deshacer.";
+"storage.cleanup.delete" = "Eliminar";
+"attention.disk.action" = "Mostrar almacenamiento";
