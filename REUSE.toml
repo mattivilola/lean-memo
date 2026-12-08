@@ -14,6 +14,7 @@ path = [
     "Package.resolved",
     "Acknowledgements.md",
     "script/LeanMemo.entitlements",
+    "Tools/capture-probe/README.md",
 ]
 SPDX-FileCopyrightText = "2026 ILO Applications S.L."
 SPDX-License-Identifier = "AGPL-3.0-or-later"
