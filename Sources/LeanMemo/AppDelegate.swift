@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkeys: GlobalHotKeys?
     private var license: LicenseManager?
     private var settingsModel: SettingsModel?
+    private var commands: AppCommands?
+    private var welcomeGuide: WelcomeGuideController?
     private var settingsWindow: SettingsWindowController?
     private var brandArtwork: BrandArtwork?
     private var settingsObserver: (any NSObjectProtocol)?
@@ -86,7 +88,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             coordinator: coordinator, library: library, settings: settings, screenshots: screenshots, transcription: transcription
         ) { [weak self] in
             self?.showSettings($0)
+        } presentWelcomeGuide: { [weak self] in
+            self?.showWelcomeGuide()
         }
+        self.commands = commands
         let hotkeys = GlobalHotKeys()
         hotkeys.onAction = { [commands] in commands.perform($0) }
         let folderChange = FolderChange(
@@ -101,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             transcription: transcription)
         let meterDriver = MeterDriver(recorder: recorder)
         let artwork = MenuBarArtwork.image(named: "idle", isTemplate: true).map {
-            BrandArtwork(appIcon: Image(nsImage: NSApp.applicationIconImage), symbol: Image(nsImage: $0))
+            BrandArtwork(appIcon: Image(nsImage: NSApp.applicationIconImage), symbol: Image(nsImage: $0), menuBar: MenuBarArtwork.guideIcons)
         }
         self.library = library
         self.hotkeys = hotkeys
@@ -147,7 +152,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.settingsChanged()
         scheduleRetention(coordinator)
         installTerminationSignal()
-        overlay.showLaunchNotice(isEnabled: settings.isEnabled) { [weak statusItem] in statusItem?.frameOnScreen }
+        if settings.welcomeGuideSeen {
+            overlay.showLaunchNotice(isEnabled: settings.isEnabled) { [weak statusItem] in statusItem?.frameOnScreen }
+        } else {
+            showWelcomeGuide()
+        }
     }
 
     /// The one reaction to a change of any setting.
@@ -162,6 +171,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = settingsWindow ?? SettingsWindowController(model: settingsModel, artwork: brandArtwork)
         settingsWindow = controller
         controller.show(pane)
+    }
+
+    /// Opens the welcome guide at its first step, or brings it to the front when it is open.
+    private func showWelcomeGuide() {
+        if let welcomeGuide {
+            welcomeGuide.show()
+            return
+        }
+        guard let settingsModel, let commands, let coordinator, let license, let screenshots else { return }
+        let system = WelcomeSystemModel(
+            system: SystemWelcomeSystem(screenshots: screenshots), fileVault: FileVaultReader(),
+            isCaptureIdle: { [unowned coordinator] in !coordinator.phase.isCapturing })
+        let model = WelcomeGuideModel(
+            flow: WelcomeFlow(flavor: BuildFlavor.current, license: license.status), settingsModel: settingsModel, commands: commands,
+            system: system)
+        let controller = WelcomeGuideController(model: model, artwork: brandArtwork, settings: settings) { [weak self] in
+            self?.welcomeGuide = nil
+        }
+        welcomeGuide = controller
+        controller.show()
     }
 
     private static func freeSpace(at url: URL) -> Int64? {

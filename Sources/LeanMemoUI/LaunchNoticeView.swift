@@ -57,6 +57,7 @@ public struct LaunchNoticeView: View {
     private let state: LaunchNoticeState
     private let dismiss: () -> Void
     private let animatesAppearance: Bool
+    private let announces: Bool
     @State private var hasAppeared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let t = Strings()
@@ -65,10 +66,12 @@ public struct LaunchNoticeView: View {
         self.init(state: state, dismiss: dismiss, animatesAppearance: true)
     }
 
-    init(state: LaunchNoticeState, dismiss: @escaping () -> Void, animatesAppearance: Bool) {
+    /// `announces` is false for a picture of the notice, which must not speak to VoiceOver.
+    init(state: LaunchNoticeState, dismiss: @escaping () -> Void, animatesAppearance: Bool, announces: Bool = true) {
         self.state = state
         self.dismiss = dismiss
         self.animatesAppearance = animatesAppearance
+        self.announces = announces
     }
 
     public var body: some View {
@@ -98,7 +101,7 @@ public struct LaunchNoticeView: View {
         .opacity(isShown ? 1 : 0)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .task { AccessibilityNotification.Announcement(t("launch.title")).post() }
+        .task { if announces { AccessibilityNotification.Announcement(t("launch.title")).post() } }
         .onAppear {
             withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.4, bounce: 0.25)) { hasAppeared = true }
         }

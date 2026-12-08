@@ -14,6 +14,7 @@ final class AppCommands {
     private let screenshots: ScreenshotService
     private let transcription: TranscriptionService
     private let presentSettings: (SettingsPane?) -> Void
+    private let presentWelcomeGuide: () -> Void
 
     private static let checkoutURL = URL(string: "https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH")
     private static let customerPortalURL = URL(string: "https://polar.sh/iloapplications/portal")
@@ -23,7 +24,7 @@ final class AppCommands {
     init(
         coordinator: CaptureCoordinator, library: Library, settings: AppSettings, screenshots: ScreenshotService,
         transcription: TranscriptionService,
-        presentSettings: @escaping (SettingsPane?) -> Void
+        presentSettings: @escaping (SettingsPane?) -> Void, presentWelcomeGuide: @escaping () -> Void
     ) {
         self.coordinator = coordinator
         self.library = library
@@ -31,6 +32,7 @@ final class AppCommands {
         self.screenshots = screenshots
         self.transcription = transcription
         self.presentSettings = presentSettings
+        self.presentWelcomeGuide = presentWelcomeGuide
     }
 
     func startNote() { coordinator.send(.startNote) }
@@ -54,6 +56,7 @@ final class AppCommands {
 
     func showSettings(_ pane: SettingsPane? = nil) { presentSettings(pane) }
     func showAbout() { showSettings(.about) }
+    func showWelcomeGuide() { presentWelcomeGuide() }
 
     /// A shortcut does what the matching button does, and nothing in a state where the button would not apply.
     func perform(_ action: HotkeyAction) {
@@ -83,6 +86,8 @@ final class AppCommands {
         screenshots.requestPermission()
         openPrivacyPane("Privacy_ScreenCapture")
     }
+
+    func openFileVaultSettings() { openPrivacyPane("FileVault") }
 
     private func openPrivacyPane(_ pane: String) {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {

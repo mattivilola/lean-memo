@@ -161,7 +161,8 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
     private func settingsCases() -> [(name: String, languages: [String], view: AnyView)] {
         let login = OpenAtLoginState(isOn: false)
         let general = GeneralPaneActions(
-            setEnabled: { _ in }, setOpenAtLogin: { _ in }, setRecordingPill: { _ in }, openLoginItemsSettings: {}, appeared: {})
+            setEnabled: { _ in }, setOpenAtLogin: { _ in }, setRecordingPill: { _ in }, openLoginItemsSettings: {}, showWelcomeGuide: {},
+            appeared: {})
         let apps = MeetingCatalogSample.apps.enumerated().map { index, name in
             MeetingAppState(id: name, name: name, icon: genericIcon, isEnabled: index != 2 && index != 8)
         }
@@ -307,6 +308,67 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         }
     }
 
+    // MARK: Welcome guide
+
+    @Test func renderWelcomeGuide() throws {
+        func render(_ step: WelcomeStep, _ state: WelcomeGuideState? = nil, as name: String? = nil, scheme: ColorScheme, language: String) throws {
+            let state = state ?? WelcomeSample.state(step)
+            try self.render(
+                WelcomeGuideView(state: state, actions: WelcomeSample.actions).environment(\.holdsIllustrationsStill, true),
+                as: "welcome-\(name ?? step.rawValue)", scheme: scheme, language: language)
+        }
+        for step in WelcomeStep.allCases {
+            for scheme in [ColorScheme.light, .dark] { try render(step, scheme: scheme, language: "en") }
+            for language in ["fi", "es"] { try render(step, scheme: .light, language: language) }
+        }
+        var permissions = WelcomePermissionsState(microphone: .notAsked, systemAudio: .notAsked, screenRecording: .denied)
+        try render(.permissions, WelcomeSample.state(.permissions, permissions), as: "permissions-not-asked", scheme: .light, language: "en")
+        permissions = WelcomePermissionsState(microphone: .allowed, systemAudio: .asking, screenRecording: .denied)
+        try render(.permissions, WelcomeSample.state(.permissions, permissions), as: "permissions-asking", scheme: .light, language: "en")
+        permissions = WelcomePermissionsState(microphone: .allowed, systemAudio: .asked, screenRecording: .allowed)
+        for scheme in [ColorScheme.light, .dark] {
+            try render(.permissions, WelcomeSample.state(.permissions, permissions), as: "permissions-allowed", scheme: scheme, language: "en")
+        }
+        permissions = WelcomePermissionsState(microphone: .allowed, systemAudio: .unavailable, screenRecording: .denied)
+        try render(.permissions, WelcomeSample.state(.permissions, permissions), as: "permissions-unavailable", scheme: .light, language: "en")
+        permissions = WelcomePermissionsState(microphone: .denied, systemAudio: .notAsked, screenRecording: .denied)
+        for scheme in [ColorScheme.light, .dark] {
+            try render(.permissions, WelcomeSample.state(.permissions, permissions), as: "permissions-denied", scheme: scheme, language: "en")
+        }
+
+        var state = WelcomeSample.state(.model)
+        state.model.model = .downloading(bytes: 312_000_000)
+        try render(.model, state, as: "model-downloading", scheme: .light, language: "en")
+        state.model.model = .partial(bytes: 180_000_000)
+        state.model.failure = .noConnection
+        try render(.model, state, as: "model-paused", scheme: .light, language: "en")
+        state.model.model = .installed
+        state.model.failure = nil
+        for scheme in [ColorScheme.light, .dark] { try render(.model, state, as: "model-installed", scheme: scheme, language: "en") }
+
+        state = WelcomeSample.state(.folder)
+        state.folder.fileVault = .off
+        state.folder.isCloudSynced = true
+        try render(.folder, state, as: "folder-filevault-off", scheme: .light, language: "en")
+        state.folder.fileVault = .unknown
+        state.folder.isCloudSynced = false
+        try render(.folder, state, as: "folder-filevault-unknown", scheme: .light, language: "en")
+
+        state = WelcomeSample.state(.finishing)
+        state.openAtLogin = OpenAtLoginState(isOn: true, needsApproval: true)
+        state.shortcuts[2].display = nil
+        try render(.finishing, state, as: "finishing-approval", scheme: .light, language: "en")
+
+        state = WelcomeSample.state(.license)
+        state.license = LicensePaneState(form: .unlicensed, message: .failed(.offline))
+        try render(.license, state, as: "license-error", scheme: .light, language: "en")
+        state.license = LicensePaneState(form: .key(maskedKey: "LMEMO-…C3D4", activatedAt: Date(timeIntervalSince1970: 1_796_731_200)), message: .activated)
+        try render(.license, state, as: "license-activated", scheme: .light, language: "en")
+        state = WelcomeSample.state(.ready)
+        state.shortcuts[0].display = nil
+        try render(.ready, state, as: "ready-no-shortcut", scheme: .light, language: "en")
+    }
+
     private enum Backdrop: String, CaseIterable {
         case light, dark
 
@@ -360,5 +422,40 @@ private enum StorageSample {
         StorageUsage(
             audioBytes: audio, screenshotBytes: screenshots, databaseBytes: database, otherBytes: other, volumeFreeBytes: free,
             volumeTotalBytes: 494_400_000_000, volumeName: "Macintosh HD")
+    }
+}
+
+/// Invented but typical state for the welcome guide's pictures.
+@MainActor
+private enum WelcomeSample {
+    static let actions = WelcomeGuideActions(
+        back: {}, next: {}, close: {},
+        permissions: WelcomePermissionsActions(
+            allowMicrophone: {}, allowSystemAudio: {}, allowScreenRecording: {}, openMicrophoneSettings: {}, openSystemAudioSettings: {}),
+        changeFolder: {}, showFolderInFinder: {}, openFileVaultSettings: {},
+        transcription: TranscriptionPaneActions(
+            download: {}, cancelDownload: {}, deleteModel: {}, setLanguage: { _ in }, setVocabulary: { _ in }),
+        setAutoRecord: { _ in }, copyConsentLine: {}, setOpenAtLogin: { _ in }, openLoginItemsSettings: {}, showShortcutSettings: {},
+        license: LicensePaneActions(
+            activate: { _ in }, buy: {}, openLicenseFile: {}, check: {}, manageDevices: {}, buyOfficialBuild: {}, appeared: {}),
+        refresh: {})
+
+    static func state(_ step: WelcomeStep, _ permissions: WelcomePermissionsState? = nil) -> WelcomeGuideState {
+        let steps = WelcomeStep.allCases
+        return WelcomeGuideState(
+            flow: WelcomeFlow(steps: steps, index: steps.firstIndex(of: step) ?? 0),
+            permissions: permissions ?? WelcomePermissionsState(microphone: .allowed, systemAudio: .notAsked, screenRecording: .denied),
+            folder: WelcomeFolderState(
+                folderPath: "/Users/anna/Library/Application Support/Lean Memo", isCloudSynced: false, canChangeFolder: true, isMoving: false,
+                fileVault: .on),
+            model: TranscriptionPaneState(
+                modelName: "Whisper large-v3 turbo", modelBytes: 875_073_173, model: .notInstalled, language: .auto, vocabulary: ""),
+            calls: WelcomeCallsState(autoRecord: true, consentLine: ConsentLine.text(for: .english)),
+            openAtLogin: OpenAtLoginState(isOn: false),
+            shortcuts: [
+                WelcomeShortcut(action: .toggleNote, display: "⌃⌥N"), WelcomeShortcut(action: .pause, display: "⌃⌥P"),
+                WelcomeShortcut(action: .muteMic, display: "⌃⌥M"), WelcomeShortcut(action: .screenshot, display: "⌃⌥S"),
+            ],
+            license: LicensePaneState(form: .unlicensed))
     }
 }

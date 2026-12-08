@@ -13,3 +13,11 @@ enum ElapsedTime {
             : String(format: "%d:%02d", minutes, seconds)
     }
 }
+
+enum WholeMegabytes {
+    /// Whole megabytes, so the speech model reads as 875 MB and not as 875.1 MB.
+    static func string(_ bytes: Int64, locale: Locale) -> String {
+        let megabytes: Int64 = 1_000_000
+        return ((bytes + megabytes / 2) / megabytes * megabytes).formatted(.byteCount(style: .file).locale(locale))
+    }
+}

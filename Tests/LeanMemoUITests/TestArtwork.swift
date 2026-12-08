@@ -9,10 +9,15 @@ import SwiftUI
 /// The brand images from the repository's `branding` folder, for rendering views outside the app.
 @MainActor let testArtwork: BrandArtwork? = {
     let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    func menuBar(_ name: String) -> NSImage? { NSImage(contentsOf: root.appending(path: "branding/approved/menubar/\(name).pdf")) }
     guard let icon = NSImage(contentsOf: root.appending(path: "branding/approved/crt-family/lean-memo/icon-256.png")),
-        let glyph = NSImage(contentsOf: root.appending(path: "branding/approved/menubar/idle.pdf"))
+        let glyph = menuBar("idle"), let detected = menuBar("detected"), let recording = menuBar("recording-on-dark"),
+        let paused = menuBar("paused-on-dark"), let muted = menuBar("muted-on-dark")
     else { return nil }
-    return BrandArtwork(appIcon: Image(nsImage: icon), symbol: Image(nsImage: glyph))
+    let icons = MenuBarIcons(
+        idle: Image(nsImage: glyph), detected: Image(nsImage: detected), recording: Image(nsImage: recording), paused: Image(nsImage: paused),
+        muted: Image(nsImage: muted))
+    return BrandArtwork(appIcon: Image(nsImage: icon), symbol: Image(nsImage: glyph), menuBar: icons)
 }()
 
 /// An invented presentation slide with a title, a few lines and a bar chart, standing in for a screenshot.

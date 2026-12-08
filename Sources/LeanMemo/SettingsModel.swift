@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import AppKit
-import AVFoundation
 import LeanMemoCore
 import LeanMemoUI
 import Observation
@@ -27,7 +26,7 @@ final class SettingsModel {
 
     private(set) var revision = 0
     private(set) var unavailableHotkeys: Set<HotkeyAction> = []
-    private(set) var microphone = SettingsModel.microphoneStatus()
+    private(set) var microphone = PermissionStatus.microphone
     private(set) var licenseIsBusy = false
     private(set) var licenseMessage: LicensePaneState.Message?
 
@@ -99,6 +98,7 @@ final class SettingsModel {
             setOpenAtLogin: { [openAtLogin] in openAtLogin.set($0) },
             setRecordingPill: { [settings] in settings.recordingPill = $0 },
             openLoginItemsSettings: { [openAtLogin] in openAtLogin.openSystemSettings() },
+            showWelcomeGuide: { [commands] in commands.showWelcomeGuide() },
             appeared: { [openAtLogin] in openAtLogin.refresh() })
     }
 
@@ -223,15 +223,7 @@ final class SettingsModel {
 
     /// The person may have changed a permission in System Settings.
     func refreshPermissions() {
-        microphone = Self.microphoneStatus()
-    }
-
-    private static func microphoneStatus() -> PermissionStatus {
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
-        case .authorized: .allowed
-        case .notDetermined: .notAsked
-        default: .denied
-        }
+        microphone = .microphone
     }
 
     // MARK: Licence

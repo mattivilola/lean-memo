@@ -43,6 +43,7 @@ public struct AppSettings: Sendable {
         static let transcriptionLanguage = "transcriptionLanguage"
         static let transcriptionVocabulary = "transcriptionVocabulary"
         static let modelsPath = "modelsPath"
+        static let welcomeGuideSeen = "welcomeGuideSeen"
     }
 
     // UserDefaults is documented as thread-safe but not annotated Sendable.
@@ -130,6 +131,12 @@ public struct AppSettings: Sendable {
     /// Replaces the folder for the speech model files. Set with the `-modelsPath` launch argument.
     public var modelsPath: String? {
         defaults.string(forKey: Key.modelsPath)
+    }
+
+    /// Whether the welcome guide has been shown and closed. It opens by itself at the first launch only.
+    public var welcomeGuideSeen: Bool {
+        get { bool(Key.welcomeGuideSeen, default: false) }
+        nonmutating set { defaults.set(newValue, forKey: Key.welcomeGuideSeen) }
     }
 
     private func bool(_ key: String, default fallback: Bool) -> Bool {
