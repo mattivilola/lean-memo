@@ -17,14 +17,15 @@ private struct WelcomeGuideHost: View {
     }
 }
 
-/// The welcome guide's window. While it is open the app has a Dock icon, and once it is closed for any reason the guide
-/// counts as seen.
+/// The welcome guide's window. While it is open the app has a Dock icon, and once the person closes it the guide counts as
+/// seen. Quitting the app does not close it: the guide opens again on the same step at the next launch.
 @MainActor
 final class WelcomeGuideController: NSObject, NSWindowDelegate {
     private let window: NSWindow
     private let settings: AppSettings
     private let onClose: () -> Void
     private var activation: (any NSObjectProtocol)?
+    private var isTerminating = false
 
     init(model: WelcomeGuideModel, artwork: BrandArtwork?, settings: AppSettings, onClose: @escaping () -> Void) {
         self.settings = settings
@@ -58,8 +59,16 @@ final class WelcomeGuideController: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
+    /// The app is quitting, so the windows that close with it are not the person closing the guide.
+    func appWillTerminate() {
+        isTerminating = true
+    }
+
     func windowWillClose(_ notification: Notification) {
-        settings.welcomeGuideSeen = true
+        if !isTerminating {
+            settings.welcomeGuideSeen = true
+            settings.welcomeGuideStep = nil
+        }
         DockPresence.windowClosed()
         onClose()
     }

@@ -15,10 +15,14 @@ public struct WelcomeFlow: Equatable, Sendable {
     public private(set) var index: Int
 
     /// The licence step exists only in the official build while there is no licence. It stays for the whole opening, so
-    /// that activating a licence in the guide does not move the other steps.
-    public init(flavor: BuildFlavor, license: LicenseManager.Status) {
+    /// that activating a licence in the guide does not move the other steps. The flow starts on `step`, or on the step
+    /// after it when `step` is no longer one of the steps (the licence step once a licence is active), and on the first
+    /// step when there is none.
+    public init(flavor: BuildFlavor, license: LicenseManager.Status, resumingAt step: WelcomeStep? = nil) {
         let needsLicense = flavor == .official && license == .unlicensed
-        self.init(steps: WelcomeStep.allCases.filter { $0 != .license || needsLicense }, index: 0)
+        let steps = WelcomeStep.allCases.filter { $0 != .license || needsLicense }
+        let resumed = step.flatMap { saved in WelcomeStep.allCases.drop { $0 != saved }.first(where: steps.contains) }
+        self.init(steps: steps, index: resumed.flatMap(steps.firstIndex(of:)) ?? 0)
     }
 
     init(steps: [WelcomeStep], index: Int) {

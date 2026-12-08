@@ -28,6 +28,17 @@ import Testing
             #expect(settings.transcriptionVocabulary.isEmpty)
             #expect(settings.modelsPath == nil)
             #expect(!settings.welcomeGuideSeen)
+            #expect(settings.welcomeGuideStep == nil)
+        }
+    }
+
+    @Test func welcomeGuideStepIsRememberedAndCleared() throws {
+        try withSettings { settings, defaults in
+            settings.welcomeGuideStep = "permissions"
+            #expect(settings.welcomeGuideStep == "permissions")
+            #expect(defaults.string(forKey: "welcomeGuideStep") == "permissions")
+            settings.welcomeGuideStep = nil
+            #expect(settings.welcomeGuideStep == nil)
         }
     }
 

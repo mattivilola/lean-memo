@@ -38,6 +38,20 @@ import Testing
         #expect(flow.current == .finishing && !flow.isLast)
     }
 
+    @Test func resumingAtAStepOfTheFlow() {
+        let flow = WelcomeFlow(flavor: .community, license: .community, resumingAt: .permissions)
+        #expect(flow.current == .permissions && flow.index == 2)
+        #expect(WelcomeFlow(flavor: .official, license: .unlicensed, resumingAt: .license).current == .license)
+    }
+
+    @Test func resumingAtTheLicenceStepAfterActivationContinuesOnTheNextStep() {
+        #expect(WelcomeFlow(flavor: .official, license: licensed, resumingAt: .license).current == .ready)
+    }
+
+    @Test func withoutASavedStepTheFlowStartsAtTheFirstStep() {
+        #expect(WelcomeFlow(flavor: .community, license: .community, resumingAt: nil).current == .intro)
+    }
+
     @Test func theLicenceStepStaysAfterTheLicenceIsActivated() {
         var flow = WelcomeFlow(flavor: .official, license: .unlicensed)
         for _ in 0..<7 { flow.advance() }

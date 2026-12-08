@@ -45,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// A normal quit finishes the recording in progress, so a file is never left unfinalised.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        welcomeGuide?.appWillTerminate()
         guard let coordinator else { return .terminateNow }
         coordinator.send(.stop)
         Task {
@@ -163,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.settingsChanged()
         scheduleRetention(coordinator)
         installTerminationSignal()
-        if settings.welcomeGuideSeen {
+        if settings.welcomeGuideSeen && settings.welcomeGuideStep == nil {
             overlay.showLaunchNotice(isEnabled: settings.isEnabled) { [weak statusItem] in statusItem?.frameOnScreen }
         } else {
             showWelcomeGuide()
@@ -207,7 +208,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.show()
     }
 
-    /// Opens the welcome guide at its first step, or brings it to the front when it is open.
+    /// Opens the welcome guide on the step it was on when the app last quit, or at its first step, or brings it to the front
+    /// when it is open.
     private func showWelcomeGuide() {
         if let welcomeGuide {
             welcomeGuide.show()
@@ -218,8 +220,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             system: SystemWelcomeSystem(screenshots: screenshots), fileVault: FileVaultReader(),
             isCaptureIdle: { [unowned coordinator] in !coordinator.phase.isCapturing })
         let model = WelcomeGuideModel(
-            flow: WelcomeFlow(flavor: BuildFlavor.current, license: license.status), settingsModel: settingsModel, commands: commands,
-            system: system)
+            flow: WelcomeFlow(
+                flavor: BuildFlavor.current, license: license.status, resumingAt: settings.welcomeGuideStep.flatMap(WelcomeStep.init(rawValue:))),
+            settings: settings, settingsModel: settingsModel, commands: commands, system: system)
         let controller = WelcomeGuideController(model: model, artwork: brandArtwork, settings: settings) { [weak self] in
             self?.welcomeGuide = nil
         }

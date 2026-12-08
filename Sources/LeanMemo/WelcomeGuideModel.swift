@@ -6,7 +6,8 @@ import LeanMemoUI
 import Observation
 
 /// What the welcome guide shows and what its buttons do. It reads and changes the settings through the same models and
-/// commands as the Settings window, so the two always agree.
+/// commands as the Settings window, so the two always agree. It remembers the step the guide is on, so that the guide can
+/// continue there after the app is restarted.
 @MainActor @Observable
 final class WelcomeGuideModel {
     private(set) var flow: WelcomeFlow
@@ -16,12 +17,15 @@ final class WelcomeGuideModel {
     @ObservationIgnored private let settingsModel: SettingsModel
     @ObservationIgnored private let commands: AppCommands
     @ObservationIgnored private let system: WelcomeSystemModel
+    @ObservationIgnored private let settings: AppSettings
 
-    init(flow: WelcomeFlow, settingsModel: SettingsModel, commands: AppCommands, system: WelcomeSystemModel) {
+    init(flow: WelcomeFlow, settings: AppSettings, settingsModel: SettingsModel, commands: AppCommands, system: WelcomeSystemModel) {
         self.flow = flow
+        self.settings = settings
         self.settingsModel = settingsModel
         self.commands = commands
         self.system = system
+        rememberStep()
         // A message from an earlier visit to Settings → Licence does not belong in the guide.
         settingsModel.licenseActions.appeared()
     }
@@ -50,7 +54,7 @@ final class WelcomeGuideModel {
         let recording = settingsModel.recordingActions
         let general = settingsModel.generalActions
         return WelcomeGuideActions(
-            back: { [self] in flow.retreat() }, next: { [self] in flow.advance() }, close: { [self] in close() },
+            back: { [self] in move { $0.retreat() } }, next: { [self] in move { $0.advance() } }, close: { [self] in close() },
             permissions: WelcomePermissionsActions(
                 allowMicrophone: { [system] in Task { await system.allowMicrophone() } },
                 allowSystemAudio: { [system] in Task { await system.allowSystemAudio() } },
@@ -65,6 +69,15 @@ final class WelcomeGuideModel {
             setAutomaticUpdates: general.setAutomaticUpdates,
             showShortcutSettings: { [commands] in commands.showSettings(.shortcuts) },
             license: settingsModel.licenseActions, refresh: { [self] in refresh() })
+    }
+
+    private func move(_ change: (inout WelcomeFlow) -> Void) {
+        change(&flow)
+        rememberStep()
+    }
+
+    private func rememberStep() {
+        settings.welcomeGuideStep = flow.current.rawValue
     }
 
     /// The guide opened, or the app became active again.

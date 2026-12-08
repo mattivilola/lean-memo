@@ -45,6 +45,7 @@ public struct AppSettings: Sendable {
         static let modelsPath = "modelsPath"
         static let lastLaunchedVersion = "lastLaunchedVersion"
         static let welcomeGuideSeen = "welcomeGuideSeen"
+        static let welcomeGuideStep = "welcomeGuideStep"
     }
 
     // UserDefaults is documented as thread-safe but not annotated Sendable.
@@ -144,6 +145,13 @@ public struct AppSettings: Sendable {
     public var welcomeGuideSeen: Bool {
         get { bool(Key.welcomeGuideSeen, default: false) }
         nonmutating set { defaults.set(newValue, forKey: Key.welcomeGuideSeen) }
+    }
+
+    /// The step the welcome guide is on while it is open; nil when the guide is not open. It lets the guide continue where
+    /// it was after the app is restarted.
+    public var welcomeGuideStep: String? {
+        get { defaults.string(forKey: Key.welcomeGuideStep) }
+        nonmutating set { defaults.set(newValue, forKey: Key.welcomeGuideStep) }
     }
 
     private func bool(_ key: String, default fallback: Bool) -> Bool {
