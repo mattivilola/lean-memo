@@ -40,6 +40,31 @@ import Testing
         #expect(L10n.string("banner.countdown", 3, locale: Locale(identifier: "fi")) == "Tallennus alkaa 3 s kuluttua")
     }
 
+    @Test(arguments: languages) func pluralStringsResolveForEveryCount(language: String) {
+        let locale = Locale(identifier: language)
+        for key in ["storage.cleanup.count", "storage.cleanup.title", "storage.cleanup.failed"] {
+            for count in [0, 1, 2, 5, 21] {
+                let text = L10n.plural(key, count: count, locale: locale)
+                #expect(text.contains(String(count)), "\(language): \(key) \(count): \(text)")
+                #expect(!text.contains("%") && !text.contains(key), "\(language): \(key) \(count): \(text)")
+            }
+        }
+    }
+
+    @Test func pluralFormsFollowEachLanguagesRules() {
+        func count(_ number: Int, _ language: String) -> String {
+            L10n.plural("storage.cleanup.count", count: number, locale: Locale(identifier: language))
+        }
+        #expect(count(1, "en") == "1 recording")
+        #expect(count(2, "en") == "2 recordings")
+        #expect(count(1, "fi") == "1 tallenne")
+        #expect(count(5, "fi") == "5 tallennetta")
+        #expect(count(1, "es") == "1 grabación")
+        #expect(count(5, "es") == "5 grabaciones")
+        #expect(count(1_000_000, "es").hasSuffix("de grabaciones"))
+        #expect(L10n.plural("storage.cleanup.failed", count: 2, locale: Locale(identifier: "en")) == "2 recordings could not be cleaned up.")
+    }
+
     @Test func unsupportedLocalesFallBackToEnglish() {
         #expect(L10n.string("action.stop", locale: Locale(identifier: "de")) == "Stop")
     }

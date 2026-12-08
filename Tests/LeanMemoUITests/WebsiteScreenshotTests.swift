@@ -14,7 +14,8 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
 @Suite(.enabled(if: outputDirectory != nil)) struct WebsiteScreenshotTests {
     private let popoverActions = PopoverActions(
         startNote: {}, recordLiveCall: {}, stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, turnOn: {}, turnOff: {},
-        quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {}, dismiss: { _ in },
+        quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {},
+        showStorageSetting: {}, dismiss: { _ in },
         showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in }, buyLicense: {}, showLicenseSettings: {})
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
@@ -41,6 +42,22 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
                 .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
                 .padding(40)
             try render(popover, as: "popover-recording-\(scheme == .dark ? "dark" : "light")", scheme: scheme)
+        }
+        for scheme in [ColorScheme.light, .dark] {
+            let pane = StoragePane(
+                state: StoragePaneState(
+                    usage: StorageUsage(
+                        audioBytes: 1_240_000_000, screenshotBytes: 342_000_000, databaseBytes: 18_500_000, otherBytes: 0,
+                        volumeFreeBytes: 187_400_000_000, volumeTotalBytes: 494_400_000_000, volumeName: "Macintosh HD"),
+                    isMeasuring: false, retention: .days90, age: .days90,
+                    preview: CleanUp.Preview(count: 12, audioBytes: 986_000_000, screenshotBytes: 210_000_000)),
+                actions: StoragePaneActions(appeared: {}, disappeared: {}, setAge: { _ in }, cleanUp: { _ in }, changeRetention: {}))
+                .background(Color(nsColor: .windowBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.primary.opacity(0.12), lineWidth: 1))
+                .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
+                .padding(40)
+            try render(pane, as: "storage-pane-\(scheme == .dark ? "dark" : "light")", scheme: scheme)
         }
         try render(
             BannerView(

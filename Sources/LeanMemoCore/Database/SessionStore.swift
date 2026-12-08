@@ -129,6 +129,18 @@ public final class SessionStore: Sendable {
         try database.writer.read { db in try Self.dayRequest(date, calendar).fetchAll(db) }
     }
 
+    /// The recordings a clean-up of this age would cover: finished or interrupted ones that ended (or, without an end, started)
+    /// before the cut-off, oldest first. A recording in progress is never included.
+    public func candidates(olderThan age: CleanUp.Age, now: Date) throws -> [Session] {
+        try database.writer.read { db in
+            var request = Session.filter(Column("status") != Session.Status.recording.rawValue)
+            if let cutoff = age.cutoff(now: now) {
+                request = request.filter(sql: "COALESCE(endedAt, startedAt) < ?", arguments: [cutoff])
+            }
+            return try request.order(sql: "COALESCE(endedAt, startedAt), id").fetchAll(db)
+        }
+    }
+
     public func allSessions() throws -> [Session] {
         try database.writer.read { db in try Self.newestFirst(Session.all()).fetchAll(db) }
     }

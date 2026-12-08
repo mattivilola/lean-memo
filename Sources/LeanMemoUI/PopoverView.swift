@@ -300,9 +300,12 @@ private struct AttentionRow: View {
                 Text(message)
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(actionTitle, action: perform)
-                    .secondaryButton()
-                    .controlSize(.small)
+                HStack(spacing: 8) {
+                    Button(actionTitle, action: perform)
+                    if item == .diskSpaceLow { Button(t("attention.dismiss")) { actions.dismiss(item) } }
+                }
+                .secondaryButton()
+                .controlSize(.small)
             }
             Spacer(minLength: 0)
         }
@@ -326,7 +329,8 @@ private struct AttentionRow: View {
         switch item {
         case .microphonePermission, .systemAudioSilent: t("attention.privacy.action")
         case .storageUnavailable: t("attention.storage.action")
-        case .recordingFailed, .diskSpaceLow: t("attention.dismiss")
+        case .recordingFailed: t("attention.dismiss")
+        case .diskSpaceLow: t("attention.disk.action")
         }
     }
 
@@ -334,7 +338,8 @@ private struct AttentionRow: View {
         switch item {
         case .microphonePermission, .systemAudioSilent: actions.openPrivacySettings(item)
         case .storageUnavailable: actions.showFolderSetting()
-        case .recordingFailed, .diskSpaceLow: actions.dismiss(item)
+        case .recordingFailed: actions.dismiss(item)
+        case .diskSpaceLow: actions.showStorageSetting()
         }
     }
 }

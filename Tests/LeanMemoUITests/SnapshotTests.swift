@@ -13,7 +13,8 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
 @Suite(.enabled(if: snapshotDirectory != nil)) struct SnapshotTests {
     private let noActions = PopoverActions(
         startNote: {}, recordLiveCall: {}, stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, turnOn: {}, turnOff: {},
-        quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {}, dismiss: { _ in },
+        quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {},
+        showStorageSetting: {}, dismiss: { _ in },
         showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in }, buyLicense: {}, showLicenseSettings: {})
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
@@ -130,6 +131,9 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
                 folderPath: "/Users/anna/Library/Application Support/Lean Memo", isCloudSynced: cloud, canChangeFolder: !moving, isMoving: moving,
                 retention: .days90, consentLanguage: .english, customConsentLine: "", effectiveConsentLine: ConsentLine.text(for: .english))
         }
+        let storageActions = StoragePaneActions(appeared: {}, disappeared: {}, setAge: { _ in }, cleanUp: { _ in }, changeRetention: {})
+        let typical = StoragePaneState(
+            usage: StorageSample.usage(), isMeasuring: false, retention: .days90, age: .days90, preview: StorageSample.preview)
         let shortcutActions = ShortcutsPaneActions(setHotkey: { _, _ in nil }, setRecording: { _ in }, restoreDefaults: {})
         var customized = Hotkey.defaults
         customized[.pause] = Hotkey(keyCode: 49, modifiers: [.control, .option, .command])
@@ -143,6 +147,26 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
                 state: MeetingsPaneState(autoRecord: true, apps: apps), actions: MeetingsPaneActions(setAutoRecord: { _ in }, setAppEnabled: { _, _ in })))),
             ("recording", ["en", "fi", "es"], AnyView(RecordingPane(state: recording(cloud: false), actions: recordingActions))),
             ("recording-cloud", ["en"], AnyView(RecordingPane(state: recording(cloud: true, moving: true), actions: recordingActions))),
+            ("storage", ["en", "fi", "es"], AnyView(StoragePane(state: typical, actions: storageActions))),
+            ("storage-low-disk", ["en"], AnyView(StoragePane(
+                state: StoragePaneState(
+                    usage: StorageSample.usage(free: 1_400_000_000), isMeasuring: false, retention: .forever, age: .days30, preview: StorageSample.preview),
+                actions: storageActions))),
+            ("storage-empty", ["en"], AnyView(StoragePane(
+                state: StoragePaneState(
+                    usage: StorageSample.usage(audio: 0, screenshots: 0, database: 0, other: 0), isMeasuring: false, retention: .days30, age: .days30,
+                    preview: CleanUp.Preview(count: 0, audioBytes: 0, screenshotBytes: 0)),
+                actions: storageActions))),
+            ("storage-measuring", ["en"], AnyView(StoragePane(
+                state: StoragePaneState(usage: nil, isMeasuring: true, retention: .days90, age: .days90, preview: nil), actions: storageActions))),
+            ("storage-result", ["en"], AnyView(StoragePane(
+                state: StoragePaneState(
+                    usage: StorageSample.usage(), isMeasuring: true, retention: .days90, age: .days90,
+                    preview: CleanUp.Preview(count: 1, audioBytes: 40_000_000, screenshotBytes: 0),
+                    outcome: CleanUp.Outcome(cleaned: 11, failed: 2, freedBytes: 1_182_000_000)),
+                actions: storageActions))),
+            ("storage-confirm", ["en", "fi", "es"], AnyView(CleanUpConfirmation(count: 12, cancel: {}, confirm: { _ in }))),
+            ("storage-confirm-one", ["en"], AnyView(CleanUpConfirmation(count: 1, cancel: {}, confirm: { _ in }))),
             ("shortcuts", ["en", "fi", "es"], AnyView(ShortcutsPane(
                 state: ShortcutsPaneState(bindings: customized), actions: shortcutActions))),
             ("shortcuts-conflict", ["en", "fi"], AnyView(ShortcutsPane(
@@ -251,4 +275,17 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
 
 private enum MeetingCatalogSample {
     static let apps = MeetingAppCatalog.standard.apps.map(\.displayName)
+}
+
+private enum StorageSample {
+    static let preview = CleanUp.Preview(count: 12, audioBytes: 986_000_000, screenshotBytes: 210_000_000)
+
+    static func usage(
+        audio: Int64 = 1_240_000_000, screenshots: Int64 = 342_000_000, database: Int64 = 18_500_000, other: Int64 = 28_000,
+        free: Int64 = 187_400_000_000
+    ) -> StorageUsage {
+        StorageUsage(
+            audioBytes: audio, screenshotBytes: screenshots, databaseBytes: database, otherBytes: other, volumeFreeBytes: free,
+            volumeTotalBytes: 494_400_000_000, volumeName: "Macintosh HD")
+    }
 }
