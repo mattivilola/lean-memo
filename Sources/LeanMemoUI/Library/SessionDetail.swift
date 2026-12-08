@@ -46,7 +46,7 @@ struct SessionDetail: View {
         case .recording:
             Placeholder(symbol: "record.circle", title: t("transcript.recording"))
         case .waiting:
-            Placeholder(symbol: "hourglass", title: t("transcript.waiting"), message: t("transcript.waiting.detail"))
+            Placeholder(symbol: "hourglass", title: t("transcript.waiting.title"), message: t("transcript.waiting.detail"))
         case .transcribing(let progress):
             Placeholder(symbol: "text.append", title: progress.map { t("transcript.runningProgress", Int(($0 * 100).rounded())) } ?? t("transcript.running"))
         case .failed:

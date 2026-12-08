@@ -86,6 +86,16 @@ import Testing
         #expect(checked > 40)
     }
 
+    /// A key written twice keeps only one of its texts, and nothing says which.
+    @Test(arguments: languages) func everyKeyIsDefinedOnce(language: String) throws {
+        let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Sources/LeanMemoUI/Resources/\(language).lproj/Localizable.strings")
+        let keys = try String(contentsOf: file, encoding: .utf8).matches(of: #/(?m)^"([^"]+)" = /#).map { String($0.output.1) }
+        let repeated = Dictionary(grouping: keys, by: { $0 }).filter { $0.value.count > 1 }.keys.sorted()
+        #expect(repeated.isEmpty, "\(language): \(repeated)")
+        #expect(keys.count > 40)
+    }
+
     @Test func everyNetworkDestinationFactHasAString() throws {
         for language in Self.languages {
             let strings = try table(language)

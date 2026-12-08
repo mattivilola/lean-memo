@@ -302,12 +302,10 @@
 "transcript.me" = "Me";
 "transcript.others" = "Others";
 "transcript.recording" = "Still recording…";
-"transcript.waiting" = "Waiting for the speech model";
+"transcript.waiting.title" = "Waiting to be transcribed";
 "transcript.waiting.detail" = "The transcript appears here when it is ready.";
 "transcript.running" = "Transcribing…";
 "transcript.runningProgress" = "Transcribing… %d %%";
-"transcript.failed" = "Transcript failed";
-"transcript.retry" = "Try Again";
 "transcript.noSpeech" = "No speech found";
 "transcript.none" = "There is no transcript yet.";
 "transcript.start" = "Transcribe";

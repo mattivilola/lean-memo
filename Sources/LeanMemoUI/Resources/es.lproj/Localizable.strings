@@ -302,12 +302,10 @@
 "transcript.me" = "Yo";
 "transcript.others" = "Otros";
 "transcript.recording" = "Aún se está grabando…";
-"transcript.waiting" = "Esperando el modelo de voz";
+"transcript.waiting.title" = "En espera de transcripción";
 "transcript.waiting.detail" = "La transcripción aparecerá aquí cuando esté lista.";
 "transcript.running" = "Transcribiendo…";
 "transcript.runningProgress" = "Transcribiendo… %d %%";
-"transcript.failed" = "Error en la transcripción";
-"transcript.retry" = "Reintentar";
 "transcript.noSpeech" = "No se encontró voz";
 "transcript.none" = "Todavía no hay transcripción.";
 "transcript.start" = "Transcribir";

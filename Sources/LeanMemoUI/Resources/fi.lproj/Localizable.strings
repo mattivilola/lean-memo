@@ -302,12 +302,10 @@
 "transcript.me" = "Minä";
 "transcript.others" = "Muut";
 "transcript.recording" = "Tallennus on vielä käynnissä…";
-"transcript.waiting" = "Odotetaan puheentunnistusmallia";
+"transcript.waiting.title" = "Odottaa litterointia";
 "transcript.waiting.detail" = "Litteraatti ilmestyy tähän, kun se on valmis.";
 "transcript.running" = "Litteroidaan…";
 "transcript.runningProgress" = "Litteroidaan… %d %%";
-"transcript.failed" = "Litterointi epäonnistui";
-"transcript.retry" = "Yritä uudelleen";
 "transcript.noSpeech" = "Puhetta ei löytynyt";
 "transcript.none" = "Litteraattia ei ole vielä.";
 "transcript.start" = "Litteroi";
