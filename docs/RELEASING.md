@@ -13,7 +13,11 @@ until every uploaded file has been verified.
 Use a Mac with the Xcode command line tools, Python 3.10 or newer, and the GitHub CLI logged in with access to
 `mattivilola/lean-memo`. The Developer ID certificate and the Apple notary credentials must be in the Keychain.
 The project defaults to the identity `Developer ID Application: Matti Vilola (MM233FKU38)` and the notary profile
-`lean-vs-code`.
+`lean-memo`. Create the profile once, with an app-specific password from account.apple.com:
+
+```sh
+xcrun notarytool store-credentials lean-memo --apple-id 'you@example.com' --team-id MM233FKU38
+```
 
 Sparkle verifies updates with an EdDSA key pair. The private key stays in your login Keychain under the account
 `LeanMemo`; the public key is committed as `release/sparkle-public-key.txt`. Create them once, with the tools of the
