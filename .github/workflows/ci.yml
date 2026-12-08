@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: macOS
+on:
+  # Push builds are enabled when the repository becomes public.
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify scripts
+        run: |
+          python3 -m py_compile script/*.py
+          bash -n script/*.sh
+      - name: Test
+        run: ./script/build_and_run.sh --test
+      - name: Build app
+        run: ./script/build_and_run.sh --build-only

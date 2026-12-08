@@ -1,0 +1,29 @@
+# Building Lean Memo
+
+## Requirements
+
+- macOS 26 or later on Apple silicon
+- Xcode with Swift 6.2 or later
+
+## Commands
+
+```
+make build   # build and sign dist/Lean Memo.app
+make run     # build, then open the app
+make test    # run the unit tests
+```
+
+## Signing
+
+The build signs the app with the identity named in `CODESIGN_IDENTITY`. If that
+identity is not in your keychain, which is the case for everyone except the
+maintainers, the build signs ad hoc instead and prints a line saying so.
+
+macOS ties microphone and audio-capture permissions to the signing identity.
+With an ad-hoc signature, macOS asks for those permissions again after every
+rebuild.
+
+## Rebuilding while the app runs
+
+The running app holds a lock on its bundle. `make build` refuses to replace the
+bundle until you quit Lean Memo, so a recording is never interrupted by a build.

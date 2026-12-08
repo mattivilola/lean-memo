@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Stage the local app while protecting an active recording with a file lock."""
+from pathlib import Path
+import fcntl
+import os
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+root = Path(__file__).resolve().parents[1]
+product = 'LeanMemo'
+name = 'Lean Memo'
+identifier = 'com.mattivilola.leanmemo'
+version = (root / 'VERSION').read_text().strip()
+if not re.fullmatch(r'\d+\.\d+\.\d+', version):
+    raise SystemExit('VERSION must contain a three-part numeric version.')
+app = root / 'dist' / f'{name}.app'
+resources = app / 'Contents/Resources'
+resources.mkdir(parents=True, exist_ok=True)
+lock_path = resources / 'Build.lock'
+lock_path.touch(exist_ok=True)
+# App instances hold a shared lock for their lifetime. Packaging requires exclusive
+# access, without process enumeration, PID races or interrupting a recording.
+with lock_path.open('rb') as lock:
+    if '--running' in sys.argv:
+        for _ in range(30):
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(lock, fcntl.LOCK_UN)
+            except BlockingIOError:
+                print(f'{name} is running.')
+                raise SystemExit(0)
+            time.sleep(0.1)
+        raise SystemExit('The app did not stay running after launch.')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit(f'{name} is running. Quit it when ready before replacing its development bundle.')
+    executable = app / 'Contents/MacOS' / product
+    executable.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(root / '.build/release' / product, executable)
+    shutil.copy2(root / 'LICENSE', resources / 'LICENSE.txt')
+    info = {
+        'CFBundleExecutable': product, 'CFBundleIdentifier': identifier,
+        'CFBundleName': name, 'CFBundleDisplayName': name,
+        'CFBundleShortVersionString': version, 'CFBundleVersion': version,
+        'CFBundlePackageType': 'APPL',
+        'LSMinimumSystemVersion': '26.0', 'LSUIElement': True,
+        'NSPrincipalClass': 'NSApplication', 'NSHighResolutionCapable': True,
+        'LSApplicationCategoryType': 'public.app-category.productivity',
+        'NSHumanReadableCopyright': 'Copyright © 2026 ILO Applications S.L. Licensed under AGPL-3.0-or-later.',
+        'NSMicrophoneUsageDescription': 'Lean Memo records your microphone during meetings and notes you start, '
+                                        'and keeps the recording on this Mac.',
+        'NSAudioCaptureUsageDescription': 'Lean Memo records the audio of your calls so both sides are in the recording. '
+                                          'It stays on this Mac.',
+    }
+    icon = root / 'branding/approved/crt-family/lean-memo/LeanMemo.icns'
+    if icon.exists():
+        shutil.copy2(icon, resources / icon.name)
+        info['CFBundleIconFile'] = icon.name
+    try:
+        info['LeanMemoSourceRevision'] = subprocess.check_output(
+            ['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True, stderr=subprocess.DEVNULL).strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        info['LeanMemoSourceRevision'] = 'unknown'
+    with (app / 'Contents/Info.plist').open('wb') as output:
+        plistlib.dump(info, output)
+
+    # macOS binds microphone and audio-capture permissions to the signing identity, so a
+    # stable identity keeps granted permissions across rebuilds; ad-hoc builds ask again.
+    wanted = os.environ.get('CODESIGN_IDENTITY') or 'Developer ID Application: Matti Vilola (MM233FKU38)'
+    identities = subprocess.run(['security', 'find-identity', '-v', '-p', 'codesigning'],
+                                capture_output=True, text=True).stdout
+    if f'"{wanted}"' in identities:
+        identity = wanted
+    else:
+        identity = '-'
+        print(f'Signing identity "{wanted}" is not available; signing ad-hoc. macOS will ask for permissions again after each rebuild.')
+    subprocess.run(['codesign', '--force', '--sign', identity, '--options', 'runtime', '--timestamp=none',
+                    '--entitlements', str(root / 'script/LeanMemo.entitlements'), str(app)], check=True)
+    if subprocess.run(['codesign', '--verify', '--strict', str(app)]).returncode != 0:
+        raise SystemExit('Code signature verification failed.')
+print(app)
