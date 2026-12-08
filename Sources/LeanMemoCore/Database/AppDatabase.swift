@@ -7,7 +7,7 @@ import GRDB
 public final class AppDatabase: Sendable {
     public let writer: any DatabaseWriter
 
-    private init(writer: any DatabaseWriter) throws {
+    init(writer: any DatabaseWriter) throws {
         self.writer = writer
         try Self.migrator.migrate(writer)
     }
@@ -27,7 +27,7 @@ public final class AppDatabase: Sendable {
         return try AppDatabase(writer: DatabaseQueue(configuration: configuration))
     }
 
-    private static var migrator: DatabaseMigrator {
+    static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("v1") { db in
             try db.create(table: "session") { t in
@@ -57,6 +57,23 @@ public final class AppDatabase: Sendable {
                 t.column("pattern", .text).notNull()
                 t.uniqueKey(["kind", "pattern"])
             }
+        }
+        migrator.registerMigration("v2") { db in
+            try db.alter(table: "session") { t in
+                t.add(column: "transcriptStatus", .text).notNull().defaults(to: Session.TranscriptStatus.none.rawValue)
+                t.add(column: "transcriptLanguage", .text)
+                t.add(column: "transcriptModel", .text)
+            }
+            try db.create(table: "segment") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("sessionID", .integer).notNull().references("session", onDelete: .cascade)
+                t.column("track", .text).notNull()
+                t.column("startMs", .integer).notNull()
+                t.column("endMs", .integer).notNull()
+                t.column("text", .text).notNull()
+                t.column("language", .text)
+            }
+            try db.create(index: "segment_on_sessionID_startMs", on: "segment", columns: ["sessionID", "startMs"])
         }
         return migrator
     }

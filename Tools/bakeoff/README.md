@@ -6,11 +6,11 @@ The tool is open source (AGPL-3.0-or-later). Models, recordings, references and 
 
 ## Build
 
-whisper.cpp publishes no Swift package at the pinned version, so build its static XCFramework first (needs `cmake` and Xcode; takes a few minutes). The script builds whisper.cpp v1.9.6 with Metal into `Tools/bakeoff/.vendor/`.
+whisper.cpp publishes no Swift package at the pinned version, so its static XCFramework is built from source by `script/build_whisper.sh` at the repository root (needs `cmake` and full Xcode; takes a few minutes the first time). The script builds whisper.cpp v1.9.6 with Metal into `.vendor/` at the repository root, shared with the Lean Memo package, and does nothing when that build is current.
 
 ```
+script/build_whisper.sh
 cd Tools/bakeoff
-scripts/build-whisper.sh
 swift build -c release
 swift test
 ```
@@ -124,7 +124,7 @@ How the tool reads it:
 
 Parakeet weights are CC-BY-4.0 and require attribution (NVIDIA for Parakeet TDT 0.6B v3 and moondream for Parakeet Ultra) wherever they ship. The licences above are those stated on each model card; confirm them before shipping a model.
 
-Libraries, pinned in `Package.swift` and `scripts/build-whisper.sh`: whisper.cpp v1.9.6 (commit `96ec4d9823e9d0211944172da35f9f29134af990`), WhisperKit 1.1.1, FluidAudio 0.18.6, swift-argument-parser 1.8.2.
+Libraries, pinned in `Package.swift` and `script/build_whisper.sh`: whisper.cpp v1.9.6 (commit `96ec4d9823e9d0211944172da35f9f29134af990`), WhisperKit 1.1.1, FluidAudio 0.18.6, swift-argument-parser 1.8.2.
 
 ## Engine C
 

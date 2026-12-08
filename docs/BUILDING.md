@@ -27,3 +27,10 @@ rebuild.
 
 The running app holds a lock on its bundle. `make build` refuses to replace the
 bundle until you quit Lean Memo, so a recording is never interrupted by a build.
+
+## Speech recognition
+
+Transcription uses whisper.cpp, which is built from pinned source on your machine, so you need CMake
+(`brew install cmake`) and full Xcode. `script/build_whisper.sh` clones the pinned version into `.cache/whisper.cpp`
+and writes `.vendor/whisper.xcframework`; `make build`, `make run` and `make test` run it first. The first build
+takes a few minutes, later ones skip it. See [TRANSCRIPTION.md](TRANSCRIPTION.md).

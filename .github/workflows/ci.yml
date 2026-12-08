@@ -14,7 +14,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -23,6 +23,13 @@ jobs:
         run: |
           python3 -m py_compile script/*.py
           bash -n script/*.sh
+      - name: Cache whisper.cpp build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .vendor
+            .cache/whisper.cpp
+          key: whisper-${{ runner.os }}-${{ hashFiles('script/build_whisper.sh') }}
       - name: Test
         run: ./script/build_and_run.sh --test
       - name: Build app

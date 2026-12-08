@@ -18,6 +18,7 @@ export SWIFTPM_MODULECACHE_OVERRIDE="$ROOT_DIR/.cache/modules"
 SPM=(--cache-path "$ROOT_DIR/.cache/spm" --config-path "$ROOT_DIR/.cache/config" --security-path "$ROOT_DIR/.cache/security")
 # Restricted hosts may prohibit nesting SwiftPM's macOS sandbox. Opt out explicitly there.
 if [[ "${SWIFTPM_DISABLE_SANDBOX:-0}" == 1 ]]; then SPM+=(--disable-sandbox); fi
+script/build_whisper.sh
 swift package "${SPM[@]}" resolve
 if [[ "$MODE" == --test ]]; then swift test "${SPM[@]}" "$@"; exit; fi
 swift build "${SPM[@]}" -c release --product "$PRODUCT"

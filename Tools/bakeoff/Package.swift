@@ -4,8 +4,8 @@
 
 import PackageDescription
 
-// The whisper.cpp XCFramework is built locally by scripts/build-whisper.sh,
-// because whisper.cpp publishes no Swift package at the pinned version.
+// The whisper.cpp XCFramework is built from pinned source by script/build_whisper.sh
+// at the repository root, because whisper.cpp publishes no Swift package at the pinned version.
 let package = Package(
     name: "bakeoff",
     platforms: [.macOS(.v26)],
@@ -15,7 +15,7 @@ let package = Package(
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.6"),
     ],
     targets: [
-        .binaryTarget(name: "whisper", path: ".vendor/whisper.xcframework"),
+        .binaryTarget(name: "whisper", path: "../../.vendor/whisper.xcframework"),
         .target(
             name: "BakeoffCore",
             swiftSettings: [.swiftLanguageMode(.v6)]
