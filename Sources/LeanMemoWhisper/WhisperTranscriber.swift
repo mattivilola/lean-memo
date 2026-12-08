@@ -15,19 +15,28 @@ public enum WhisperError: Error, Equatable, Sendable {
 /// whisper.cpp with Metal. Greedy decoding, windows independent of each other, whisper.cpp's built-in voice
 /// activity detection on. The C context lives inside this actor and nowhere else.
 public actor WhisperTranscriber: Transcriber {
+    /// Owns the C context and frees it when the transcriber goes away.
+    private final class Context {
+        let pointer: OpaquePointer
+
+        init(_ pointer: OpaquePointer) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            whisper_free(pointer)
+        }
+    }
+
     public nonisolated let modelName: String
     private let modelURL: URL
     private let vadModelURL: URL
-    private var context: OpaquePointer?
+    private var context: Context?
 
     public init(modelURL: URL, vadModelURL: URL) {
         self.modelURL = modelURL
         self.vadModelURL = vadModelURL
         self.modelName = Self.name(of: modelURL)
-    }
-
-    isolated deinit {
-        if let context { whisper_free(context) }
     }
 
     public func prepare() throws {
@@ -43,12 +52,12 @@ public actor WhisperTranscriber: Transcriber {
         guard let context = whisper_init_from_file_with_params(modelURL.path, parameters) else {
             throw WhisperError.modelLoadFailed(path: modelURL.path)
         }
-        self.context = context
+        self.context = Context(context)
     }
 
     public func transcribe(samples16k: [Float], language: LanguageChoice, prompt: String?) throws -> Transcription {
         try prepare()
-        guard let context else { throw WhisperError.modelLoadFailed(path: modelURL.path) }
+        guard let context = context?.pointer else { throw WhisperError.modelLoadFailed(path: modelURL.path) }
         let code: String
         switch language {
         case .auto: code = "auto"
