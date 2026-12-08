@@ -196,12 +196,13 @@ private func withHarness(_ body: (Harness) async throws -> Void) async throws {
         }
     }
 
-    @Test func neverRecordAddsAnExclusionAndTheAppIsNotDetectedAgain() async throws {
+    @Test func neverRecordDisablesTheAppInTheSettingsAndItIsNotDetectedAgain() async throws {
         try await withHarness { h in
             h.detectCall()
             h.coordinator.send(.neverRecordApp)
+            #expect(h.settings.disabledMeetingAppIDs == ["zoom"])
             let excluded = try h.store.excludedAppIDs()
-            #expect(excluded == ["zoom"])
+            #expect(excluded.isEmpty)
             #expect(h.coordinator.liveMeeting == nil)
             h.coordinator.micClientsChanged([])
             h.coordinator.micClientsChanged([h.zoom])
@@ -210,6 +211,73 @@ private func withHarness(_ body: (Harness) async throws -> Void) async throws {
             await h.settle()
             #expect(h.recorder.calls.isEmpty)
         }
+    }
+
+    @Test func settingsChangedAppliesTheEnabledSetting() async throws {
+        try await withHarness { h in
+            h.settings.isEnabled = false
+            h.coordinator.settingsChanged()
+            #expect(h.coordinator.phase == .disabled)
+            h.settings.isEnabled = true
+            h.coordinator.settingsChanged()
+            #expect(h.coordinator.phase == .idle)
+            await h.settle()
+        }
+    }
+
+    @Test func settingsChangedAppliesAutoRecord() async throws {
+        try await withHarness { h in
+            h.settings.autoRecordMeetings = false
+            h.coordinator.settingsChanged()
+            h.detectCall()
+            #expect(h.coordinator.phase == .idle)
+            #expect(h.coordinator.liveMeeting?.appName == "Zoom")
+            h.coordinator.send(.recordLiveMeeting)
+            await h.settle()
+            #expect(h.recorder.calls == ["start"])
+            h.coordinator.send(.stop)
+            await h.settle()
+            h.settings.autoRecordMeetings = true
+            h.coordinator.settingsChanged()
+            h.coordinator.micClientsChanged([])
+            h.coordinator.micClientsChanged([h.zoom])
+            h.clock.set(10)
+            h.scheduler.fire(.detectorRecheck)
+            if case .countdown = h.coordinator.phase {} else { Issue.record("expected a countdown, got \(h.coordinator.phase)") }
+        }
+    }
+
+    @Test func disablingAnAppEndsItsDetection() async throws {
+        try await withHarness { h in
+            h.detectCall()
+            #expect(h.coordinator.liveMeeting?.appName == "Zoom")
+            h.settings.disabledMeetingAppIDs = ["zoom"]
+            h.coordinator.settingsChanged()
+            #expect(h.coordinator.liveMeeting == nil)
+            #expect(h.coordinator.phase == .idle)
+            #expect(h.coordinator.banner == nil)
+            h.settings.disabledMeetingAppIDs = []
+            h.coordinator.settingsChanged()
+            h.clock.set(10)
+            h.scheduler.fire(.detectorRecheck)
+            #expect(h.coordinator.liveMeeting?.appName == "Zoom")
+            await h.settle()
+        }
+    }
+
+    @Test func switchingTheLibraryRecoversFromUnavailableStorage() async throws {
+        let h = try Harness(storeAvailable: false)
+        defer { h.cleanUp() }
+        h.coordinator.start()
+        #expect(h.coordinator.attention.contains(.storageUnavailable))
+        h.coordinator.setStore(h.store)
+        #expect(!h.coordinator.attention.contains(.storageUnavailable))
+        h.coordinator.send(.startNote)
+        await h.settle()
+        #expect(h.recorder.calls == ["start"])
+        #expect(h.sessions().count == 1)
+        h.coordinator.send(.stop)
+        await h.settle()
     }
 
     @Test func microphoneDeniedLeavesNothingBehind() async throws {

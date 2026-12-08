@@ -27,6 +27,11 @@ public final class AppDatabase: Sendable {
         return try AppDatabase(writer: DatabaseQueue(configuration: configuration))
     }
 
+    /// Closes every connection, so the database files can be moved. The database must not be used afterwards.
+    public func close() throws {
+        try writer.close()
+    }
+
     private static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("v1") { db in

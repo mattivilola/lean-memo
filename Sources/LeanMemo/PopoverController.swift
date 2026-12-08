@@ -11,11 +11,20 @@ import SwiftUI
 @MainActor @Observable
 final class TodaySessions {
     private(set) var rows: [SessionRowState] = []
-    @ObservationIgnored private let store: SessionStore?
+    @ObservationIgnored private var store: SessionStore?
     @ObservationIgnored private var task: Task<Void, Never>?
 
     init(store: SessionStore?) {
         self.store = store
+    }
+
+    /// Follows the library; a running observation moves to the new store.
+    func setStore(_ store: SessionStore?) {
+        let isRunning = task != nil
+        stop()
+        self.store = store
+        rows = []
+        if isRunning { start() }
     }
 
     func start() {
@@ -43,7 +52,7 @@ final class TodaySessions {
 private struct PopoverHost: View {
     let coordinator: CaptureCoordinator
     let today: TodaySessions
-    let settings: AppSettings
+    let model: SettingsModel
     let meter: LiveMeter
     let actions: PopoverActions
     let artwork: BrandArtwork?
@@ -57,7 +66,7 @@ private struct PopoverHost: View {
         let status: PopoverState.Status
         switch coordinator.phase {
         case .disabled: status = .disabled
-        case .idle: status = .idle(autoRecord: settings.autoRecordMeetings)
+        case .idle: status = .idle(autoRecord: model.autoRecordMeetings)
         case .countdown(let meeting, _): status = .detected(app: meeting.appName)
         case .recording(let capture): status = .recording(app: capture.origin.appName, isMicrophoneMuted: capture.isMicMuted)
         case .paused: status = .paused
@@ -66,7 +75,7 @@ private struct PopoverHost: View {
         if case .idle = coordinator.phase { liveCall = coordinator.liveMeeting?.appName }
         return PopoverState(
             status: status, liveCall: liveCall, attention: AttentionItem.allCases.filter(coordinator.attention.contains),
-            sessions: today.rows)
+            sessions: today.rows, shortcuts: model.popoverShortcuts)
     }
 }
 
@@ -85,16 +94,20 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     private let today: TodaySessions
     private let meterDriver: MeterDriver
 
-    init(coordinator: CaptureCoordinator, store: SessionStore?, settings: AppSettings, meterDriver: MeterDriver, artwork: BrandArtwork?, actions: PopoverActions) {
+    init(coordinator: CaptureCoordinator, store: SessionStore?, model: SettingsModel, meterDriver: MeterDriver, artwork: BrandArtwork?, actions: PopoverActions) {
         today = TodaySessions(store: store)
         self.meterDriver = meterDriver
         super.init()
         let host = NSHostingController(
-            rootView: PopoverHost(coordinator: coordinator, today: today, settings: settings, meter: meterDriver.meter, actions: actions, artwork: artwork))
+            rootView: PopoverHost(coordinator: coordinator, today: today, model: model, meter: meterDriver.meter, actions: actions, artwork: artwork))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         popover.behavior = .transient
         popover.delegate = self
+    }
+
+    func setStore(_ store: SessionStore?) {
+        today.setStore(store)
     }
 
     func toggle(relativeTo button: NSStatusBarButton) {

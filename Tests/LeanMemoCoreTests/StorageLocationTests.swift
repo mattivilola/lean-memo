@@ -5,6 +5,28 @@ import Foundation
 import Testing
 @testable import LeanMemoCore
 
+/// Fails the move of one named item, as a full disk or a revoked permission would.
+private final class FailingMoveFileManager: FileManager {
+    struct MoveError: Error {}
+
+    let failing: Set<String>
+    /// Items that cannot be moved back out of the destination.
+    var failingRollback: Set<String> = []
+
+    init(failing: Set<String>) {
+        self.failing = failing
+        super.init()
+    }
+
+    override func moveItem(at source: URL, to destination: URL) throws {
+        let movesBack = source.deletingLastPathComponent().lastPathComponent == "new"
+        if movesBack ? failingRollback.contains(source.lastPathComponent) : failing.contains(source.lastPathComponent) {
+            throw MoveError()
+        }
+        try super.moveItem(at: source, to: destination)
+    }
+}
+
 @Suite struct StorageLocationTests {
     private let fileManager = FileManager.default
 
@@ -182,6 +204,43 @@ import Testing
             }
             #expect(fileManager.fileExists(atPath: source.databaseURL.path))
             #expect(fileManager.fileExists(atPath: source.sessionsDirectory.path))
+        }
+    }
+
+    @Test func aMoveThatStopsHalfwayPutsEverythingBack() throws {
+        try withTemporaryDirectory { base in
+            let source = try makeSource(in: base)
+            let destination = StorageLocation(root: base.appending(path: "new", directoryHint: .isDirectory))
+            let failing = FailingMoveFileManager(failing: ["Sessions"])
+            do {
+                try StorageLocation.moveContents(from: source, to: destination, fileManager: failing)
+                Issue.record("expected a failure")
+            } catch let StorageError.moveFailed(item, stranded, _) {
+                #expect(item == "Sessions")
+                #expect(stranded.isEmpty)
+            }
+            for suffix in ["", "-wal", "-shm"] {
+                #expect(try Data(contentsOf: source.root.appending(path: "Lean Memo.sqlite\(suffix)")) == Data("db\(suffix)".utf8))
+            }
+            #expect(try Data(contentsOf: source.sessionsDirectory.appending(path: "2026-12/a/audio.m4a")) == Data("audio".utf8))
+            #expect(try fileManager.contentsOfDirectory(atPath: destination.root.path).isEmpty)
+        }
+    }
+
+    @Test func aMoveThatCannotBeUndoneNamesWhatIsLeftBehind() throws {
+        try withTemporaryDirectory { base in
+            let source = try makeSource(in: base)
+            let destination = StorageLocation(root: base.appending(path: "new", directoryHint: .isDirectory))
+            let failing = FailingMoveFileManager(failing: ["Sessions"])
+            failing.failingRollback = ["Lean Memo.sqlite-shm"]
+            do {
+                try StorageLocation.moveContents(from: source, to: destination, fileManager: failing)
+                Issue.record("expected a failure")
+            } catch let StorageError.moveFailed(item, stranded, _) {
+                #expect(item == "Sessions")
+                #expect(stranded == ["Lean Memo.sqlite-shm"])
+            }
+            #expect(fileManager.fileExists(atPath: destination.root.appending(path: "Lean Memo.sqlite-shm").path))
         }
     }
 }

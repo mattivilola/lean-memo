@@ -9,15 +9,17 @@ import LeanMemoUI
 @MainActor
 final class AppCommands {
     private let coordinator: CaptureCoordinator
-    private let store: SessionStore?
+    private let library: Library
     private let settings: AppSettings
-    private let storageRoot: URL
+    private let presentSettings: (SettingsPane?) -> Void
 
-    init(coordinator: CaptureCoordinator, store: SessionStore?, settings: AppSettings, storageRoot: URL) {
+    private var store: SessionStore? { library.store }
+
+    init(coordinator: CaptureCoordinator, library: Library, settings: AppSettings, presentSettings: @escaping (SettingsPane?) -> Void) {
         self.coordinator = coordinator
-        self.store = store
+        self.library = library
         self.settings = settings
-        self.storageRoot = storageRoot
+        self.presentSettings = presentSettings
     }
 
     func startNote() { coordinator.send(.startNote) }
@@ -29,12 +31,24 @@ final class AppCommands {
     func quit() { NSApp.terminate(nil) }
 
     func openRecordingsFolder() {
-        NSWorkspace.shared.open(storageRoot)
+        NSWorkspace.shared.open(library.storage.root)
     }
 
-    func showAbout() {
-        NSApp.activate()
-        NSApp.orderFrontStandardAboutPanel(nil)
+    func showSettings(_ pane: SettingsPane? = nil) { presentSettings(pane) }
+    func showAbout() { showSettings(.about) }
+
+    /// A shortcut does what the matching button does, and nothing in a state where the button would not apply.
+    func perform(_ action: HotkeyAction) {
+        let phase = coordinator.phase
+        switch (action, phase) {
+        case (.toggleNote, .idle): startNote()
+        case (.toggleNote, .recording), (.toggleNote, .paused): stop()
+        case (.pause, .recording): pause()
+        case (.pause, .paused): resume()
+        case (.muteMic, .recording): toggleMicrophoneMute()
+        default: return
+        }
+        AppLog.app.info("shortcut \(action.rawValue, privacy: .public)")
     }
 
     func openPrivacySettings(for item: AttentionItem) {
@@ -88,8 +102,8 @@ final class AppCommands {
             quit: { [self] in quit() },
             openRecordingsFolder: { [self] in openRecordingsFolder() },
             openPrivacySettings: { [self] in openPrivacySettings(for: $0) },
-            // The Settings window arrives with part 2; its storage section opens from here.
-            showFolderSetting: {},
+            showSettings: { [self] in showSettings() },
+            showFolderSetting: { [self] in showSettings(.recording) },
             dismiss: { [coordinator] in coordinator.dismiss($0) },
             showInFinder: { [self] in showInFinder(sessionID: $0) },
             rename: { [self] in rename(sessionID: $0, to: $1) },

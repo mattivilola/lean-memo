@@ -13,6 +13,13 @@ make run     # build, then open the app
 make test    # run the unit tests
 ```
 
+## App icon
+
+The build compiles the layered icon `branding/approved/crt-family/lean-memo/LeanMemo.icon` with `xcrun actool`
+into `Contents/Resources/Assets.car` and sets `CFBundleIconName`, which is how macOS 26 draws it. The `.icns`
+file stays in the bundle as the fallback. Without a full Xcode installation `actool` is missing; the build then
+prints one line saying so and ships the `.icns` icon only.
+
 ## Signing
 
 The build signs the app with the identity named in `CODESIGN_IDENTITY`. If that

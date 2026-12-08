@@ -52,6 +52,17 @@ private struct BannerHost: View {
     }
 }
 
+private struct NoticeHost: View {
+    let state: LaunchNoticeState
+    let dismiss: () -> Void
+    let artwork: BrandArtwork?
+
+    var body: some View {
+        LaunchNoticeView(state: state, dismiss: dismiss)
+            .environment(\.brandArtwork, artwork)
+    }
+}
+
 private struct IndicatorHost: View {
     let coordinator: CaptureCoordinator
     let meter: LiveMeter
@@ -72,16 +83,22 @@ private struct IndicatorHost: View {
     }
 }
 
-/// The detection panel and the recording indicator panel, stacked at the top right below the menu bar.
+/// The detection panel, the recording indicator panel and the launch notice. The first two are stacked at the top right below the menu bar.
 @MainActor
 final class OverlayController {
     private static let margin: CGFloat = 12
     private static let startedBannerDuration: Duration = .seconds(6)
+    private static let noticeDelay: Duration = .milliseconds(400)
+    private static let noticeDuration: Duration = .milliseconds(2500)
+    private static let noticeGap: CGFloat = 8
 
     private let coordinator: CaptureCoordinator
     private let settings: AppSettings
     private let meterDriver: MeterDriver
     private let isStatusItemOnScreen: () -> Bool
+    private let artwork: BrandArtwork?
+    private var noticePanel: FloatingPanel?
+    private var noticeTask: Task<Void, Never>?
     private let bannerPanel: FloatingPanel
     private let indicatorPanel: FloatingPanel
     private var autoHideTask: Task<Void, Never>?
@@ -96,6 +113,7 @@ final class OverlayController {
         self.settings = settings
         self.meterDriver = meterDriver
         self.isStatusItemOnScreen = isStatusItemOnScreen
+        self.artwork = artwork
         bannerPanel = FloatingPanel(rootView: BannerHost(coordinator: coordinator, actions: commands.bannerActions, artwork: artwork))
         indicatorPanel = FloatingPanel(
             rootView: IndicatorHost(coordinator: coordinator, meter: meterDriver.meter, actions: commands.indicatorActions, artwork: artwork))
@@ -121,6 +139,12 @@ final class OverlayController {
         layout()
     }
 
+    /// Only the indicator depends on the settings; the banner's own timers are left alone.
+    func settingsChanged() {
+        updateIndicator()
+        layout()
+    }
+
     private func updateBanner() {
         autoHideTask?.cancel()
         autoHideTask = nil
@@ -128,6 +152,7 @@ final class OverlayController {
             hide(bannerPanel)
             return
         }
+        hideNotice(animated: false)
         show(bannerPanel)
         if case .recordingStarted = banner {
             autoHideTask = Task { [coordinator] in
@@ -152,6 +177,58 @@ final class OverlayController {
         }
         meterDriver.setVisible(isShown, for: .indicator)
         if isShown { show(indicatorPanel) } else { hide(indicatorPanel) }
+    }
+
+    // MARK: Launch notice
+
+    /// Shows the notice once, shortly after launch. `statusItemFrame` is the status item's frame on screen.
+    func showLaunchNotice(isEnabled: Bool, statusItemFrame: @escaping () -> NSRect?) {
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.noticeDelay)
+            guard !Task.isCancelled, let self, coordinator.banner == nil else { return }
+            presentNotice(isEnabled: isEnabled, iconFrame: isStatusItemOnScreen() ? statusItemFrame() : nil)
+            try? await Task.sleep(for: Self.noticeDuration)
+            guard !Task.isCancelled else { return }
+            hideNotice(animated: true)
+        }
+    }
+
+    private func presentNotice(isEnabled: Bool, iconFrame: NSRect?) {
+        let width = LaunchNoticeView.surfaceWidth
+        let inset = ScreenSurface.margin
+        let screen = (iconFrame.flatMap { frame in NSScreen.screens.first { $0.frame.intersects(frame) } } ?? NSScreen.screens.first)
+        guard let screen else { return }
+        var state = LaunchNoticeState(isEnabled: isEnabled, showsPointer: iconFrame != nil)
+        var surfaceLeft = screen.visibleFrame.maxX - Self.margin - width
+        var top = screen.visibleFrame.maxY - Self.margin
+        if let iconFrame {
+            let bounds = screen.frame
+            surfaceLeft = min(max(iconFrame.midX - width / 2, bounds.minX + Self.margin), bounds.maxX - Self.margin - width)
+            state.pointerOffset = iconFrame.midX - (surfaceLeft + width / 2)
+            top = iconFrame.minY - Self.noticeGap
+        }
+        let panel = FloatingPanel(rootView: NoticeHost(state: state, dismiss: { [weak self] in self?.hideNotice(animated: true) }, artwork: artwork))
+        guard let size = panel.contentViewController?.view.fittingSize else { return }
+        panel.setFrame(NSRect(x: surfaceLeft - inset, y: top + inset - size.height, width: size.width, height: size.height), display: false)
+        noticePanel = panel
+        panel.orderFrontRegardless()
+    }
+
+    private func hideNotice(animated: Bool) {
+        noticeTask?.cancel()
+        noticeTask = nil
+        guard let panel = noticePanel else { return }
+        noticePanel = nil
+        guard animated else {
+            panel.orderOut(nil)
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.25
+            panel.animator().alphaValue = 0
+        } completionHandler: {
+            MainActor.assumeIsolated { panel.orderOut(nil) }
+        }
     }
 
     // MARK: Showing and placing

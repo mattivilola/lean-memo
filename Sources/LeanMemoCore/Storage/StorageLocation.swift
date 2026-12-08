@@ -80,6 +80,8 @@ public struct StorageLocation: Sendable, Equatable {
     }
 
     /// Moves the database files and the Sessions folder to an empty or new root. The database must be closed.
+    /// If a move fails, everything already moved goes back, so the source stays complete. `moveFailed` lists
+    /// only the items that could not be moved back and are left at the destination.
     public static func moveContents(from source: StorageLocation, to destination: StorageLocation, fileManager: FileManager) throws {
         let sourcePath = source.root.resolvingSymlinksInPath().path
         let destinationPath = destination.root.resolvingSymlinksInPath().path
@@ -95,7 +97,17 @@ public struct StorageLocation: Sendable, Equatable {
                 try fileManager.moveItem(at: source.root.appending(path: item), to: destination.root.appending(path: item))
                 moved.append(item)
             } catch {
-                throw StorageError.moveFailed(item: item, alreadyMoved: moved, reason: error.localizedDescription)
+                // A move across volumes copies first, so a failed one can leave a partial copy of this item.
+                try? fileManager.removeItem(at: destination.root.appending(path: item))
+                var stranded: [String] = []
+                for movedItem in moved.reversed() {
+                    do {
+                        try fileManager.moveItem(at: destination.root.appending(path: movedItem), to: source.root.appending(path: movedItem))
+                    } catch {
+                        stranded.append(movedItem)
+                    }
+                }
+                throw StorageError.moveFailed(item: item, alreadyMoved: stranded.reversed(), reason: error.localizedDescription)
             }
         }
     }

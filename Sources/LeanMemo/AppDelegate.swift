@@ -11,6 +11,12 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()
     private var coordinator: CaptureCoordinator?
+    private var library: Library?
+    private var hotkeys: GlobalHotKeys?
+    private var settingsModel: SettingsModel?
+    private var settingsWindow: SettingsWindowController?
+    private var brandArtwork: BrandArtwork?
+    private var settingsObserver: (any NSObjectProtocol)?
     private var processMonitor: AudioProcessMonitor?
     private var statusItemController: StatusItemController?
     private var popoverController: PopoverController?
@@ -40,8 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func compose() {
-        let storage = StorageLocation(root: settings.storageRootPath.map { URL(filePath: $0, directoryHint: .isDirectory) } ?? StorageLocation.defaultRoot)
-        let store = openStore(at: storage)
+        let root = settings.storageRootPath.map { URL(filePath: $0, directoryHint: .isDirectory) } ?? StorageLocation.defaultRoot
+        let library = Library(root: root)
+        library.open(at: root)
         let recorder = RecorderAdapter { [weak self] event in
             switch event {
             case .failed: self?.coordinator?.recorderFailed()
@@ -49,17 +56,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         let coordinator = CaptureCoordinator(
-            store: store, settings: settings, recorder: recorder, scheduler: TimerScheduler(), now: { .now }, calendar: .current,
+            store: library.store, settings: settings, recorder: recorder, scheduler: TimerScheduler(), now: { .now }, calendar: .current,
             ownBundleID: AppIdentity.bundleIdentifier, noteTitle: L10n.string("note.title"), freeSpace: Self.freeSpace)
         self.coordinator = coordinator
 
-        let commands = AppCommands(coordinator: coordinator, store: store, settings: settings, storageRoot: storage.root)
+        let commands = AppCommands(coordinator: coordinator, library: library, settings: settings) { [weak self] in self?.showSettings($0) }
+        let hotkeys = GlobalHotKeys()
+        hotkeys.onAction = { [commands] in commands.perform($0) }
+        let folderChange = FolderChange(
+            library: library, settings: settings, prompts: FolderAlerts(), isCaptureIdle: { [unowned coordinator] in !coordinator.phase.isCapturing },
+            settle: { [unowned coordinator] in await coordinator.idle() })
+        let model = SettingsModel(
+            settings: settings, coordinator: coordinator, library: library, commands: commands, hotkeys: hotkeys,
+            openAtLogin: OpenAtLogin(item: SystemLoginItem()), folderChange: folderChange)
         let meterDriver = MeterDriver(recorder: recorder)
         let artwork = MenuBarArtwork.image(named: "idle", isTemplate: true).map {
             BrandArtwork(appIcon: Image(nsImage: NSApp.applicationIconImage), symbol: Image(nsImage: $0))
         }
+        self.library = library
+        self.hotkeys = hotkeys
+        settingsModel = model
+        brandArtwork = artwork
         let popover = PopoverController(
-            coordinator: coordinator, store: store, settings: settings, meterDriver: meterDriver, artwork: artwork,
+            coordinator: coordinator, store: library.store, model: model, meterDriver: meterDriver, artwork: artwork,
             actions: commands.popoverActions)
         let statusItem = StatusItemController(coordinator: coordinator, commands: commands) { popover.toggle(relativeTo: $0) }
         let overlay = OverlayController(
@@ -69,23 +88,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popoverController = popover
         statusItemController = statusItem
         overlayController = overlay
+        library.onChange = { [weak coordinator, weak popover] store in
+            coordinator?.setStore(store)
+            popover?.setStore(store)
+        }
+        settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: UserDefaults.standard, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.settingsDidChange() }
+        }
 
         let monitor = AudioProcessMonitor { [weak coordinator] clients in coordinator?.micClientsChanged(clients) }
         processMonitor = monitor
         coordinator.start()
         monitor.start()
+        model.settingsChanged()
         scheduleRetention(coordinator)
         installTerminationSignal()
+        overlay.showLaunchNotice(isEnabled: settings.isEnabled) { [weak statusItem] in statusItem?.frameOnScreen }
     }
 
-    private func openStore(at storage: StorageLocation) -> SessionStore? {
-        do {
-            try FileManager.default.createDirectory(at: storage.root, withIntermediateDirectories: true)
-            return SessionStore(database: try AppDatabase(url: storage.databaseURL), storage: storage)
-        } catch {
-            AppLog.app.error("could not open the storage location: \(String(describing: error), privacy: .public)")
-            return nil
-        }
+    /// The one reaction to a change of any setting.
+    private func settingsDidChange() {
+        coordinator?.settingsChanged()
+        overlayController?.settingsChanged()
+        settingsModel?.settingsChanged()
+    }
+
+    private func showSettings(_ pane: SettingsPane?) {
+        guard let settingsModel else { return }
+        let controller = settingsWindow ?? SettingsWindowController(model: settingsModel, artwork: brandArtwork)
+        settingsWindow = controller
+        controller.show(pane)
     }
 
     private static func freeSpace(at url: URL) -> Int64? {

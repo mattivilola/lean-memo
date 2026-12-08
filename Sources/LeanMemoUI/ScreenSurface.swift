@@ -8,13 +8,12 @@ public enum ScreenSurface {
     public static let margin: CGFloat = 28
 }
 
-private struct ScreenSurfaceModifier: ViewModifier {
-    let cornerRadius: CGFloat
+private struct ScreenSurfaceModifier<S: InsettableShape>: ViewModifier {
+    let shape: S
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let highContrast = contrast == .increased
         content
             .environment(\.colorScheme, .dark)
@@ -32,7 +31,7 @@ private struct ScreenSurfaceModifier: ViewModifier {
                         .opacity(reduceTransparency ? 1 : 0.94)
                         shape.fill(
                             RadialGradient(
-                                colors: [BrandColor.Screen.accent.opacity(0.10), .clear], center: .topLeading, startRadius: 0,
+                                colors: [BrandColor.Screen.accent.opacity(0.10), BrandColor.Screen.accent.opacity(0)], center: .topLeading, startRadius: 0,
                                 endRadius: 140))
                     }
                     .compositingGroup()
@@ -57,7 +56,11 @@ private struct ScreenSurfaceModifier: ViewModifier {
 extension View {
     /// The dark, softly lit surface shared by the floating panels.
     func screenSurface(cornerRadius: CGFloat) -> some View {
-        modifier(ScreenSurfaceModifier(cornerRadius: cornerRadius))
+        screenSurface(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+    }
+
+    func screenSurface(_ shape: some InsettableShape) -> some View {
+        modifier(ScreenSurfaceModifier(shape: shape))
     }
 }
 

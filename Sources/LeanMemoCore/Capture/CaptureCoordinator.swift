@@ -52,7 +52,7 @@ public final class CaptureCoordinator {
         var generation: Int
     }
 
-    private let store: SessionStore?
+    private var store: SessionStore?
     private let settings: AppSettings
     private let recorder: any CaptureRecording
     private let scheduler: any CaptureScheduling
@@ -103,22 +103,19 @@ public final class CaptureCoordinator {
 
     /// Call once at launch.
     public func start() {
-        guard let store else {
-            attention.insert(.storageUnavailable)
-            return
-        }
-        do {
-            let recovered = try store.markInterruptedSessions(endedAt: now())
-            if !recovered.isEmpty { AppLog.app.info("marked \(recovered.count, privacy: .public) unfinished recordings as interrupted") }
-        } catch {
-            AppLog.app.error("crash recovery failed: \(String(describing: error), privacy: .public)")
-        }
-        runRetention()
+        libraryChanged()
         settingsChanged()
     }
 
+    /// Switches to another library, or to none when the storage location is unavailable. Call it only while no
+    /// recording is running; the app closes the previous library after this returns.
+    public func setStore(_ store: SessionStore?) {
+        self.store = store
+        libraryChanged()
+    }
+
     public func send(_ event: CaptureEvent) {
-        if case .setEnabled(let enabled) = event { settings.isEnabled = enabled }
+        if case .setEnabled(let enabled) = event, settings.isEnabled != enabled { settings.isEnabled = enabled }
         apply(machine.handle(event, autoRecord: settings.autoRecordMeetings, now: now()))
     }
 
@@ -140,8 +137,11 @@ public final class CaptureCoordinator {
         }
     }
 
+    /// Re-reads the settings the coordinator depends on: whether Lean Memo is on and which apps are ignored.
     public func settingsChanged() {
-        send(.setEnabled(settings.isEnabled))
+        if settings.isEnabled != (phase != .disabled) {
+            send(.setEnabled(settings.isEnabled))
+        }
         evaluateDetector()
     }
 
@@ -151,6 +151,21 @@ public final class CaptureCoordinator {
 
     public func bannerDismissed() {
         if case .recordingStarted = banner { banner = nil }
+    }
+
+    private func libraryChanged() {
+        guard let store else {
+            attention.insert(.storageUnavailable)
+            return
+        }
+        attention.remove(.storageUnavailable)
+        do {
+            let recovered = try store.markInterruptedSessions(endedAt: now())
+            if !recovered.isEmpty { AppLog.app.info("marked \(recovered.count, privacy: .public) unfinished recordings as interrupted") }
+        } catch {
+            AppLog.app.error("crash recovery failed: \(String(describing: error), privacy: .public)")
+        }
+        runRetention()
     }
 
     public func runRetention() {
@@ -179,8 +194,7 @@ public final class CaptureCoordinator {
     // MARK: Detector
 
     private func evaluateDetector() {
-        let ignored = ((try? store?.excludedAppIDs()) ?? []).union(settings.disabledMeetingAppIDs)
-        apply(detector.update(micClients: micClients, ownBundleID: ownBundleID, ignoredAppIDs: ignored, now: now()))
+        apply(detector.update(micClients: micClients, ownBundleID: ownBundleID, ignoredAppIDs: settings.disabledMeetingAppIDs, now: now()))
     }
 
     private func recheckDetector() {
@@ -226,12 +240,8 @@ public final class CaptureCoordinator {
             case .cancel(let timer):
                 scheduler.cancel(timer.id)
             case .excludeApp(let appID):
-                do {
-                    try store?.addAppExclusion(appID)
-                    reevaluateDetector = true
-                } catch {
-                    AppLog.app.error("could not save the app exclusion: \(String(describing: error), privacy: .public)")
-                }
+                settings.disabledMeetingAppIDs.insert(appID)
+                reevaluateDetector = true
             case .startRecording(let origin, let startedAt):
                 generation += 1
                 let current = generation

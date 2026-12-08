@@ -44,6 +44,9 @@ final class StatusItemController: NSObject {
         frameTimer?.invalidate()
     }
 
+    /// The item's frame in screen coordinates.
+    var frameOnScreen: NSRect? { statusItem.button?.window?.frame }
+
     /// True while the item is shown in a menu bar; false when it is removed or hidden, for example behind the notch.
     var isOnScreen: Bool {
         guard statusItem.isVisible, let window = statusItem.button?.window else { return false }
@@ -201,14 +204,15 @@ final class StatusItemController: NSObject {
         }
         menu.addItem(.separator())
         add(L10n.string("footer.openFolder"), enabled: true, to: menu) { [commands] in commands.openRecordingsFolder() }
+        add(L10n.string("menu.settings"), enabled: true, to: menu, keyEquivalent: ",") { [commands] in commands.showSettings() }
         add(L10n.string("menu.about"), enabled: true, to: menu) { [commands] in commands.showAbout() }
         menu.addItem(.separator())
         add(L10n.string("footer.quit"), enabled: true, to: menu) { [commands] in commands.quit() }
         return menu
     }
 
-    private func add(_ title: String, enabled: Bool, to menu: NSMenu, handler: @escaping @MainActor () -> Void) {
-        let item = ClosureMenuItem(title: title, handler: handler)
+    private func add(_ title: String, enabled: Bool, to menu: NSMenu, keyEquivalent: String = "", handler: @escaping @MainActor () -> Void) {
+        let item = ClosureMenuItem(title: title, keyEquivalent: keyEquivalent, handler: handler)
         item.isEnabled = enabled
         menu.addItem(item)
     }
@@ -218,9 +222,9 @@ final class StatusItemController: NSObject {
 private final class ClosureMenuItem: NSMenuItem {
     private let handler: @MainActor () -> Void
 
-    init(title: String, handler: @escaping @MainActor () -> Void) {
+    init(title: String, keyEquivalent: String, handler: @escaping @MainActor () -> Void) {
         self.handler = handler
-        super.init(title: title, action: #selector(run), keyEquivalent: "")
+        super.init(title: title, action: #selector(run), keyEquivalent: keyEquivalent)
         target = self
     }
 

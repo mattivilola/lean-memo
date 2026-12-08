@@ -21,6 +21,7 @@ let package = Package(
         .executableTarget(name: "LeanMemo", dependencies: ["LeanMemoCore", "LeanMemoCapture", "LeanMemoUI"]),
         .testTarget(name: "LeanMemoCoreTests", dependencies: ["LeanMemoCore"]),
         .testTarget(name: "LeanMemoCaptureTests", dependencies: ["LeanMemoCapture", "LeanMemoCore"]),
+        .testTarget(name: "LeanMemoAppTests", dependencies: ["LeanMemo", "LeanMemoCore", "LeanMemoUI"]),
         .testTarget(name: "LeanMemoUITests", dependencies: ["LeanMemoUI", "LeanMemoCore"])
     ],
     swiftLanguageModes: [.v6]

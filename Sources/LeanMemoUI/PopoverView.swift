@@ -34,7 +34,7 @@ public struct PopoverView: View {
             }
             .padding(16)
             .background(alignment: .top) {
-                LinearGradient(colors: [BrandColor.accent.opacity(0.10), .clear], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [BrandColor.accent.opacity(0.10), BrandColor.accent.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: 120)
                     .accessibilityHidden(true)
             }
@@ -125,6 +125,9 @@ public struct PopoverView: View {
             .buttonStyle(.borderless)
             Spacer()
             Menu {
+                Button(t("menu.settings"), action: actions.showSettings)
+                    .keyboardShortcut(",")
+                Divider()
                 if case .disabled = state.status {
                     Button(t("footer.turnOn"), action: actions.turnOn)
                 } else {
@@ -352,6 +355,7 @@ private struct TodayList: View {
                 .frame(height: min(contentHeight, Self.maximumHeight))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 10)
         .padding(.bottom, 6)
     }

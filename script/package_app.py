@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 root = Path(__file__).resolve().parents[1]
@@ -45,6 +46,7 @@ with lock_path.open('rb') as lock:
     executable.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(root / '.build/release' / product, executable)
     shutil.copy2(root / 'LICENSE', resources / 'LICENSE.txt')
+    shutil.copy2(root / 'Acknowledgements.md', resources / 'Acknowledgements.md')
 
     def replace_tree(source, destination):
         if not source.is_dir():
@@ -88,6 +90,26 @@ with lock_path.open('rb') as lock:
     if icon.exists():
         shutil.copy2(icon, resources / icon.name)
         info['CFBundleIconFile'] = icon.name
+    # macOS 26 draws the layered icon from the compiled catalogue; the .icns above stays as the fallback.
+    layered_icon = root / 'branding/approved/crt-family/lean-memo/LeanMemo.icon'
+    catalogue = resources / 'Assets.car'
+    catalogue.unlink(missing_ok=True)
+    if subprocess.run(['xcrun', '--find', 'actool'], capture_output=True).returncode != 0:
+        print('actool is not available (it comes with Xcode); the app gets the .icns icon only.')
+    else:
+        with tempfile.TemporaryDirectory() as compiled:
+            result = subprocess.run(
+                ['xcrun', 'actool', str(layered_icon), '--compile', compiled, '--output-format', 'human-readable-text',
+                 '--notices', '--warnings', '--errors', '--app-icon', layered_icon.stem, '--include-all-app-icons',
+                 '--enable-on-demand-resources', 'NO', '--development-region', 'en', '--target-device', 'mac',
+                 '--minimum-deployment-target', '26.0', '--platform', 'macosx',
+                 '--output-partial-info-plist', str(Path(compiled) / 'partial.plist')],
+                capture_output=True, text=True)
+            if result.returncode == 0 and (Path(compiled) / 'Assets.car').exists():
+                shutil.copy2(Path(compiled) / 'Assets.car', catalogue)
+                info['CFBundleIconName'] = layered_icon.stem
+            else:
+                print('actool could not compile the layered icon; the app gets the .icns icon only.')
     try:
         info['LeanMemoSourceRevision'] = subprocess.check_output(
             ['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True, stderr=subprocess.DEVNULL).strip()

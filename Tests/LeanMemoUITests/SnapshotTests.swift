@@ -13,7 +13,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
 @Suite(.enabled(if: snapshotDirectory != nil)) struct SnapshotTests {
     private let noActions = PopoverActions(
         startNote: {}, recordLiveCall: {}, stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, turnOn: {}, turnOff: {},
-        quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showFolderSetting: {}, dismiss: { _ in },
+        quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {}, dismiss: { _ in },
         showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in })
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
@@ -28,13 +28,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         SessionRowState(id: 2, title: "Note", startedAt: Date(timeIntervalSince1970: 1_796_731_200 + 3_600), duration: 305, isInterrupted: true),
         SessionRowState(id: 1, title: "Microsoft Teams", startedAt: Date(timeIntervalSince1970: 1_796_731_200), duration: 1_520),
     ]
-    private let artwork: BrandArtwork? = {
-        let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        guard let icon = NSImage(contentsOf: root.appending(path: "branding/approved/crt-family/lean-memo/icon-256.png")),
-            let glyph = NSImage(contentsOf: root.appending(path: "branding/approved/menubar/idle.pdf"))
-        else { return nil }
-        return BrandArtwork(appIcon: Image(nsImage: icon), symbol: Image(nsImage: glyph))
-    }()
+    private let artwork = testArtwork
     private let meter = LiveMeter(elapsed: 754, microphoneLevel: 0.35, systemLevel: 0.08)
 
     private func popoverCases() -> [(name: String, state: PopoverState)] {
@@ -102,6 +96,73 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         }
     }
 
+    @Test func renderLaunchNotice() throws {
+        for (name, state) in [
+            ("launch-notice", LaunchNoticeState(isEnabled: true, showsPointer: true, pointerOffset: 60)),
+            ("launch-notice-off", LaunchNoticeState(isEnabled: false, showsPointer: true, pointerOffset: -40)),
+            ("launch-notice-no-pointer", LaunchNoticeState(isEnabled: true, showsPointer: false)),
+        ] {
+            for language in ["en", "fi", "es"] {
+                for backdrop in Backdrop.allCases {
+                    try render(
+                        LaunchNoticeView(state: state, dismiss: {}, animatesAppearance: false), as: name, scheme: .dark, language: language,
+                        backdrop: backdrop)
+                }
+            }
+        }
+    }
+
+    private let genericIcon = NSWorkspace.shared.icon(for: .applicationBundle)
+
+    private func settingsCases() -> [(name: String, languages: [String], view: AnyView)] {
+        let login = OpenAtLoginState(isOn: false)
+        let general = GeneralPaneActions(
+            setEnabled: { _ in }, setOpenAtLogin: { _ in }, setRecordingPill: { _ in }, openLoginItemsSettings: {}, appeared: {})
+        let apps = MeetingCatalogSample.apps.enumerated().map { index, name in
+            MeetingAppState(id: name, name: name, icon: genericIcon, isEnabled: index != 2 && index != 8)
+        }
+        let recordingActions = RecordingPaneActions(
+            changeFolder: {}, showFolderInFinder: {}, setRetention: { _ in }, setConsentLanguage: { _ in }, setCustomConsentLine: { _ in },
+            copyConsentLine: {})
+        func recording(cloud: Bool, moving: Bool = false) -> RecordingPaneState {
+            RecordingPaneState(
+                folderPath: "/Users/anna/Library/Application Support/Lean Memo", isCloudSynced: cloud, canChangeFolder: !moving, isMoving: moving,
+                retention: .days90, consentLanguage: .english, customConsentLine: "", effectiveConsentLine: ConsentLine.text(for: .english))
+        }
+        let shortcutActions = ShortcutsPaneActions(setHotkey: { _, _ in nil }, setRecording: { _ in }, restoreDefaults: {})
+        var customized = Hotkey.defaults
+        customized[.pause] = Hotkey(keyCode: 49, modifiers: [.control, .option, .command])
+        return [
+            ("general", ["en", "fi", "es"], AnyView(GeneralPane(
+                state: GeneralPaneState(isEnabled: true, openAtLogin: login, recordingPill: .automatic), actions: general))),
+            ("general-approval", ["en"], AnyView(GeneralPane(
+                state: GeneralPaneState(isEnabled: true, openAtLogin: OpenAtLoginState(isOn: true, needsApproval: true), recordingPill: .always),
+                actions: general))),
+            ("meetings", ["en", "fi", "es"], AnyView(MeetingsPane(
+                state: MeetingsPaneState(autoRecord: true, apps: apps), actions: MeetingsPaneActions(setAutoRecord: { _ in }, setAppEnabled: { _, _ in })))),
+            ("recording", ["en", "fi", "es"], AnyView(RecordingPane(state: recording(cloud: false), actions: recordingActions))),
+            ("recording-cloud", ["en"], AnyView(RecordingPane(state: recording(cloud: true, moving: true), actions: recordingActions))),
+            ("shortcuts", ["en", "fi", "es"], AnyView(ShortcutsPane(
+                state: ShortcutsPaneState(bindings: customized), actions: shortcutActions))),
+            ("shortcuts-conflict", ["en", "fi"], AnyView(ShortcutsPane(
+                state: ShortcutsPaneState(bindings: Hotkey.defaults, unavailable: [.muteMic]), actions: shortcutActions,
+                rejections: [.toggleNote: .conflict(.pause), .pause: .needsModifier]))),
+            ("about", ["en", "fi", "es"], AnyView(AboutPane(
+                state: AboutPaneState(version: "0.1.0", build: nil, acknowledgements: "Acknowledgements"),
+                actions: AboutPaneActions(openWebsite: {}, openSourceCode: {})))),
+        ]
+    }
+
+    @Test func renderSettingsPanes() throws {
+        for (name, languages, view) in settingsCases() {
+            for language in languages {
+                for scheme in [ColorScheme.light, .dark] {
+                    try render(view, as: "settings-\(name)", scheme: scheme, language: language)
+                }
+            }
+        }
+    }
+
     private enum Backdrop: String, CaseIterable {
         case light, dark
 
@@ -139,4 +200,8 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         let variant = backdrop.map { "on-\($0.rawValue)" } ?? (scheme == .dark ? "dark" : "light")
         try png.write(to: folder.appending(path: "\(name)-\(variant)-\(language).png"))
     }
+}
+
+private enum MeetingCatalogSample {
+    static let apps = MeetingAppCatalog.standard.apps.map(\.displayName)
 }

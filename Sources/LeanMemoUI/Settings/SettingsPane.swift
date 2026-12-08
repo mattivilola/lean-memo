@@ -1,0 +1,43 @@
+// SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import SwiftUI
+
+public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
+    case general, meetings, recording, shortcuts, about
+
+    public var id: String { rawValue }
+
+    public var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .meetings: "video"
+        case .recording: "waveform"
+        case .shortcuts: "keyboard"
+        case .about: "info.circle"
+        }
+    }
+
+    public func title(locale: Locale = .current) -> String {
+        L10n.string("settings.pane.\(rawValue)", locale: locale)
+    }
+}
+
+/// The width of every pane; the height follows the content.
+public enum SettingsLayout {
+    public static let paneWidth: CGFloat = 520
+}
+
+struct SettingsForm<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Form { content }
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .scrollContentBackground(.hidden)
+            .frame(width: SettingsLayout.paneWidth)
+            .fixedSize(horizontal: false, vertical: true)
+            .tint(BrandColor.accent)
+    }
+}
