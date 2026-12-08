@@ -16,13 +16,22 @@ endif
 CODESIGN_IDENTITY ?= Developer ID Application: Matti Vilola (MM233FKU38)
 export VERSION CODESIGN_IDENTITY
 
+# OFFICIAL=1 builds the official, licence-enforcing flavour; the default is the community build.
+ifeq ($(OFFICIAL),1)
+export LEANMEMO_OFFICIAL_BUILD := 1
+else
+unexport LEANMEMO_OFFICIAL_BUILD
+endif
+
 .PHONY: help build run test
 
 help:
 	@printf '%s\n' \
 	  'build    Build and sign the local development app' \
 	  'run      Build and open the local development app' \
-	  'test     Run the Swift core tests'
+	  'test     Run the Swift core tests' \
+	  '' \
+	  'Add OFFICIAL=1 to build, run or test the official (licence-enforcing) flavour.'
 
 build:
 	./script/build_and_run.sh --build-only
