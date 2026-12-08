@@ -9,6 +9,7 @@ DerivedData/
 
 # Local tooling and caches
 .cache/
+/.vendor/
 __pycache__/
 .claude/
 .codex/

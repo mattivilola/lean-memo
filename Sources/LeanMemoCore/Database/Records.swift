@@ -7,6 +7,7 @@ import GRDB
 public struct Session: Codable, FetchableRecord, MutablePersistableRecord, Sendable, Equatable, Identifiable {
     public enum Kind: String, Codable, Sendable { case meeting, note }
     public enum Status: String, Codable, Sendable { case recording, done, interrupted }
+    public enum TranscriptStatus: String, Codable, Sendable { case none, pending, running, done, failed }
 
     public static let databaseTableName = "session"
 
@@ -21,9 +22,17 @@ public struct Session: Codable, FetchableRecord, MutablePersistableRecord, Senda
     public var folderPath: String
     public var audioFile: String?
     public var consentLineCopied: Bool
+    public var transcriptStatus: TranscriptStatus = .none
+    public var transcriptLanguage: String?
+    public var transcriptModel: String?
 
     public mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID
+    }
+
+    /// Queues the transcript when there is audio to transcribe.
+    mutating func awaitTranscription() {
+        if audioFile != nil { transcriptStatus = .pending }
     }
 }
 
@@ -37,6 +46,26 @@ public struct SessionMarker: Codable, FetchableRecord, MutablePersistableRecord,
     public var kind: Kind
     public var startMs: Int
     public var endMs: Int?
+
+    public mutating func didInsert(_ inserted: InsertionSuccess) {
+        id = inserted.rowID
+    }
+}
+
+/// One piece of transcribed speech. Times are milliseconds from the start of the audio file.
+public struct Segment: Codable, FetchableRecord, MutablePersistableRecord, Sendable, Equatable, Identifiable {
+    /// The two sides of a recording: the user's microphone (left channel) and what the Mac plays (right channel).
+    public enum Track: String, Codable, Sendable, CaseIterable { case microphone, system }
+
+    public static let databaseTableName = "segment"
+
+    public var id: Int64?
+    public var sessionID: Int64
+    public var track: Track
+    public var startMs: Int
+    public var endMs: Int
+    public var text: String
+    public var language: String?
 
     public mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID

@@ -52,6 +52,7 @@ public final class SessionStore: Sendable {
             guard var session = try Session.fetchOne(db, key: id) else { throw SessionStoreError.sessionNotFound(id) }
             session.status = .done
             session.endedAt = endedAt
+            session.awaitTranscription()
             try session.update(db)
             try Self.closeOpenMarkers(db, session: session, endedAt: endedAt)
         }
@@ -70,6 +71,7 @@ public final class SessionStore: Sendable {
             guard var session = try Session.fetchOne(db, key: id) else { throw SessionStoreError.sessionNotFound(id) }
             session.status = .interrupted
             session.endedAt = endedAt
+            session.awaitTranscription()
             try session.update(db)
             try Self.closeOpenMarkers(db, session: session, endedAt: endedAt)
         }
@@ -81,6 +83,7 @@ public final class SessionStore: Sendable {
             for index in interrupted.indices {
                 interrupted[index].status = .interrupted
                 interrupted[index].endedAt = endedAt
+                interrupted[index].awaitTranscription()
                 try interrupted[index].update(db)
                 try Self.closeOpenMarkers(db, session: interrupted[index], endedAt: endedAt)
             }
@@ -150,6 +153,57 @@ public final class SessionStore: Sendable {
         let start = calendar.startOfDay(for: date)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
         return newestFirst(Session.filter(Column("startedAt") >= start && Column("startedAt") < end))
+    }
+
+    // MARK: Transcripts
+
+    public func setTranscriptStatus(_ status: Session.TranscriptStatus, for sessionID: Int64) throws {
+        try database.writer.write { db in
+            try db.execute(sql: "UPDATE session SET transcriptStatus = ? WHERE id = ?", arguments: [status.rawValue, sessionID])
+        }
+    }
+
+    /// Replaces the session's segments and marks the transcript done, in one transaction.
+    public func saveTranscript(for sessionID: Int64, segments: [Segment], language: String?, model: String) throws {
+        try database.writer.write { db in
+            guard try Session.fetchOne(db, key: sessionID) != nil else { throw SessionStoreError.sessionNotFound(sessionID) }
+            try db.execute(sql: "DELETE FROM segment WHERE sessionID = ?", arguments: [sessionID])
+            for var segment in segments {
+                segment.id = nil
+                segment.sessionID = sessionID
+                try segment.insert(db)
+            }
+            try db.execute(
+                sql: "UPDATE session SET transcriptStatus = ?, transcriptLanguage = ?, transcriptModel = ? WHERE id = ?",
+                arguments: [Session.TranscriptStatus.done.rawValue, language, model, sessionID]
+            )
+        }
+    }
+
+    public func segments(for sessionID: Int64) throws -> [Segment] {
+        try database.writer.read { db in try Self.segmentRequest(sessionID).fetchAll(db) }
+    }
+
+    public func observeSegments(for sessionID: Int64) -> AsyncValueObservation<[Segment]> {
+        ValueObservation
+            .tracking { db in try Self.segmentRequest(sessionID).fetchAll(db) }
+            .values(in: database.writer)
+    }
+
+    /// Sessions with audio whose transcript is queued or was interrupted by a quit, oldest first.
+    public func sessionsAwaitingTranscription() throws -> [Session] {
+        try database.writer.read { db in
+            try Session
+                .filter(Column("status") != Session.Status.recording.rawValue)
+                .filter(Column("audioFile") != nil)
+                .filter([Session.TranscriptStatus.pending, .running].map(\.rawValue).contains(Column("transcriptStatus")))
+                .order(Column("startedAt"), Column("id"))
+                .fetchAll(db)
+        }
+    }
+
+    private static func segmentRequest(_ sessionID: Int64) -> QueryInterfaceRequest<Segment> {
+        Segment.filter(Column("sessionID") == sessionID).order(Column("startMs"), Column("id"))
     }
 
     // MARK: Markers

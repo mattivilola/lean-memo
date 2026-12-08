@@ -40,3 +40,10 @@ bundle until you quit Lean Memo, so a recording is never interrupted by a build.
 `make build` makes a community build: it has no licence check and needs no licence. The official build, which ILO
 Applications signs and sells, enforces the licence. Add `OFFICIAL=1` to build, run or test that flavour, for example
 `make test OFFICIAL=1`. Changing the flag rebuilds the affected modules without a manual clean.
+
+## Speech recognition
+
+Transcription uses whisper.cpp, which is built from pinned source on your machine, so you need CMake
+(`brew install cmake`) and full Xcode. `script/build_whisper.sh` clones the pinned version into `.cache/whisper.cpp`
+and writes `.vendor/whisper.xcframework`; `make build`, `make run` and `make test` run it first. The first build
+takes a few minutes, later ones skip it. See [TRANSCRIPTION.md](TRANSCRIPTION.md).
