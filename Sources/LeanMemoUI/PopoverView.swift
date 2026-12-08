@@ -31,6 +31,7 @@ public struct PopoverView: View {
                 ForEach(state.attention, id: \.self) { item in
                     AttentionRow(item: item, actions: actions)
                 }
+                if state.needsSpeechModel { SpeechModelRow(actions: actions) }
             }
             .padding(16)
             .background(alignment: .top) {
@@ -320,6 +321,35 @@ private struct AttentionRow: View {
     }
 }
 
+private struct SpeechModelRow: View {
+    let actions: PopoverActions
+    private let t = Strings()
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "captions.bubble.fill")
+                .foregroundStyle(BrandColor.accent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(t("attention.model.message"))
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button(t("attention.model.action"), action: actions.showTranscriptionSettings)
+                    Button(t("attention.dismiss"), action: actions.dismissSpeechModelPrompt)
+                }
+                .secondaryButton()
+                .controlSize(.small)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .contain)
+    }
+}
+
 // MARK: - Today
 
 private struct TodayList: View {
@@ -382,6 +412,7 @@ private struct SessionRow: View {
             }
         }
         .padding(.horizontal, 16)
+        .padding(.vertical, 4)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
@@ -403,15 +434,19 @@ private struct SessionRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(session.title)
                     .lineLimit(1)
-                HStack(spacing: 6) {
-                    Text(session.startedAt, format: .dateTime.hour().minute())
-                        .monospacedDigit()
-                    if session.isInterrupted {
-                        Label(t("today.interrupted"), systemImage: "exclamationmark.circle")
-                            .labelStyle(.titleAndIcon)
-                            .foregroundStyle(BrandColor.paused)
+                // On one line when it fits, with the transcript state on a line of its own when it does not.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        startAndInterruption
+                        transcriptState
+                    }
+                    .fixedSize()
+                    VStack(alignment: .leading, spacing: 1) {
+                        startAndInterruption
+                        HStack(spacing: 6) { transcriptState }
                     }
                 }
+                .lineLimit(1)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
@@ -434,6 +469,36 @@ private struct SessionRow: View {
                 }
                 .opacity(showsActions ? 1 : 0)
             }
+        }
+    }
+
+    private var startAndInterruption: some View {
+        HStack(spacing: 6) {
+            Text(session.startedAt, format: .dateTime.hour().minute())
+                .monospacedDigit()
+            if session.isInterrupted {
+                Label(t("today.interrupted"), systemImage: "exclamationmark.circle")
+                    .labelStyle(.titleAndIcon)
+                    .foregroundStyle(BrandColor.paused)
+            }
+        }
+    }
+
+    @ViewBuilder private var transcriptState: some View {
+        switch session.transcript {
+        case .none:
+            EmptyView()
+        case .waiting:
+            Text(t("transcript.waiting"))
+        case .transcribing(let percent):
+            Text(t("transcript.transcribing", percent)).monospacedDigit()
+        case .failed:
+            Label(t("transcript.failed"), systemImage: "exclamationmark.circle")
+                .labelStyle(.titleAndIcon)
+                .foregroundStyle(BrandColor.paused)
+            Button(t("transcript.retry")) { actions.retryTranscript(session.id) }
+                .buttonStyle(.borderless)
+                .tint(BrandColor.accent)
         }
     }
 

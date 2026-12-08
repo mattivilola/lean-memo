@@ -6,10 +6,15 @@ import Foundation
 /// Every host Lean Memo may contact. Nothing else in the app opens a connection, and the Privacy pane lists these cases.
 public enum NetworkDestination: CaseIterable, Sendable {
     case polarLicensing
+    /// Where the speech model files are published, and the host that redirects to the download servers.
+    case gitHub
+    case gitHubDownloads
 
     public var host: String {
         switch self {
         case .polarLicensing: "api.polar.sh"
+        case .gitHub: "github.com"
+        case .gitHubDownloads: "release-assets.githubusercontent.com"
         }
     }
 
@@ -17,18 +22,24 @@ public enum NetworkDestination: CaseIterable, Sendable {
     public var purposeKey: String {
         switch self {
         case .polarLicensing: "network.polar.purpose"
+        case .gitHub: "network.gitHub.purpose"
+        case .gitHubDownloads: "network.gitHubDownloads.purpose"
         }
     }
 
     public var triggerKey: String {
         switch self {
         case .polarLicensing: "network.polar.trigger"
+        case .gitHub: "network.gitHub.trigger"
+        case .gitHubDownloads: "network.gitHubDownloads.trigger"
         }
     }
 
     public var sentKey: String {
         switch self {
         case .polarLicensing: "network.polar.sent"
+        case .gitHub: "network.gitHub.sent"
+        case .gitHubDownloads: "network.gitHubDownloads.sent"
         }
     }
 

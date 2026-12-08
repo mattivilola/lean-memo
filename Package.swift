@@ -41,7 +41,7 @@ let package = Package(
             ]
         ),
         .executableTarget(name: "LeanMemoWorker", dependencies: ["LeanMemoSpeech", "LeanMemoWhisper"]),
-        .executableTarget(name: "LeanMemo", dependencies: ["LeanMemoCore", "LeanMemoCapture", "LeanMemoUI"]),
+        .executableTarget(name: "LeanMemo", dependencies: ["LeanMemoCore", "LeanMemoCapture", "LeanMemoSpeech", "LeanMemoUI"]),
         .testTarget(name: "LeanMemoCoreTests", dependencies: ["LeanMemoCore"]),
         .testTarget(name: "LeanMemoCaptureTests", dependencies: ["LeanMemoCapture", "LeanMemoCore"]),
         .testTarget(name: "LeanMemoAppTests", dependencies: ["LeanMemo", "LeanMemoCore", "LeanMemoUI"]),

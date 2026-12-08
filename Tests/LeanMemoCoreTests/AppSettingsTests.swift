@@ -24,6 +24,9 @@ import Testing
             #expect(settings.customConsentLine == nil)
             #expect(settings.hotkeys == Hotkey.defaults)
             #expect(settings.disabledMeetingAppIDs.isEmpty)
+            #expect(settings.transcriptionLanguage == .auto)
+            #expect(settings.transcriptionVocabulary.isEmpty)
+            #expect(settings.modelsPath == nil)
         }
     }
 
@@ -51,6 +54,24 @@ import Testing
             #expect(settings.hotkeys == hotkeys)
             settings.storageRootPath = nil
             #expect(settings.storageRootPath == nil)
+        }
+    }
+
+    @Test func transcriptionSettings() throws {
+        try withSettings { settings, defaults in
+            settings.transcriptionLanguage = .finnish
+            #expect(settings.transcriptionLanguage == .finnish)
+            #expect(defaults.string(forKey: "transcriptionLanguage") == "fi")
+            defaults.set("klingon", forKey: "transcriptionLanguage")
+            #expect(settings.transcriptionLanguage == .auto)
+
+            settings.transcriptionVocabulary = "  Anna, Leanmemo \n"
+            #expect(settings.transcriptionVocabulary == "Anna, Leanmemo")
+            settings.transcriptionVocabulary = "   "
+            #expect(settings.transcriptionVocabulary.isEmpty)
+
+            defaults.set("/tmp/models", forKey: "modelsPath")
+            #expect(settings.modelsPath == "/tmp/models")
         }
     }
 

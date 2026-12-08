@@ -10,12 +10,22 @@ import SwiftUI
 /// Today's sessions, kept current only while the popover is open.
 @MainActor @Observable
 final class TodaySessions {
-    private(set) var rows: [SessionRowState] = []
+    private(set) var sessions: [Session] = []
     @ObservationIgnored private var store: SessionStore?
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private let transcription: TranscriptionService
 
-    init(store: SessionStore?) {
+    init(store: SessionStore?, transcription: TranscriptionService) {
         self.store = store
+        self.transcription = transcription
+    }
+
+    /// The sessions as rows, with the progress of the transcript that is running.
+    var rows: [SessionRowState] {
+        let running = transcription.state.running
+        return sessions.compactMap { session in
+            SessionRowState(session, progress: running?.sessionID == session.id ? running?.fraction : nil)
+        }
     }
 
     /// Follows the library; a running observation moves to the new store.
@@ -23,7 +33,7 @@ final class TodaySessions {
         let isRunning = task != nil
         stop()
         self.store = store
-        rows = []
+        sessions = []
         if isRunning { start() }
     }
 
@@ -31,11 +41,11 @@ final class TodaySessions {
         task?.cancel()
         guard let store else { return }
         let calendar = Calendar.current
-        rows = ((try? store.sessions(onDayContaining: .now, calendar: calendar)) ?? []).compactMap(SessionRowState.init)
+        sessions = (try? store.sessions(onDayContaining: .now, calendar: calendar)) ?? []
         task = Task { [weak self] in
             do {
                 for try await sessions in store.observeSessions(onDayContaining: .now, calendar: calendar) {
-                    self?.rows = sessions.compactMap(SessionRowState.init)
+                    self?.sessions = sessions
                 }
             } catch {
                 AppLog.app.error("observing today's sessions failed: \(String(describing: error), privacy: .public)")
@@ -52,6 +62,7 @@ final class TodaySessions {
 private struct PopoverHost: View {
     let coordinator: CaptureCoordinator
     let today: TodaySessions
+    let transcription: TranscriptionService
     let model: SettingsModel
     let meter: LiveMeter
     let actions: PopoverActions
@@ -75,7 +86,7 @@ private struct PopoverHost: View {
         if case .idle = coordinator.phase { liveCall = coordinator.liveMeeting?.appName }
         return PopoverState(
             status: status, liveCall: liveCall, attention: AttentionItem.allCases.filter(coordinator.attention.contains),
-            sessions: today.rows, shortcuts: model.popoverShortcuts)
+            sessions: today.rows, shortcuts: model.popoverShortcuts, needsSpeechModel: transcription.needsSpeechModel)
     }
 }
 
@@ -94,12 +105,15 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     private let today: TodaySessions
     private let meterDriver: MeterDriver
 
-    init(coordinator: CaptureCoordinator, store: SessionStore?, model: SettingsModel, meterDriver: MeterDriver, artwork: BrandArtwork?, actions: PopoverActions) {
-        today = TodaySessions(store: store)
+    init(
+        coordinator: CaptureCoordinator, store: SessionStore?, model: SettingsModel, transcription: TranscriptionService,
+        meterDriver: MeterDriver, artwork: BrandArtwork?, actions: PopoverActions
+    ) {
+        today = TodaySessions(store: store, transcription: transcription)
         self.meterDriver = meterDriver
         super.init()
         let host = NSHostingController(
-            rootView: PopoverHost(coordinator: coordinator, today: today, model: model, meter: meterDriver.meter, actions: actions, artwork: artwork))
+            rootView: PopoverHost(coordinator: coordinator, today: today, transcription: transcription, model: model, meter: meterDriver.meter, actions: actions, artwork: artwork))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         popover.behavior = .transient

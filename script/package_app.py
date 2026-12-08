@@ -15,6 +15,7 @@ import time
 
 root = Path(__file__).resolve().parents[1]
 product = 'LeanMemo'
+worker = 'LeanMemoWorker'
 name = 'Lean Memo'
 identifier = 'com.mattivilola.leanmemo'
 version = (root / 'VERSION').read_text().strip()
@@ -45,6 +46,7 @@ with lock_path.open('rb') as lock:
     executable = app / 'Contents/MacOS' / product
     executable.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(root / '.build/release' / product, executable)
+    shutil.copy2(root / '.build/release' / worker, executable.parent / worker)
     shutil.copy2(root / 'LICENSE', resources / 'LICENSE.txt')
     shutil.copy2(root / 'Acknowledgements.md', resources / 'Acknowledgements.md')
 
@@ -128,8 +130,12 @@ with lock_path.open('rb') as lock:
     else:
         identity = '-'
         print(f'Signing identity "{wanted}" is not available; signing ad-hoc. macOS will ask for permissions again after each rebuild.')
+    # The worker runs the speech model in its own process and needs no entitlements. It is signed before the app,
+    # whose signature seals it.
+    subprocess.run(['codesign', '--force', '--sign', identity, '--options', 'runtime', '--timestamp=none',
+                    '--identifier', f'{identifier}.worker', str(executable.parent / worker)], check=True)
     subprocess.run(['codesign', '--force', '--sign', identity, '--options', 'runtime', '--timestamp=none',
                     '--entitlements', str(root / 'script/LeanMemo.entitlements'), str(app)], check=True)
-    if subprocess.run(['codesign', '--verify', '--strict', str(app)]).returncode != 0:
+    if subprocess.run(['codesign', '--verify', '--strict', '--deep', str(app)]).returncode != 0:
         raise SystemExit('Code signature verification failed.')
 print(app)

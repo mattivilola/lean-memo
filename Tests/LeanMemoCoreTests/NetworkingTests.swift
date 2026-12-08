@@ -40,6 +40,30 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         client?.urlProtocolDidFinishLoading(self)
     }
 
+    func respond(status: Int, headers: [String: String] = [:], data: Data) {
+        guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers) else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        // Delivered in pieces, as a real connection would.
+        var start = data.startIndex
+        while start < data.endIndex {
+            let end = data.index(start, offsetBy: 64 * 1_024, limitedBy: data.endIndex) ?? data.endIndex
+            client?.urlProtocol(self, didLoad: data[start..<end])
+            start = end
+        }
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    /// Answers with the headers and the first `data` bytes of a body, then waits for the load to be stopped.
+    func respondAndStall(status: Int, headers: [String: String] = [:], data: Data) {
+        guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers) else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+    }
+
+    func fail(with error: URLError.Code) {
+        client?.urlProtocol(self, didFailWithError: URLError(error))
+    }
+
     func redirect(to target: String) {
         guard let url = request.url, let location = URL(string: target),
               let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: nil, headerFields: ["Location": target])
@@ -58,8 +82,10 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     private let client = AllowListedHTTPClient(protocolClasses: [StubURLProtocol.self])
 
-    @Test func theListHoldsExactlyPolar() {
-        #expect(NetworkDestination.allCases == [.polarLicensing])
+    @Test func theListHoldsExactlyPolarAndTheSpeechModelHosts() {
+        #expect(NetworkDestination.allCases == [.polarLicensing, .gitHub, .gitHubDownloads])
+        #expect(NetworkDestination.gitHub.host == "github.com")
+        #expect(NetworkDestination.gitHubDownloads.host == "release-assets.githubusercontent.com")
         #expect(NetworkDestination.polarLicensing.host == "api.polar.sh")
         #expect(NetworkDestination.polarLicensing.url(path: "/v1/x")?.absoluteString == "https://api.polar.sh/v1/x")
     }

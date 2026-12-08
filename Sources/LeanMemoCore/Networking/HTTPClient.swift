@@ -12,3 +12,13 @@ public enum HTTPClientError: Error, Equatable, Sendable {
     case invalidRequest
     case invalidResponse
 }
+
+public enum DownloadError: Error, Equatable, Sendable {
+    /// The server answered with a status other than `200` or `206`.
+    case unexpectedStatus(Int)
+    /// The server answered a resumed download with a range that does not continue the partial file.
+    case invalidRange
+    /// The file is not the size it was announced to be.
+    case wrongSize(expected: Int64, actual: Int64)
+    case checksumMismatch
+}

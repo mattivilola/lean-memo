@@ -11,14 +11,19 @@ final class AppCommands {
     private let coordinator: CaptureCoordinator
     private let library: Library
     private let settings: AppSettings
+    private let transcription: TranscriptionService
     private let presentSettings: (SettingsPane?) -> Void
 
     private var store: SessionStore? { library.store }
 
-    init(coordinator: CaptureCoordinator, library: Library, settings: AppSettings, presentSettings: @escaping (SettingsPane?) -> Void) {
+    init(
+        coordinator: CaptureCoordinator, library: Library, settings: AppSettings, transcription: TranscriptionService,
+        presentSettings: @escaping (SettingsPane?) -> Void
+    ) {
         self.coordinator = coordinator
         self.library = library
         self.settings = settings
+        self.transcription = transcription
         self.presentSettings = presentSettings
     }
 
@@ -107,7 +112,10 @@ final class AppCommands {
             dismiss: { [coordinator] in coordinator.dismiss($0) },
             showInFinder: { [self] in showInFinder(sessionID: $0) },
             rename: { [self] in rename(sessionID: $0, to: $1) },
-            delete: { [self] in delete(sessionID: $0) })
+            delete: { [self] in delete(sessionID: $0) },
+            retryTranscript: { [transcription] in transcription.retry(sessionID: $0) },
+            showTranscriptionSettings: { [self] in showSettings(.transcription) },
+            dismissSpeechModelPrompt: { [transcription] in transcription.dismissModelPrompt() })
     }
 
     var bannerActions: BannerActions {

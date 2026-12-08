@@ -46,4 +46,5 @@ Applications signs and sells, enforces the licence. Add `OFFICIAL=1` to build, r
 Transcription uses whisper.cpp, which is built from pinned source on your machine, so you need CMake
 (`brew install cmake`) and full Xcode. `script/build_whisper.sh` clones the pinned version into `.cache/whisper.cpp`
 and writes `.vendor/whisper.xcframework`; `make build`, `make run` and `make test` run it first. The first build
-takes a few minutes, later ones skip it. See [TRANSCRIPTION.md](TRANSCRIPTION.md).
+takes a few minutes, later ones skip it. `make build` also builds the `LeanMemoWorker` executable and packages it into the
+app. See [TRANSCRIPTION.md](TRANSCRIPTION.md).

@@ -42,8 +42,11 @@ public final class CaptureCoordinator {
     public private(set) var attention: Set<AttentionItem> = []
 
     public var indicator: IndicatorState {
-        .indicator(for: phase, needsAttention: !attention.isEmpty, isProcessing: false)
+        .indicator(for: phase, needsAttention: !attention.isEmpty, isProcessing: isProcessing)
     }
+
+    /// True while a recording is being turned into a transcript; the status item then shows it when nothing else is going on.
+    public private(set) var isProcessing = false
 
     public var activeSession: Session? { run?.session }
 
@@ -143,6 +146,10 @@ public final class CaptureCoordinator {
             send(.setEnabled(settings.isEnabled))
         }
         evaluateDetector()
+    }
+
+    public func setProcessing(_ isProcessing: Bool) {
+        self.isProcessing = isProcessing
     }
 
     public func dismiss(_ item: AttentionItem) {
@@ -423,7 +430,10 @@ private extension CapturePhase {
         case .paused: "paused"
         }
     }
+}
 
+public extension CapturePhase {
+    /// True while a recording is in progress, paused or not.
     var isActiveRecording: Bool {
         switch self {
         case .recording, .paused: true

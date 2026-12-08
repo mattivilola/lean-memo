@@ -4,7 +4,7 @@
 import SwiftUI
 
 public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
-    case general, meetings, recording, shortcuts, about
+    case general, meetings, recording, transcription, shortcuts, about
 
     public var id: String { rawValue }
 
@@ -13,6 +13,7 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
         case .general: "gearshape"
         case .meetings: "video"
         case .recording: "waveform"
+        case .transcription: "captions.bubble"
         case .shortcuts: "keyboard"
         case .about: "info.circle"
         }
