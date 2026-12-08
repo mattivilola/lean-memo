@@ -10,6 +10,8 @@ import Testing
         #expect(Hotkey.defaults[.toggleNote] == Hotkey(keyCode: 45, modifiers: [.control, .option]))
         #expect(Hotkey.defaults[.pause] == Hotkey(keyCode: 35, modifiers: [.control, .option]))
         #expect(Hotkey.defaults[.muteMic] == Hotkey(keyCode: 46, modifiers: [.control, .option]))
+        #expect(Hotkey.defaults[.screenshot] == Hotkey(keyCode: 1, modifiers: [.control, .option]))
+        #expect(Set(Hotkey.defaults.keys) == Set(HotkeyAction.allCases))
         #expect(Hotkey.defaults.values.allSatisfy { $0.isValid })
         #expect(Hotkey.conflicts(in: Hotkey.defaults).isEmpty)
     }

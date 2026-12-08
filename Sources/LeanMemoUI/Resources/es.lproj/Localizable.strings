@@ -218,3 +218,14 @@
 "storage.cleanup.everything.detail" = "Se eliminan las reuniones, sus transcripciones, notas y archivos. No se puede deshacer.";
 "storage.cleanup.delete" = "Eliminar";
 "attention.disk.action" = "Mostrar almacenamiento";
+
+"action.screenshot" = "Hacer captura de pantalla";
+"shortcuts.screenshot" = "Hacer una captura de pantalla";
+"attention.screenRecording.message" = "El acceso a Grabación de pantalla está desactivado, así que Lean Memo no puede hacer capturas.";
+"screenshot.saved" = "Captura guardada";
+"screenshot.notRecording" = "Fuera de una grabación";
+"screenshot.delete" = "Eliminar";
+"screenshot.paused" = "En pausa. No se hizo ninguna captura.";
+"screenshot.permission" = "Lean Memo necesita el permiso de Grabación de pantalla para hacer capturas";
+"screenshot.openSettings" = "Abrir Ajustes del Sistema";
+"screenshot.failed" = "No se pudo guardar la captura.";

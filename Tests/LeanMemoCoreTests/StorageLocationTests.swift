@@ -104,6 +104,8 @@ private final class FailingMoveFileManager: FileManager {
         let source = StorageLocation(root: base.appending(path: "old", directoryHint: .isDirectory))
         try fileManager.createDirectory(at: source.sessionsDirectory.appending(path: "2026-12/a"), withIntermediateDirectories: true)
         try Data("audio".utf8).write(to: source.sessionsDirectory.appending(path: "2026-12/a/audio.m4a"))
+        try fileManager.createDirectory(at: source.root.appending(path: "Screenshots/2026-12"), withIntermediateDirectories: true)
+        try Data("picture".utf8).write(to: source.root.appending(path: "Screenshots/2026-12/shot.heic"))
         for suffix in ["", "-wal", "-shm"] {
             try Data("db\(suffix)".utf8).write(to: source.root.appending(path: "Lean Memo.sqlite\(suffix)"))
         }
@@ -116,6 +118,7 @@ private final class FailingMoveFileManager: FileManager {
             let destination = StorageLocation(root: base.appending(path: "new/nested", directoryHint: .isDirectory))
             try StorageLocation.moveContents(from: source, to: destination, fileManager: fileManager)
             #expect(try Data(contentsOf: destination.sessionsDirectory.appending(path: "2026-12/a/audio.m4a")) == Data("audio".utf8))
+            #expect(try Data(contentsOf: destination.root.appending(path: "Screenshots/2026-12/shot.heic")) == Data("picture".utf8))
             for suffix in ["", "-wal", "-shm"] {
                 #expect(try Data(contentsOf: destination.root.appending(path: "Lean Memo.sqlite\(suffix)")) == Data("db\(suffix)".utf8))
             }
@@ -134,8 +137,8 @@ private final class FailingMoveFileManager: FileManager {
         }
     }
 
-    @Test func moveContentsRefusesDestinationWithDatabaseOrSessions() throws {
-        for existing in ["Lean Memo.sqlite", "Sessions"] {
+    @Test func moveContentsRefusesDestinationWithDatabaseSessionsOrScreenshots() throws {
+        for existing in ["Lean Memo.sqlite", "Sessions", "Screenshots"] {
             try withTemporaryDirectory { base in
                 let source = try makeSource(in: base)
                 let destination = StorageLocation(root: base.appending(path: "new", directoryHint: .isDirectory))

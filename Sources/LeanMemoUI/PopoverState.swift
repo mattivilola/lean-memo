@@ -21,11 +21,13 @@ public struct PopoverState: Equatable, Sendable {
         public var toggleNote: String?
         public var pause: String?
         public var muteMicrophone: String?
+        public var screenshot: String?
 
-        public init(toggleNote: String? = nil, pause: String? = nil, muteMicrophone: String? = nil) {
+        public init(toggleNote: String? = nil, pause: String? = nil, muteMicrophone: String? = nil, screenshot: String? = nil) {
             self.toggleNote = toggleNote
             self.pause = pause
             self.muteMicrophone = muteMicrophone
+            self.screenshot = screenshot
         }
     }
 
@@ -94,6 +96,7 @@ public struct PopoverActions {
     public var delete: (Int64) -> Void
     public var buyLicense: () -> Void
     public var showLicenseSettings: () -> Void
+    public var takeScreenshot: () -> Void
 
     public init(
         startNote: @escaping () -> Void, recordLiveCall: @escaping () -> Void, stop: @escaping () -> Void,
@@ -103,7 +106,8 @@ public struct PopoverActions {
         showSettings: @escaping () -> Void, showFolderSetting: @escaping () -> Void,
         showStorageSetting: @escaping () -> Void, dismiss: @escaping (AttentionItem) -> Void,
         showInFinder: @escaping (Int64) -> Void, rename: @escaping (Int64, String) -> Void,
-        delete: @escaping (Int64) -> Void, buyLicense: @escaping () -> Void, showLicenseSettings: @escaping () -> Void
+        delete: @escaping (Int64) -> Void, buyLicense: @escaping () -> Void, showLicenseSettings: @escaping () -> Void,
+        takeScreenshot: @escaping () -> Void
     ) {
         self.startNote = startNote
         self.recordLiveCall = recordLiveCall
@@ -125,5 +129,6 @@ public struct PopoverActions {
         self.delete = delete
         self.buyLicense = buyLicense
         self.showLicenseSettings = showLicenseSettings
+        self.takeScreenshot = takeScreenshot
     }
 }

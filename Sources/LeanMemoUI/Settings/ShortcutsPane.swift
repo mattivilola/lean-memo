@@ -45,6 +45,7 @@ extension HotkeyAction {
         case .toggleNote: "shortcuts.toggleNote"
         case .pause: "shortcuts.pause"
         case .muteMic: "shortcuts.mute"
+        case .screenshot: "shortcuts.screenshot"
         }
     }
 }

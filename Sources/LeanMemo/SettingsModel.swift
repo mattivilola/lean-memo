@@ -74,7 +74,8 @@ final class SettingsModel {
             guard !unavailableHotkeys.contains(action) else { return nil }
             return settings.hotkeys[action].map(HotkeyDisplay.string(for:))
         }
-        return PopoverState.Shortcuts(toggleNote: display(.toggleNote), pause: display(.pause), muteMicrophone: display(.muteMic))
+        return PopoverState.Shortcuts(
+            toggleNote: display(.toggleNote), pause: display(.pause), muteMicrophone: display(.muteMic), screenshot: display(.screenshot))
     }
 
     var autoRecordMeetings: Bool {

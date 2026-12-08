@@ -98,6 +98,13 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         today = TodaySessions(store: store)
         self.meterDriver = meterDriver
         super.init()
+        // The notice appears where the popover is, so the popover steps aside for a screenshot.
+        var actions = actions
+        let takeScreenshot = actions.takeScreenshot
+        actions.takeScreenshot = { [weak self] in
+            self?.popover.performClose(nil)
+            takeScreenshot()
+        }
         let host = NSHostingController(
             rootView: PopoverHost(coordinator: coordinator, today: today, model: model, meter: meterDriver.meter, actions: actions, artwork: artwork))
         host.sizingOptions = .preferredContentSize

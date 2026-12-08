@@ -218,3 +218,14 @@
 "storage.cleanup.everything.detail" = "The meetings, their transcripts, notes and files are removed. This cannot be undone.";
 "storage.cleanup.delete" = "Delete";
 "attention.disk.action" = "Show Storage";
+
+"action.screenshot" = "Take screenshot";
+"shortcuts.screenshot" = "Take a screenshot";
+"attention.screenRecording.message" = "Screen Recording access is off, so Lean Memo can’t take screenshots.";
+"screenshot.saved" = "Screenshot saved";
+"screenshot.notRecording" = "Not in a recording";
+"screenshot.delete" = "Delete";
+"screenshot.paused" = "Paused. No screenshot taken.";
+"screenshot.permission" = "Lean Memo needs Screen Recording permission to take screenshots";
+"screenshot.openSettings" = "Open System Settings";
+"screenshot.failed" = "The screenshot could not be saved.";

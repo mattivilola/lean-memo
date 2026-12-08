@@ -11,6 +11,7 @@ final class AppCommands {
     private let coordinator: CaptureCoordinator
     private let library: Library
     private let settings: AppSettings
+    private let screenshots: ScreenshotService
     private let presentSettings: (SettingsPane?) -> Void
 
     private static let checkoutURL = URL(string: "https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH")
@@ -18,10 +19,14 @@ final class AppCommands {
 
     private var store: SessionStore? { library.store }
 
-    init(coordinator: CaptureCoordinator, library: Library, settings: AppSettings, presentSettings: @escaping (SettingsPane?) -> Void) {
+    init(
+        coordinator: CaptureCoordinator, library: Library, settings: AppSettings, screenshots: ScreenshotService,
+        presentSettings: @escaping (SettingsPane?) -> Void
+    ) {
         self.coordinator = coordinator
         self.library = library
         self.settings = settings
+        self.screenshots = screenshots
         self.presentSettings = presentSettings
     }
 
@@ -56,16 +61,46 @@ final class AppCommands {
         case (.pause, .recording): pause()
         case (.pause, .paused): resume()
         case (.muteMic, .recording): toggleMicrophoneMute()
+        case (.screenshot, _): takeScreenshot()
         default: return
         }
         AppLog.app.info("shortcut \(action.rawValue, privacy: .public)")
     }
 
     func openPrivacySettings(for item: AttentionItem) {
-        let pane = item == .systemAudioSilent ? "Privacy_AudioCapture" : "Privacy_Microphone"
+        switch item {
+        case .systemAudioSilent: openPrivacyPane("Privacy_AudioCapture")
+        case .screenRecordingPermission: openScreenRecordingSettings()
+        default: openPrivacyPane("Privacy_Microphone")
+        }
+    }
+
+    /// Asks macOS for the permission, which it does only the first time, and opens the pane where it can be given.
+    func openScreenRecordingSettings() {
+        screenshots.requestPermission()
+        openPrivacyPane("Privacy_ScreenCapture")
+    }
+
+    private func openPrivacyPane(_ pane: String) {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    /// Takes a picture of the display under the pointer.
+    func takeScreenshot() {
+        guard coordinator.recordingAllowed else { return }
+        let pointer = CGEvent(source: nil)?.location ?? .zero
+        Task { await screenshots.take(at: pointer) }
+    }
+
+    func showInFinder(screenshot: Screenshot) {
+        guard let store else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([store.storage.url(forRelativePath: screenshot.relativePath)])
+    }
+
+    func deleteScreenshot(id: Int64) {
+        perform("deleting a screenshot") { try store?.deleteScreenshot(id: id) }
     }
 
     func copyConsentLine() {
@@ -120,7 +155,8 @@ final class AppCommands {
             rename: { [self] in rename(sessionID: $0, to: $1) },
             delete: { [self] in delete(sessionID: $0) },
             buyLicense: { [self] in buyLicense() },
-            showLicenseSettings: { [self] in showSettings(.license) })
+            showLicenseSettings: { [self] in showSettings(.license) },
+            takeScreenshot: { [self] in takeScreenshot() })
     }
 
     var bannerActions: BannerActions {

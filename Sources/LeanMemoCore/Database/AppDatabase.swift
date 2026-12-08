@@ -80,6 +80,22 @@ public final class AppDatabase: Sendable {
             }
             try db.create(index: "segment_on_sessionID_startMs", on: "segment", columns: ["sessionID", "startMs"])
         }
+        migrator.registerMigration("v3") { db in
+            try db.create(table: "screenshot") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("sessionID", .integer).references("session", onDelete: .cascade)
+                t.column("takenAt", .datetime).notNull()
+                t.column("offsetMs", .integer)
+                t.column("relativePath", .text).notNull()
+                t.column("width", .integer).notNull()
+                t.column("height", .integer).notNull()
+                t.column("displayName", .text).notNull()
+                t.column("text", .text)
+                t.column("textStatus", .text).notNull().defaults(to: Screenshot.TextStatus.pending.rawValue)
+            }
+            try db.create(index: "screenshot_on_sessionID", on: "screenshot", columns: ["sessionID"])
+            try db.create(index: "screenshot_on_takenAt", on: "screenshot", columns: ["takenAt"])
+        }
         return migrator
     }
 }

@@ -24,7 +24,8 @@ public struct StorageLocation: Sendable, Equatable {
 
     static let databaseName = "Lean Memo.sqlite"
     static let sessionsName = "Sessions"
-    private static let movableItems = [databaseName, databaseName + "-wal", databaseName + "-shm", sessionsName]
+    static let screenshotsName = "Screenshots"
+    private static let movableItems = [databaseName, databaseName + "-wal", databaseName + "-shm", sessionsName, screenshotsName]
 
     public var databaseURL: URL { root.appending(path: Self.databaseName) }
     public var sessionsDirectory: URL { root.appending(path: Self.sessionsName, directoryHint: .isDirectory) }
@@ -79,7 +80,7 @@ public struct StorageLocation: Sendable, Equatable {
         return (try? url.resourceValues(forKeys: [.isUbiquitousItemKey]).isUbiquitousItem) == true
     }
 
-    /// Moves the database files and the Sessions folder to an empty or new root. The database must be closed.
+    /// Moves the database files and the Sessions and Screenshots folders to an empty or new root. The database must be closed.
     /// If a move fails, everything already moved goes back, so the source stays complete. `moveFailed` lists
     /// only the items that could not be moved back and are left at the destination.
     public static func moveContents(from source: StorageLocation, to destination: StorageLocation, fileManager: FileManager) throws {

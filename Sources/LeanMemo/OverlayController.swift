@@ -7,7 +7,7 @@ import LeanMemoUI
 import SwiftUI
 
 /// A borderless panel that floats over every Space without taking focus from the app in front.
-private final class FloatingPanel: NSPanel {
+final class FloatingPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
@@ -232,6 +232,13 @@ final class OverlayController {
     }
 
     // MARK: Showing and placing
+
+    /// The top edge below the panels that are stacked at the top right of `screen`; other notices place themselves under it.
+    func freeTop(on screen: NSScreen) -> CGFloat {
+        let top = screen.visibleFrame.maxY - Self.margin
+        guard screen == NSScreen.screens.first else { return top }
+        return [indicatorPanel, bannerPanel].filter(\.isVisible).map { $0.frame.minY + ScreenSurface.margin - Self.noticeGap }.min() ?? top
+    }
 
     private func show(_ panel: FloatingPanel) {
         guard !panel.isVisible else { return }
