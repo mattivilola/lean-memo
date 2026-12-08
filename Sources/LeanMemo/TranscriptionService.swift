@@ -85,6 +85,11 @@ final class TranscriptionService {
         send { await $0.retry(sessionID: sessionID) }
     }
 
+    /// Makes a new transcript of a session, for example after the language changed.
+    func transcribeAgain(sessionID: Int64) {
+        send { await $0.transcribeAgain(sessionID: sessionID) }
+    }
+
     func dismissModelPrompt() {
         isModelPromptDismissed = true
     }

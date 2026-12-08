@@ -45,7 +45,10 @@ extension TranscriptionLibrary {
                     return TranscriptionWork(sessionID: id, audioURL: folder.appending(path: audioFile))
                 }
             },
-            setStatus: { try store.setTranscriptStatus($1, for: $0) },
+            // Queueing goes through the store's own rule, so a session without audio never waits for a transcript.
+            setStatus: { id, status in
+                if status == .pending { try store.requestTranscription(for: id) } else { try store.setTranscriptStatus(status, for: id) }
+            },
             save: { try store.saveTranscript(for: $0, segments: $1, language: $2, model: $3) })
     }
 }

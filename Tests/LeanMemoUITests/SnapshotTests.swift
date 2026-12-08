@@ -16,7 +16,8 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         quit: {}, openRecordingsFolder: {}, openPrivacySettings: { _ in }, showSettings: {}, showFolderSetting: {},
         showStorageSetting: {}, dismiss: { _ in },
         showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in }, buyLicense: {}, showLicenseSettings: {}, takeScreenshot: {},
-        retryTranscript: { _ in }, showTranscriptionSettings: {}, dismissSpeechModelPrompt: {})
+        retryTranscript: { _ in }, showTranscriptionSettings: {}, dismissSpeechModelPrompt: {},
+        showLibrary: {}, showSession: { _ in })
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
 

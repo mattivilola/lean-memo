@@ -154,6 +154,17 @@ public final class SessionStore: Sendable {
             .values(in: database.writer)
     }
 
+    public func sessionSummaries() throws -> [SessionSummary] {
+        try database.writer.read { db in try SessionSummary.request.fetchAll(db) }
+    }
+
+    /// Every session, newest first, as the lightweight rows of the library list. Follows changes to the table.
+    public func observeSessions() -> AsyncValueObservation<[SessionSummary]> {
+        ValueObservation
+            .tracking { db in try SessionSummary.request.fetchAll(db) }
+            .values(in: database.writer)
+    }
+
     public func markers(for sessionID: Int64) throws -> [SessionMarker] {
         try database.writer.read { db in
             try SessionMarker.filter(Column("sessionID") == sessionID).order(Column("startMs"), Column("id")).fetchAll(db)
@@ -175,6 +186,16 @@ public final class SessionStore: Sendable {
     public func setTranscriptStatus(_ status: Session.TranscriptStatus, for sessionID: Int64) throws {
         try database.writer.write { db in
             try db.execute(sql: "UPDATE session SET transcriptStatus = ? WHERE id = ?", arguments: [status.rawValue, sessionID])
+        }
+    }
+
+    /// Queues the transcript of a finished session again. Does nothing for a session without audio or one still recording.
+    public func requestTranscription(for sessionID: Int64) throws {
+        try database.writer.write { db in
+            try db.execute(
+                sql: "UPDATE session SET transcriptStatus = ? WHERE id = ? AND audioFile IS NOT NULL AND status != ?",
+                arguments: [Session.TranscriptStatus.pending.rawValue, sessionID, Session.Status.recording.rawValue]
+            )
         }
     }
 

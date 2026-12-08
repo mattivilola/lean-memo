@@ -124,6 +124,8 @@ public struct PopoverActions {
     public var retryTranscript: (Int64) -> Void
     public var showTranscriptionSettings: () -> Void
     public var dismissSpeechModelPrompt: () -> Void
+    public var showLibrary: () -> Void
+    public var showSession: (Int64) -> Void
 
     public init(
         startNote: @escaping () -> Void, recordLiveCall: @escaping () -> Void, stop: @escaping () -> Void,
@@ -135,7 +137,8 @@ public struct PopoverActions {
         showInFinder: @escaping (Int64) -> Void, rename: @escaping (Int64, String) -> Void,
         delete: @escaping (Int64) -> Void, buyLicense: @escaping () -> Void, showLicenseSettings: @escaping () -> Void,
         takeScreenshot: @escaping () -> Void, retryTranscript: @escaping (Int64) -> Void,
-        showTranscriptionSettings: @escaping () -> Void, dismissSpeechModelPrompt: @escaping () -> Void
+        showTranscriptionSettings: @escaping () -> Void, dismissSpeechModelPrompt: @escaping () -> Void,
+        showLibrary: @escaping () -> Void, showSession: @escaping (Int64) -> Void
     ) {
         self.startNote = startNote
         self.recordLiveCall = recordLiveCall
@@ -161,5 +164,7 @@ public struct PopoverActions {
         self.retryTranscript = retryTranscript
         self.showTranscriptionSettings = showTranscriptionSettings
         self.dismissSpeechModelPrompt = dismissSpeechModelPrompt
+        self.showLibrary = showLibrary
+        self.showSession = showSession
     }
 }

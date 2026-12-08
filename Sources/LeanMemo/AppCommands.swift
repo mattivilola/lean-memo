@@ -4,6 +4,7 @@
 import AppKit
 import LeanMemoCore
 import LeanMemoUI
+import UniformTypeIdentifiers
 
 /// Everything a person can ask the app to do, shared by the status item, the popover and the panels.
 @MainActor
@@ -14,6 +15,7 @@ final class AppCommands {
     private let screenshots: ScreenshotService
     private let transcription: TranscriptionService
     private let presentSettings: (SettingsPane?) -> Void
+    private let presentLibrary: (Int64?) -> Void
 
     private static let checkoutURL = URL(string: "https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH")
     private static let customerPortalURL = URL(string: "https://polar.sh/iloapplications/portal")
@@ -23,7 +25,8 @@ final class AppCommands {
     init(
         coordinator: CaptureCoordinator, library: Library, settings: AppSettings, screenshots: ScreenshotService,
         transcription: TranscriptionService,
-        presentSettings: @escaping (SettingsPane?) -> Void
+        presentSettings: @escaping (SettingsPane?) -> Void,
+        presentLibrary: @escaping (Int64?) -> Void
     ) {
         self.coordinator = coordinator
         self.library = library
@@ -31,6 +34,7 @@ final class AppCommands {
         self.screenshots = screenshots
         self.transcription = transcription
         self.presentSettings = presentSettings
+        self.presentLibrary = presentLibrary
     }
 
     func startNote() { coordinator.send(.startNote) }
@@ -54,6 +58,9 @@ final class AppCommands {
 
     func showSettings(_ pane: SettingsPane? = nil) { presentSettings(pane) }
     func showAbout() { showSettings(.about) }
+
+    /// Opens the Library window, with the session selected when one is given.
+    func showLibrary(sessionID: Int64? = nil) { presentLibrary(sessionID) }
 
     /// A shortcut does what the matching button does, and nothing in a state where the button would not apply.
     func perform(_ action: HotkeyAction) {
@@ -127,6 +134,36 @@ final class AppCommands {
         perform("deleting a session") { try store?.deleteSession(id: sessionID) }
     }
 
+    func transcribeAgain(sessionID: Int64) {
+        transcription.transcribeAgain(sessionID: sessionID)
+    }
+
+    /// Asks where to save and writes the session's transcript there as Markdown. Nothing leaves the Mac.
+    func exportMarkdown(sessionID: Int64) {
+        guard let store, let session = try? store.session(id: sessionID), session.status != .recording else { return }
+        let segments = (try? store.segments(for: sessionID)) ?? []
+        let text = MarkdownExport.document(
+            session: session, segments: segments, labels: MarkdownExport.Labels(me: L10n.string("transcript.me"), others: L10n.string("transcript.others")))
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
+        panel.nameFieldStringValue = MarkdownExport.fileName(for: session)
+        panel.canCreateDirectories = true
+        let write: (NSApplication.ModalResponse) -> Void = { response in
+            guard response == .OK, let url = panel.url else { return }
+            do {
+                try Data(text.utf8).write(to: url, options: .atomic)
+            } catch {
+                AppLog.app.error("exporting a transcript failed: \(String(describing: error), privacy: .public)")
+                NSApp.presentError(error)
+            }
+        }
+        if let window = NSApp.keyWindow {
+            panel.beginSheetModal(for: window, completionHandler: write)
+        } else {
+            panel.begin(completionHandler: write)
+        }
+    }
+
     private func perform(_ description: String, _ work: () throws -> Void) {
         do {
             try work()
@@ -162,7 +199,9 @@ final class AppCommands {
             takeScreenshot: { [self] in takeScreenshot() },
             retryTranscript: { [transcription] in transcription.retry(sessionID: $0) },
             showTranscriptionSettings: { [self] in showSettings(.transcription) },
-            dismissSpeechModelPrompt: { [transcription] in transcription.dismissModelPrompt() })
+            dismissSpeechModelPrompt: { [transcription] in transcription.dismissModelPrompt() },
+            showLibrary: { [self] in showLibrary() },
+            showSession: { [self] in showLibrary(sessionID: $0) })
     }
 
     var bannerActions: BannerActions {

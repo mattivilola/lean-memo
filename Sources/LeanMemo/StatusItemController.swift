@@ -204,6 +204,7 @@ final class StatusItemController: NSObject {
             commands.toggleMicrophoneMute()
         }
         menu.addItem(.separator())
+        add(L10n.string("library.open"), enabled: true, to: menu, keyEquivalent: "l") { [commands] in commands.showLibrary() }
         add(L10n.string("footer.openFolder"), enabled: true, to: menu) { [commands] in commands.openRecordingsFolder() }
         add(L10n.string("menu.settings"), enabled: true, to: menu, keyEquivalent: ",") { [commands] in commands.showSettings() }
         add(L10n.string("menu.about"), enabled: true, to: menu) { [commands] in commands.showAbout() }

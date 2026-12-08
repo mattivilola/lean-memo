@@ -142,6 +142,10 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         }
     }
 
+    func close() {
+        popover.performClose(nil)
+    }
+
     func popoverDidClose(_ notification: Notification) {
         today.stop()
         meterDriver.setVisible(false, for: .popover)
