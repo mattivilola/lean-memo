@@ -3,7 +3,8 @@
 
 name: macOS
 on:
-  # Push builds are enabled when the repository becomes public.
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
