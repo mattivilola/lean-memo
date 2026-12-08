@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import AppKit
+import AVFoundation
 import LeanMemoCore
 import LeanMemoUI
 import Observation
+import UniformTypeIdentifiers
 
 extension CapturePhase {
     /// A countdown, a recording or a pause: the library must not be touched.
@@ -25,6 +27,9 @@ final class SettingsModel {
 
     private(set) var revision = 0
     private(set) var unavailableHotkeys: Set<HotkeyAction> = []
+    private(set) var microphone = SettingsModel.microphoneStatus()
+    private(set) var licenseIsBusy = false
+    private(set) var licenseMessage: LicensePaneState.Message?
 
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let coordinator: CaptureCoordinator
@@ -33,12 +38,14 @@ final class SettingsModel {
     @ObservationIgnored private let hotkeys: GlobalHotKeys
     @ObservationIgnored private let openAtLogin: OpenAtLogin
     @ObservationIgnored private let folderChange: FolderChange
+    @ObservationIgnored private let license: LicenseManager
+    @ObservationIgnored private let flavor: BuildFlavor
     @ObservationIgnored private var isRecordingShortcut = false
     @ObservationIgnored private let catalog = MeetingAppCatalog.standard
 
     init(
         settings: AppSettings, coordinator: CaptureCoordinator, library: Library, commands: AppCommands, hotkeys: GlobalHotKeys,
-        openAtLogin: OpenAtLogin, folderChange: FolderChange
+        openAtLogin: OpenAtLogin, folderChange: FolderChange, license: LicenseManager, flavor: BuildFlavor
     ) {
         self.settings = settings
         self.coordinator = coordinator
@@ -47,6 +54,8 @@ final class SettingsModel {
         self.hotkeys = hotkeys
         self.openAtLogin = openAtLogin
         self.folderChange = folderChange
+        self.license = license
+        self.flavor = flavor
     }
 
     /// Call after any change to the settings: the shortcuts are registered again and the views update.
@@ -158,6 +167,114 @@ final class SettingsModel {
         settings.hotkeys = bindings
         return nil
     }
+
+    // MARK: Privacy
+
+    var privacyState: PrivacyPaneState {
+        _ = revision
+        return PrivacyPaneState(
+            microphone: microphone, systemAudio: .unknown, folderPath: library.storage.root.path,
+            destinations: NetworkDestination.used(by: flavor))
+    }
+
+    var privacyActions: PrivacyPaneActions {
+        PrivacyPaneActions(
+            openMicrophoneSettings: { [commands] in commands.openPrivacySettings(for: .microphonePermission) },
+            openSystemAudioSettings: { [commands] in commands.openPrivacySettings(for: .systemAudioSilent) },
+            appeared: { [self] in refreshPermissions() })
+    }
+
+    /// The person may have changed a permission in System Settings.
+    func refreshPermissions() {
+        microphone = Self.microphoneStatus()
+    }
+
+    private static func microphoneStatus() -> PermissionStatus {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: .allowed
+        case .notDetermined: .notAsked
+        default: .denied
+        }
+    }
+
+    // MARK: Licence
+
+    var licenseState: LicensePaneState {
+        let form: LicensePaneState.Form
+        switch license.status {
+        case .community: form = .community
+        case .unlicensed: form = .unlicensed
+        case .licensed(.polar(let maskedKey, let activatedAt)): form = .key(maskedKey: maskedKey, activatedAt: activatedAt)
+        case .licensed(.file(let licenseID, let email)): form = .file(licenseID: licenseID, email: email)
+        }
+        return LicensePaneState(form: form, isBusy: licenseIsBusy, message: licenseMessage)
+    }
+
+    var licenseActions: LicensePaneActions {
+        LicensePaneActions(
+            activate: { [self, license] key in
+                runLicenseAction {
+                    try await license.activate(key: key)
+                    return .activated
+                }
+            },
+            buy: { [commands] in commands.buyLicense() },
+            openLicenseFile: { [self] in importLicenseFile() },
+            check: { [self, license] in
+                runLicenseAction {
+                    try await license.check()
+                    return license.status == .unlicensed ? .revoked : .stillValid
+                }
+            },
+            manageDevices: { [commands] in commands.manageLicenseDevices() },
+            buyOfficialBuild: { if let url = Self.websiteURL { NSWorkspace.shared.open(url) } },
+            appeared: { [self] in licenseMessage = nil })
+    }
+
+    /// Runs one call to Polar and shows its outcome. A second call cannot start while one is running.
+    private func runLicenseAction(_ work: @escaping @MainActor () async throws -> LicensePaneState.Message) {
+        guard !licenseIsBusy else { return }
+        licenseIsBusy = true
+        licenseMessage = nil
+        Task {
+            do {
+                licenseMessage = try await work()
+            } catch {
+                licenseMessage = .failed(Self.failure(for: error))
+            }
+            licenseIsBusy = false
+        }
+    }
+
+    private func importLicenseFile() {
+        NSApp.activate()
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = UTType(filenameExtension: "lmemolicense").map { [$0] } ?? []
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try license.importFile(at: url)
+            licenseMessage = .activated
+        } catch {
+            licenseMessage = .failed(Self.failure(for: error))
+        }
+    }
+
+    private static func failure(for error: any Error) -> LicensePaneState.Failure {
+        switch error {
+        case LicenseError.keyNotFound: .keyNotFound
+        case LicenseError.activationRefused: .activationRefused
+        case LicenseError.offline, is HTTPClientError: .offline
+        case LicenseError.unexpected(let status): .unexpected(status: status)
+        case is LicenseFileError: .invalidFile
+        // The only other failure is storing the licence in the keychain.
+        default: .notSaved
+        }
+    }
+
+    // MARK: About
 
     var aboutState: AboutPaneState {
         let info = Bundle.main.infoDictionary

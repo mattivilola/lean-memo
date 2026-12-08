@@ -41,8 +41,13 @@ public final class CaptureCoordinator {
     public private(set) var banner: BannerState?
     public private(set) var attention: Set<AttentionItem> = []
 
+    /// Whether the licence lets the app record. When it is false the app starts no recording and shows no detection
+    /// banner; a recording that is already running is never interrupted.
+    public private(set) var recordingAllowed: Bool
+
     public var indicator: IndicatorState {
-        .indicator(for: phase, needsAttention: !attention.isEmpty, isProcessing: false)
+        if !recordingAllowed, phase == .idle { return .disabled }
+        return .indicator(for: phase, needsAttention: !attention.isEmpty, isProcessing: false)
     }
 
     public var activeSession: Session? { run?.session }
@@ -81,6 +86,7 @@ public final class CaptureCoordinator {
         ownBundleID: String,
         noteTitle: String,
         freeSpace: @escaping (URL) -> Int64?,
+        recordingAllowed: Bool = true,
         catalog: MeetingAppCatalog = .standard,
         fileManager: FileManager = .default
     ) {
@@ -94,6 +100,7 @@ public final class CaptureCoordinator {
         self.noteTitle = noteTitle
         self.freeSpace = freeSpace
         self.fileManager = fileManager
+        self.recordingAllowed = recordingAllowed
         machine = CaptureStateMachine(isEnabled: settings.isEnabled)
         detector = MeetingDetector(catalog: catalog)
         phase = machine.phase
@@ -116,7 +123,31 @@ public final class CaptureCoordinator {
 
     public func send(_ event: CaptureEvent) {
         if case .setEnabled(let enabled) = event, settings.isEnabled != enabled { settings.isEnabled = enabled }
-        apply(machine.handle(event, autoRecord: settings.autoRecordMeetings, now: now()))
+        if !recordingAllowed {
+            switch event {
+            case .startNote, .recordLiveMeeting:
+                AppLog.app.info("recording is not allowed, ignoring a request to start")
+                return
+            case .meetingStarted:
+                AppLog.app.info("meeting detected, recording is not allowed")
+            default:
+                break
+            }
+        }
+        apply(machine.handle(event, autoRecord: settings.autoRecordMeetings && recordingAllowed, now: now()))
+    }
+
+    /// Call whenever the licence changes. Becoming allowed takes effect at once: a call that is already live is offered
+    /// like one that starts now. Becoming not allowed cancels a countdown, but never touches a recording that is running.
+    public func setRecordingAllowed(_ allowed: Bool) {
+        guard allowed != recordingAllowed else { return }
+        recordingAllowed = allowed
+        AppLog.app.info("recording is \(allowed ? "allowed" : "not allowed", privacy: .public)")
+        if allowed {
+            if phase == .idle, let meeting = liveMeeting { send(.meetingStarted(meeting)) }
+        } else if case .countdown = phase {
+            send(.skip)
+        }
     }
 
     public func micClientsChanged(_ clients: Set<AudioClient>) {

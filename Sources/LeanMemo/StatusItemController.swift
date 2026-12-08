@@ -67,7 +67,8 @@ final class StatusItemController: NSObject {
         frameTimer = nil
         button.layer?.removeAnimation(forKey: Self.pulseKey)
         let state = coordinator.indicator
-        let description = Self.description(of: state)
+        let isUnlicensed = !coordinator.recordingAllowed && coordinator.phase == .idle
+        let description = isUnlicensed ? L10n.string("statusItem.unlicensed") : Self.description(of: state)
         button.setAccessibilityValue(description)
         button.toolTip = "\(AppIdentity.displayName): \(description)"
         let suffix = isDark ? "-on-dark" : ""
@@ -193,7 +194,7 @@ final class StatusItemController: NSObject {
         var isMuted = false
         if case .recording(let capture) = phase { isMuted = capture.isMicMuted }
 
-        add(isActive ? L10n.string("action.stop") : L10n.string("menu.startNote"), enabled: !isDisabled, to: menu) { [commands] in
+        add(isActive ? L10n.string("action.stop") : L10n.string("menu.startNote"), enabled: !isDisabled && (isActive || coordinator.recordingAllowed), to: menu) { [commands] in
             isActive ? commands.stop() : commands.startNote()
         }
         add(isPaused ? L10n.string("action.resume") : L10n.string("action.pause"), enabled: isActive, to: menu) { [commands] in

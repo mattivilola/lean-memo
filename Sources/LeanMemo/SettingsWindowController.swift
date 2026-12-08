@@ -28,6 +28,8 @@ private struct SettingsPaneHost: View {
             case .meetings: MeetingsPane(state: model.meetingsState, actions: model.meetingsActions)
             case .recording: RecordingPane(state: model.recordingState, actions: model.recordingActions)
             case .shortcuts: ShortcutsPane(state: model.shortcutsState, actions: model.shortcutsActions)
+            case .privacy: PrivacyPane(state: model.privacyState, actions: model.privacyActions)
+            case .license: LicensePane(state: model.licenseState, actions: model.licenseActions)
             case .about: AboutPane(state: model.aboutState, actions: model.aboutActions)
             }
         }
@@ -65,7 +67,11 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
         if !window.setFrameUsingName("LeanMemoSettings") { window.center() }
         window.setFrameAutosaveName("LeanMemoSettings")
         activation = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { if self?.window.isVisible == true { self?.model.refreshLoginItem() } }
+            MainActor.assumeIsolated {
+                guard self?.window.isVisible == true else { return }
+                self?.model.refreshLoginItem()
+                self?.model.refreshPermissions()
+            }
         }
     }
 

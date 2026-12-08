@@ -13,6 +13,9 @@ final class AppCommands {
     private let settings: AppSettings
     private let presentSettings: (SettingsPane?) -> Void
 
+    private static let checkoutURL = URL(string: "https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH")
+    private static let customerPortalURL = URL(string: "https://polar.sh/iloapplications/portal")
+
     private var store: SessionStore? { library.store }
 
     init(coordinator: CaptureCoordinator, library: Library, settings: AppSettings, presentSettings: @escaping (SettingsPane?) -> Void) {
@@ -32,6 +35,13 @@ final class AppCommands {
 
     func openRecordingsFolder() {
         NSWorkspace.shared.open(library.storage.root)
+    }
+
+    func buyLicense() { open(Self.checkoutURL) }
+    func manageLicenseDevices() { open(Self.customerPortalURL) }
+
+    private func open(_ url: URL?) {
+        if let url { NSWorkspace.shared.open(url) }
     }
 
     func showSettings(_ pane: SettingsPane? = nil) { presentSettings(pane) }
@@ -107,7 +117,9 @@ final class AppCommands {
             dismiss: { [coordinator] in coordinator.dismiss($0) },
             showInFinder: { [self] in showInFinder(sessionID: $0) },
             rename: { [self] in rename(sessionID: $0, to: $1) },
-            delete: { [self] in delete(sessionID: $0) })
+            delete: { [self] in delete(sessionID: $0) },
+            buyLicense: { [self] in buyLicense() },
+            showLicenseSettings: { [self] in showSettings(.license) })
     }
 
     var bannerActions: BannerActions {
