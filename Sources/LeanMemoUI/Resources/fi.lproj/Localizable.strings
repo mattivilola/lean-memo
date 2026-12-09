@@ -97,6 +97,8 @@
 "retention.sevenDays" = "7 päivää";
 "retention.thirtyDays" = "30 päivää";
 "retention.ninetyDays" = "90 päivää";
+"retention.sixMonths" = "6 kuukautta";
+"retention.oneYear" = "1 vuosi";
 "retention.forever" = "Ikuisesti";
 "recording.consent" = "Tallennusilmoitus";
 "recording.consent.language" = "Kieli";
@@ -204,7 +206,6 @@
 "storage.rule.change" = "Muuta…";
 "storage.cleanup" = "Siivous";
 "storage.cleanup.age" = "Tallenteen ikä vähintään";
-"storage.age.year" = "1 vuosi";
 "storage.age.all" = "Kaikki tallenteet";
 "storage.cleanup.summary" = "%1$@, ääntä %2$@ ja näyttökuvia %3$@";
 "storage.cleanup.summary.audio" = "%1$@, ääntä %2$@";

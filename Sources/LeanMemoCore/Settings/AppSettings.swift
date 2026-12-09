@@ -4,13 +4,15 @@
 import Foundation
 
 public enum AudioRetention: String, CaseIterable, Sendable {
-    case days7, days30, days90, forever
+    case days7, days30, days90, days180, days365, forever
 
     public var days: Int? {
         switch self {
         case .days7: 7
         case .days30: 30
         case .days90: 90
+        case .days180: 180
+        case .days365: 365
         case .forever: nil
         }
     }

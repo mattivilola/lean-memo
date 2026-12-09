@@ -73,6 +73,8 @@ public struct RecordingPane: View {
                     Text(t("retention.sevenDays")).tag(AudioRetention.days7)
                     Text(t("retention.thirtyDays")).tag(AudioRetention.days30)
                     Text(t("retention.ninetyDays")).tag(AudioRetention.days90)
+                    Text(t("retention.sixMonths")).tag(AudioRetention.days180)
+                    Text(t("retention.oneYear")).tag(AudioRetention.days365)
                     Text(t("retention.forever")).tag(AudioRetention.forever)
                 }
             } footer: {

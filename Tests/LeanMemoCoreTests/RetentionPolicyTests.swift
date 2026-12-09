@@ -43,6 +43,16 @@ import Testing
     }
 
     @Test func retentionDays() {
-        #expect(AudioRetention.allCases.map(\.days) == [7, 30, 90, nil])
+        #expect(AudioRetention.allCases.map(\.days) == [7, 30, 90, 180, 365, nil])
+    }
+
+    @Test func sixMonthsAndOneYearKeepAudioThatLong() {
+        let sessions = [
+            session(id: 1, startedDaysAgo: 366, endedDaysAgo: 366),
+            session(id: 2, startedDaysAgo: 181, endedDaysAgo: 181),
+            session(id: 3, startedDaysAgo: 179, endedDaysAgo: 179),
+        ]
+        #expect(RetentionPolicy.sessionsWithExpiredAudio(sessions, retention: .days180, now: date()).map(\.id) == [1, 2])
+        #expect(RetentionPolicy.sessionsWithExpiredAudio(sessions, retention: .days365, now: date()).map(\.id) == [1])
     }
 }

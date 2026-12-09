@@ -186,7 +186,7 @@ public struct StoragePane: View {
         case .days7: t("retention.sevenDays")
         case .days30: t("retention.thirtyDays")
         case .days90: t("retention.ninetyDays")
-        case .year: t("storage.age.year")
+        case .year: t("retention.oneYear")
         case .all: t("storage.age.all")
         }
     }

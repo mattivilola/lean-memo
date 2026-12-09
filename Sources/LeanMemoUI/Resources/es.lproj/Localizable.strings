@@ -97,6 +97,8 @@
 "retention.sevenDays" = "7 días";
 "retention.thirtyDays" = "30 días";
 "retention.ninetyDays" = "90 días";
+"retention.sixMonths" = "6 meses";
+"retention.oneYear" = "1 año";
 "retention.forever" = "Para siempre";
 "recording.consent" = "Aviso de consentimiento";
 "recording.consent.language" = "Idioma";
@@ -204,7 +206,6 @@
 "storage.rule.change" = "Cambiar…";
 "storage.cleanup" = "Limpieza";
 "storage.cleanup.age" = "Grabaciones de más de";
-"storage.age.year" = "1 año";
 "storage.age.all" = "Todas las grabaciones";
 "storage.cleanup.summary" = "%1$@, %2$@ de audio y %3$@ de capturas";
 "storage.cleanup.summary.audio" = "%1$@, %2$@ de audio";
