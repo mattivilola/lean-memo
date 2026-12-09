@@ -31,14 +31,14 @@ import Testing
     }
 
     private func complete(_ client: OpenAICompatibleClient) async throws -> String {
-        String(decoding: try await client.complete(system: "rules", user: "text", schema: schema), as: UTF8.self)
+        String(decoding: try await client.complete(system: "rules", user: "text", images: [], schema: schema), as: UTF8.self)
     }
 
     // MARK: Request
 
     @Test func aRequestAsksForAStrictJSONSchemaAndNothingElse() async throws {
         let http = StubHTTPClient(status: 200, body: try completion(#"{"a":"b"}"#))
-        let answer = try await client(http).complete(system: "Be careful.", user: "The transcript.", schema: schema)
+        let answer = try await client(http).complete(system: "Be careful.", user: "The transcript.", images: [], schema: schema)
         #expect(String(decoding: answer, as: UTF8.self) == #"{"a":"b"}"#)
 
         let sent = try #require(http.sent.first)
@@ -63,6 +63,25 @@ import Testing
         let sentSchema = try #require(jsonSchema["schema"] as? [String: Any])
         #expect(sentSchema["additionalProperties"] as? Bool == false)
         #expect(sentSchema["required"] as? [String] == ["a"])
+    }
+
+    @Test func picturesAreSentAsPartsAfterTheTextInFullDetail() async throws {
+        let http = StubHTTPClient(status: 200, body: try completion(#"{"a":"b"}"#))
+        let first = Data([0xFF, 0xD8, 0x01]), second = Data([0xFF, 0xD8, 0x02])
+        _ = try await client(http).complete(system: "Be careful.", user: "What is shown?", images: [first, second], schema: schema)
+
+        let sent = try #require(http.sent.first)
+        let messages = try #require(try bodyObject(sent.request)["messages"] as? [[String: Any]])
+        #expect(messages.first?["content"] as? String == "Be careful.")
+        let parts = try #require(messages.last?["content"] as? [[String: Any]])
+        #expect(parts.count == 3)
+        #expect(parts[0]["type"] as? String == "text")
+        #expect(parts[0]["text"] as? String == "What is shown?")
+        for (part, image) in zip(parts.dropFirst(), [first, second]) {
+            #expect(part["type"] as? String == "image_url")
+            let picture = try #require(part["image_url"] as? [String: String])
+            #expect(picture == ["url": "data:image/jpeg;base64,\(image.base64EncodedString())", "detail": "high"])
+        }
     }
 
     @Test func noAuthorizationHeaderIsSentWithoutAKey() async throws {

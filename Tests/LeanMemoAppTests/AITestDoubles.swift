@@ -85,7 +85,7 @@ final class ScriptedProvider: LLMProvider {
     var calls: [String] { state.withLock { $0.calls } }
     var mostInFlight: Int { state.withLock { $0.mostInFlight } }
 
-    func complete(system: String, user: String, schema: ResponseSchema) async throws -> Data {
+    func complete(system: String, user: String, images: [Data], schema: ResponseSchema) async throws -> Data {
         state.withLock {
             $0.calls.append(schema.name)
             $0.inFlight += 1

@@ -21,11 +21,16 @@ public struct OpenAICompatibleClient: LLMProvider {
         self.model = model
     }
 
-    public func complete(system: String, user: String, schema: ResponseSchema) async throws -> Data {
+    public func complete(system: String, user: String, images: [Data], schema: ResponseSchema) async throws -> Data {
         guard let schemaObject = try? JSONSerialization.jsonObject(with: Data(schema.json.utf8)) else { throw AIError.badAnswer }
+        // Text alone is sent as plain text. With pictures the message is a list of parts: the text, then each picture in full detail.
+        let pictures: [[String: Any]] = images.map {
+            ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\($0.base64EncodedString())", "detail": "high"]]
+        }
+        let content: Any = images.isEmpty ? user : [["type": "text", "text": user]] + pictures
         let body: [String: Any] = [
             "model": model,
-            "messages": [["role": "system", "content": system], ["role": "user", "content": user]],
+            "messages": [["role": "system", "content": system], ["role": "user", "content": content]],
             "response_format": ["type": "json_schema", "json_schema": ["name": schema.name, "strict": true, "schema": schemaObject]],
         ]
         var request = URLRequest(url: endpoint.chatCompletionsURL)

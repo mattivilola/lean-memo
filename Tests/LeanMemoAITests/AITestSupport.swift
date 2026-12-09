@@ -69,7 +69,7 @@ final class StubProvider: LLMProvider {
 
     var calls: [Call] { recorded.withLock { $0 } }
 
-    func complete(system: String, user: String, schema: ResponseSchema) async throws -> Data {
+    func complete(system: String, user: String, images: [Data], schema: ResponseSchema) async throws -> Data {
         recorded.withLock { $0.append(Call(system: system, user: user, schema: schema.name)) }
         let next = answers.withLock { answers -> Result<String, AIError>? in
             guard var queue = answers[schema.name], !queue.isEmpty else { return nil }

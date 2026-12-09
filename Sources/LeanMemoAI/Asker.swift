@@ -91,7 +91,7 @@ public struct Asker: Sendable {
         }
         guard !excerpts.isEmpty else { return [] }
         let data = try await provider.complete(
-            system: Self.answerSystem, user: answerPrompt(question: question, excerpts: excerpts), schema: Self.answerSchema)
+            system: Self.answerSystem, user: answerPrompt(question: question, excerpts: excerpts), images: [], schema: Self.answerSchema)
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { throw AIError.badAnswer }
         guard answer.found else { return [] }
         return answer.statements.compactMap { statement in
@@ -110,7 +110,7 @@ public struct Asker: Sendable {
     private func terms(for question: String) async throws -> [String] {
         let languages = try store.transcriptLanguages()
         let user = "Question: \(question)\nLanguages of the meetings: \(languages.isEmpty ? "unknown" : languages.joined(separator: ", "))"
-        let data = try await provider.complete(system: Self.termsSystem, user: user, schema: Self.termsSchema)
+        let data = try await provider.complete(system: Self.termsSystem, user: user, images: [], schema: Self.termsSchema)
         guard let answer = try? JSONDecoder().decode(Terms.self, from: data) else { throw AIError.badAnswer }
         var terms: [String] = []
         for term in answer.terms {

@@ -63,7 +63,7 @@ public struct NotesWriter: Sendable {
     public func write(title: String, startedAt: Date, paragraphs: [TranscriptParagraph]) async throws -> NotesContent {
         let user = prompt(title: title, startedAt: startedAt, paragraphs: paragraphs)
         guard user.count <= Self.maxCharacters else { throw AIError.tooLong }
-        let data = try await provider.complete(system: Self.system, user: user, schema: Self.schema)
+        let data = try await provider.complete(system: Self.system, user: user, images: [], schema: Self.schema)
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { throw AIError.badAnswer }
         func start(_ source: Int?) -> Int? {
             guard let source, paragraphs.indices.contains(source - 1) else { return nil }

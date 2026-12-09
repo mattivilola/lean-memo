@@ -18,8 +18,9 @@ public struct ResponseSchema: Equatable, Sendable {
 
 /// A language model that answers with JSON.
 public protocol LLMProvider: Sendable {
-    /// Sends the instructions and the text, and returns the JSON the model answered with. Throws `AIError` when it cannot.
-    func complete(system: String, user: String, schema: ResponseSchema) async throws -> Data
+    /// Sends the instructions, the text and the pictures that go with it, and returns the JSON the model answered with. Each
+    /// picture is JPEG data; `images` is empty when the request is text only. Throws `AIError` when it cannot.
+    func complete(system: String, user: String, images: [Data], schema: ResponseSchema) async throws -> Data
 }
 
 /// The AI the person connected, ready to use: the provider, and where it sends text.
