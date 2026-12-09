@@ -219,15 +219,15 @@ import Testing
 
     @Test func meetingEndedWhileRecordingStartsGrace() {
         var machine = recordingZoom()
-        #expect(send(&machine, .meetingEnded, at: 20) == [.schedule(.grace, at: date(50))])
-        #expect(machine.phase == .recording(capture(.meeting(zoom), grace: 50)))
+        #expect(send(&machine, .meetingEnded, at: 20) == [.schedule(.grace, at: date(30))])
+        #expect(machine.phase == .recording(capture(.meeting(zoom), grace: 30)))
     }
 
     @Test func meetingEndedTwiceKeepsOriginalGrace() {
         var machine = recordingZoom()
         send(&machine, .meetingEnded, at: 20)
         #expect(send(&machine, .meetingEnded, at: 25).isEmpty)
-        #expect(machine.phase == .recording(capture(.meeting(zoom), grace: 50)))
+        #expect(machine.phase == .recording(capture(.meeting(zoom), grace: 30)))
     }
 
     @Test func meetingEndedDoesNotAffectNotesOrIdle() {
@@ -265,7 +265,7 @@ import Testing
     @Test func graceTimerStopsRecording() {
         var machine = recordingZoom()
         send(&machine, .meetingEnded, at: 20)
-        #expect(send(&machine, .timerFired(.grace), at: 50) == [.stopRecording(endedAt: date(50))])
+        #expect(send(&machine, .timerFired(.grace), at: 30) == [.stopRecording(endedAt: date(30))])
         #expect(machine.phase == .idle)
     }
 
@@ -432,8 +432,8 @@ import Testing
         var machine = CaptureStateMachine(isEnabled: true)
         #expect(send(&machine, .meetingStarted(zoom), at: 100).count == 2)
         #expect(send(&machine, .timerFired(.countdown), at: 105) == [.hideBanner, .startRecording(.meeting(zoom), startedAt: date(105))])
-        #expect(send(&machine, .meetingEnded, at: 400) == [.schedule(.grace, at: date(430))])
-        #expect(send(&machine, .timerFired(.grace), at: 430) == [.stopRecording(endedAt: date(430))])
+        #expect(send(&machine, .meetingEnded, at: 400) == [.schedule(.grace, at: date(410))])
+        #expect(send(&machine, .timerFired(.grace), at: 410) == [.stopRecording(endedAt: date(410))])
         #expect(machine.phase == .idle)
         #expect(machine.liveMeeting == nil)
     }
@@ -451,18 +451,18 @@ import Testing
     @Test func micReleasedAndReacquiredWithinGraceIsOneSession() {
         var machine = recordingZoom()
         send(&machine, .meetingEnded, at: 100)
-        #expect(send(&machine, .meetingStarted(zoom), at: 110) == [.cancel(.grace)])
-        #expect(send(&machine, .timerFired(.grace), at: 130).isEmpty)
+        #expect(send(&machine, .meetingStarted(zoom), at: 105) == [.cancel(.grace)])
+        #expect(send(&machine, .timerFired(.grace), at: 110).isEmpty)
         #expect(machine.phase == .recording(capture(.meeting(zoom))))
         send(&machine, .meetingEnded, at: 200)
-        #expect(send(&machine, .timerFired(.grace), at: 230) == [.stopRecording(endedAt: date(230))])
+        #expect(send(&machine, .timerFired(.grace), at: 210) == [.stopRecording(endedAt: date(210))])
     }
 
     @Test func backToBackAppsStopFirstAndCountDownSecond() {
         var machine = recordingZoom()
         let effects = send(&machine, .meetingEnded, at: 100) + send(&machine, .meetingStarted(chrome), at: 101)
         #expect(effects == [
-            .schedule(.grace, at: date(130)),
+            .schedule(.grace, at: date(110)),
             .stopRecording(endedAt: date(101)), .cancel(.grace),
             .showBanner(chrome, deadline: date(106)), .schedule(.countdown, at: date(106)),
         ])
@@ -499,8 +499,8 @@ import Testing
         var machine = recordingZoom()
         send(&machine, .pause, at: 10)
         send(&machine, .meetingEnded, at: 20)
-        #expect(machine.phase == .paused(capture(.meeting(zoom), grace: 50)))
-        #expect(send(&machine, .timerFired(.grace), at: 50) == [.stopRecording(endedAt: date(50))])
+        #expect(machine.phase == .paused(capture(.meeting(zoom), grace: 30)))
+        #expect(send(&machine, .timerFired(.grace), at: 30) == [.stopRecording(endedAt: date(30))])
         #expect(machine.phase == .idle)
     }
 
@@ -508,8 +508,8 @@ import Testing
         var machine = recordingZoom()
         send(&machine, .pause, at: 10)
         send(&machine, .meetingEnded, at: 20)
-        send(&machine, .resume, at: 30)
-        #expect(machine.phase == .recording(capture(.meeting(zoom), grace: 50)))
+        send(&machine, .resume, at: 25)
+        #expect(machine.phase == .recording(capture(.meeting(zoom), grace: 30)))
     }
 
     @Test func enableWhileMeetingLiveThenRecord() {

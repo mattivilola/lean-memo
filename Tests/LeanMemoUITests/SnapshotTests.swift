@@ -47,11 +47,12 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
     private func popoverCases() -> [(name: String, state: PopoverState)] {
         let shortcuts = PopoverState.Shortcuts(toggleNote: "⌃⌥N", pause: "⌃⌥P", muteMicrophone: "⌃⌥M", screenshot: "⌃⌥S")
         func state(
-            _ status: PopoverState.Status, liveCall: String? = nil, attention: [AttentionItem] = [], sessions: [SessionRowState]? = nil,
-            needsSpeechModel: Bool = false, updates: UpdateStatus = UpdateStatus(canCheck: true), automaticScreenshots: Bool = false
+            _ status: PopoverState.Status, liveCall: String? = nil, callEnded: Bool = false, attention: [AttentionItem] = [],
+            sessions: [SessionRowState]? = nil, needsSpeechModel: Bool = false, updates: UpdateStatus = UpdateStatus(canCheck: true),
+            automaticScreenshots: Bool = false
         ) -> PopoverState {
             PopoverState(
-                status: status, liveCall: liveCall, attention: attention, sessions: sessions ?? finishedSessions, shortcuts: shortcuts,
+                status: status, liveCall: liveCall, callEnded: callEnded, attention: attention, sessions: sessions ?? finishedSessions, shortcuts: shortcuts,
                 needsSpeechModel: needsSpeechModel, updates: updates, automaticScreenshots: automaticScreenshots)
         }
         var cases: [(String, PopoverState)] = [
@@ -59,6 +60,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("idle-live-call", state(.idle(autoRecord: false), liveCall: "Zoom")),
             ("detected", state(.detected(app: "Zoom"))),
             ("recording", state(.recording(app: "Zoom", isMicrophoneMuted: false), sessions: sessions)),
+            ("call-ended", state(.recording(app: "Zoom", isMicrophoneMuted: false), callEnded: true, sessions: sessions)),
             ("recording-note", state(.recording(app: nil, isMicrophoneMuted: false), sessions: sessions)),
             ("recording-screenshots", state(.recording(app: "Zoom", isMicrophoneMuted: false), sessions: sessions, automaticScreenshots: true)),
             ("muted-screenshots", state(.recording(app: "Zoom", isMicrophoneMuted: true), sessions: sessions, automaticScreenshots: true)),
@@ -89,7 +91,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
                 try render(PopoverView(state: state, actions: noActions, meter: meter), as: "popover-\(name)", scheme: scheme, language: "en")
             }
         }
-        for name in ["recording", "muted", "unlicensed", "transcripts", "speech-model", "update", "recording-screenshots"] {
+        for name in ["recording", "muted", "unlicensed", "transcripts", "speech-model", "update", "recording-screenshots", "call-ended"] {
             let translated = try #require(popoverCases().first { $0.name == name })
             for language in ["fi", "es"] {
                 for scheme in [ColorScheme.light, .dark] {

@@ -83,10 +83,15 @@ private struct PopoverHost: View {
         case .recording(let capture): status = .recording(app: capture.origin.appName, isMicrophoneMuted: capture.isMicMuted)
         case .paused: status = .paused
         }
+        var callEnded = false
+        switch coordinator.phase {
+        case .recording(let capture), .paused(let capture): callEnded = capture.graceDeadline != nil
+        default: break
+        }
         var liveCall: String?
         if case .idle = coordinator.phase, coordinator.recordingAllowed { liveCall = coordinator.liveMeeting?.appName }
         return PopoverState(
-            status: status, liveCall: liveCall, attention: AttentionItem.allCases.filter(coordinator.attention.contains),
+            status: status, liveCall: liveCall, callEnded: callEnded, attention: AttentionItem.allCases.filter(coordinator.attention.contains),
             sessions: today.rows, shortcuts: model.popoverShortcuts, needsSpeechModel: transcription.needsSpeechModel,
             updates: UpdateStatus(canCheck: updates.isAvailable, availableVersion: updates.availableVersion),
             automaticScreenshots: model.automaticScreenshotsAreOn)

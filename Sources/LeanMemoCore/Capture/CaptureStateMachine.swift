@@ -64,7 +64,8 @@ public struct CaptureStateMachine: Equatable, Sendable {
     public private(set) var suppressedMeeting: MeetingCandidate?
 
     public static let countdown: TimeInterval = 5
-    public static let grace: TimeInterval = 30
+    /// The wait after a call's app lets go of the microphone, so that a short gap such as a change of microphone does not end the recording.
+    public static let grace: TimeInterval = 10
 
     public init(isEnabled: Bool) {
         phase = isEnabled ? .idle : .disabled

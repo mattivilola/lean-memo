@@ -34,6 +34,8 @@ public struct PopoverState: Equatable, Sendable {
     public var status: Status
     /// The app of a call that is live but not being recorded.
     public var liveCall: String?
+    /// The call being recorded has ended, and the recording stops in a moment unless the call comes back.
+    public var callEnded: Bool
     public var attention: [AttentionItem]
     public var sessions: [SessionRowState]
     public var shortcuts: Shortcuts
@@ -44,12 +46,13 @@ public struct PopoverState: Equatable, Sendable {
     public var automaticScreenshots: Bool
 
     public init(
-        status: Status, liveCall: String? = nil, attention: [AttentionItem] = [], sessions: [SessionRowState] = [],
+        status: Status, liveCall: String? = nil, callEnded: Bool = false, attention: [AttentionItem] = [], sessions: [SessionRowState] = [],
         shortcuts: Shortcuts = Shortcuts(), needsSpeechModel: Bool = false, updates: UpdateStatus = UpdateStatus(canCheck: false),
         automaticScreenshots: Bool = false
     ) {
         self.status = status
         self.liveCall = liveCall
+        self.callEnded = callEnded
         self.attention = attention
         self.sessions = sessions
         self.shortcuts = shortcuts

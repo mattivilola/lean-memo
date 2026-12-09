@@ -6,6 +6,7 @@
 "status.recording" = "Tallennus · %@";
 "status.recordingMuted" = "Tallennus · mikrofoni mykistetty";
 "status.paused" = "Tauolla";
+"status.callEnded" = "Puhelu päättyi · pysähtyy pian";
 "status.disabled" = "Lean Memo on pois päältä";
 "action.startNote" = "Aloita muistiinpano";
 "action.stop" = "Lopeta";
@@ -36,6 +37,7 @@
 "today.empty" = "Ei tallenteita tänään";
 "today.recording" = "Tallennetaan…";
 "today.interrupted" = "Keskeytyi";
+"row.openInLibrary" = "Avaa kirjastossa";
 "row.showInFinder" = "Näytä Finderissä";
 "row.rename" = "Nimeä uudelleen…";
 "row.delete" = "Poista…";

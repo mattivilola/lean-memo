@@ -22,7 +22,7 @@ public struct PopoverView: View {
         VStack(spacing: 0) {
             VStack(spacing: 12) {
                 if let version = state.updates.availableVersion { UpdateRow(version: version, actions: actions) }
-                StatusHeader(status: state.status, meter: meter, showsAutomaticScreenshots: state.automaticScreenshots)
+                StatusHeader(status: state.status, callEnded: state.callEnded, meter: meter, showsAutomaticScreenshots: state.automaticScreenshots)
                 HStack(spacing: 8) {
                     primaryAction
                     if state.status != .unlicensed { screenshotButton }
@@ -219,6 +219,7 @@ private struct UpdateRow: View {
 
 private struct StatusHeader: View {
     let status: PopoverState.Status
+    let callEnded: Bool
     let meter: LiveMeter
     let showsAutomaticScreenshots: Bool
     private let t = Strings()
@@ -256,6 +257,7 @@ private struct StatusHeader: View {
 
     private var title: String {
         switch status {
+        case .recording where callEnded, .paused where callEnded: t("status.callEnded")
         case .disabled: t("status.disabled")
         case .idle(let autoRecord): autoRecord ? t("status.listening") : t("status.ready")
         case .detected(let app): t("status.detected", app)
@@ -522,9 +524,12 @@ private struct SessionRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
         .frame(minHeight: 44)
+        .background(mode == .normal && isHovering ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear))
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
         .contextMenu {
+            Button(t("row.openInLibrary"), systemImage: "books.vertical") { actions.showSession(session.id) }
+            Divider()
             Button(t("row.showInFinder"), systemImage: "folder") { actions.showInFinder(session.id) }
             Button(t("row.rename"), systemImage: "pencil", action: beginRename)
             if !isRecording {
@@ -558,6 +563,7 @@ private struct SessionRow: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
+            .help(t("row.openInLibrary"))
             .accessibilityElement(children: .combine)
             .accessibilityValue(durationText)
             Spacer(minLength: 8)
@@ -581,6 +587,7 @@ private struct SessionRow: View {
         .contentShape(Rectangle())
         .onTapGesture { actions.showSession(session.id) }
         .accessibilityAddTraits(.isButton)
+        .accessibilityHint(t("row.openInLibrary"))
     }
 
     private var startAndInterruption: some View {

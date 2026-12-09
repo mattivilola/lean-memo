@@ -6,6 +6,7 @@
 "status.recording" = "Recording · %@";
 "status.recordingMuted" = "Recording · microphone muted";
 "status.paused" = "Paused";
+"status.callEnded" = "Call ended · stopping shortly";
 "status.disabled" = "Lean Memo is off";
 "action.startNote" = "Start note";
 "action.stop" = "Stop";
@@ -36,6 +37,7 @@
 "today.empty" = "No recordings today";
 "today.recording" = "Recording…";
 "today.interrupted" = "Interrupted";
+"row.openInLibrary" = "Open in Library";
 "row.showInFinder" = "Show in Finder";
 "row.rename" = "Rename…";
 "row.delete" = "Delete…";
