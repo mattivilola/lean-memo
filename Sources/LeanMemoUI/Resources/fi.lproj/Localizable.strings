@@ -187,7 +187,7 @@
 "privacy.network.sent" = "Lähetetään";
 "network.polar.purpose" = "Lisenssin aktivointi";
 "network.polar.trigger" = "Kun aktivoit lisenssiavaimen tai napsautat Tarkista lisenssi";
-"network.polar.sent" = "Lisenssiavain ja tämän Macin nimi";
+"network.polar.sent" = "Aktivointi lähettää lisenssiavaimen ja tämän Macin nimen. Tarkista lisenssi lähettää lisenssiavaimen ja aktivoinnin tunnisteen.";
 
 /* Storage */
 "settings.pane.storage" = "Tallennustila";

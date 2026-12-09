@@ -187,7 +187,7 @@
 "privacy.network.sent" = "Sent";
 "network.polar.purpose" = "Licence activation";
 "network.polar.trigger" = "When you activate a licence key or click Check Licence";
-"network.polar.sent" = "The licence key and this Mac’s name";
+"network.polar.sent" = "Activating sends the licence key and this Mac’s name. Check Licence sends the licence key and the activation ID.";
 
 /* Storage */
 "settings.pane.storage" = "Storage";

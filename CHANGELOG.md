@@ -5,6 +5,8 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
+- The Privacy pane now says exactly what each licence action sends: activating sends the licence key and this Mac's name, and Check Licence sends the licence key and the activation ID.
+
 ## 0.1.0 - 2026-12-08
 
 - Lean Memo lives in the menu bar and notices when a call starts in Zoom, Microsoft Teams, Slack, Webex, FaceTime or a browser, then offers to record it after a short countdown you can skip.

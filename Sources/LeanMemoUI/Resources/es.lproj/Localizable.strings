@@ -187,7 +187,7 @@
 "privacy.network.sent" = "Se envía";
 "network.polar.purpose" = "Activación de la licencia";
 "network.polar.trigger" = "Al activar una clave de licencia o hacer clic en Comprobar licencia";
-"network.polar.sent" = "La clave de licencia y el nombre de este Mac";
+"network.polar.sent" = "Al activar se envían la clave de licencia y el nombre de este Mac. Comprobar licencia envía la clave de licencia y el identificador de la activación.";
 
 /* Storage */
 "settings.pane.storage" = "Almacenamiento";
