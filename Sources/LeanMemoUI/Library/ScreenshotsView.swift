@@ -3,6 +3,7 @@
 
 import AppKit
 import LeanMemoCore
+import QuickLook
 import SwiftUI
 
 /// The Screenshots tab of a recording: one card per screenshot, in the order they were taken.
@@ -15,6 +16,7 @@ struct ScreenshotsView: View {
     let reveal: ScreenshotReveal?
     let actions: LibraryActions
     @State private var markedNumber: Int?
+    @State private var previewedURL: URL?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let t = Strings()
 
@@ -29,12 +31,14 @@ struct ScreenshotsView: View {
                     LazyVStack(spacing: 12) {
                         ForEach(state.cards) { card in
                             ScreenshotCardView(
-                                card: card, canDescribe: state.canDescribe, isMarked: isMarked(card), actions: actions)
+                                card: card, canDescribe: state.canDescribe, isMarked: isMarked(card), actions: actions,
+                                preview: { previewedURL = card.url })
                                 .id(card.id)
                         }
                     }
                     .padding(20)
                 }
+                .quickLookPreview($previewedURL, in: state.cards.map(\.url))
                 .task {
                     // The cards have not been laid out when the tab appears, so the screenshot asked for is scrolled to a moment later.
                     await Task.yield()
@@ -74,6 +78,7 @@ private struct ScreenshotCardView: View {
     let canDescribe: Bool
     let isMarked: Bool
     let actions: LibraryActions
+    let preview: () -> Void
     @State private var isExpanded = false
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
@@ -88,7 +93,7 @@ private struct ScreenshotCardView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             ScreenshotThumbnail(
-                url: card.url, pixelSize: CGSize(width: screenshot.width, height: screenshot.height))
+                url: card.url, pixelSize: CGSize(width: screenshot.width, height: screenshot.height), preview: preview)
             VStack(alignment: .leading, spacing: 8) {
                 header
                 if let description = screenshot.description {
@@ -122,6 +127,7 @@ private struct ScreenshotCardView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAction(named: t("notes.showInTranscript", time)) { actions.revealInTranscript(offsetMs) }
+        .accessibilityAction(named: t("screenshots.quickLook"), preview)
         .accessibilityAction(named: t("screenshots.open")) { actions.openScreenshot(id) }
         .accessibilityAction(named: t("row.showInFinder")) { actions.showScreenshotInFinder(id) }
         .accessibilityActions {
@@ -150,6 +156,7 @@ private struct ScreenshotCardView: View {
                 .foregroundStyle(.secondary)
             Spacer(minLength: 8)
             Menu {
+                Button(t("screenshots.quickLook"), systemImage: "eye", action: preview)
                 Button(t("screenshots.open"), systemImage: "arrow.up.forward.app") { actions.openScreenshot(id) }
                 Button(t("row.showInFinder"), systemImage: "folder") { actions.showScreenshotInFinder(id) }
                 if canDescribe, card.activity != .describing {

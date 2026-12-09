@@ -51,11 +51,29 @@ struct ScreenshotThumbnail: View {
     let url: URL
     /// The size of the picture in pixels, so the space is kept before the picture is decoded.
     let pixelSize: CGSize
+    /// Called when the picture is clicked: it is shown large.
+    let preview: () -> Void
     @State private var image: CGImage?
     @State private var isMissing = false
+    private let t = Strings()
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        Button(action: preview) { picture(in: shape) }
+            .buttonStyle(.plain)
+            .disabled(image == nil)
+            .help(t("screenshots.quickLook"))
+            .pointerStyle(.zoomIn)
+            .accessibilityHidden(true)
+            .task(id: url) {
+                image = ThumbnailCache.image(for: url)
+                guard image == nil else { return }
+                image = await ThumbnailCache.load(url)
+                isMissing = image == nil
+            }
+    }
+
+    private func picture(in shape: RoundedRectangle) -> some View {
         ZStack {
             Color.primary.opacity(0.06)
             if let image {
@@ -72,13 +90,7 @@ struct ScreenshotThumbnail: View {
         .frame(width: width, height: Self.height)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5))
-        .accessibilityHidden(true)
-        .task(id: url) {
-            image = ThumbnailCache.image(for: url)
-            guard image == nil else { return }
-            image = await ThumbnailCache.load(url)
-            isMissing = image == nil
-        }
+        .contentShape(shape)
     }
 
     /// The picture's width at `height`, kept between that of a tall window and an ultra-wide display.

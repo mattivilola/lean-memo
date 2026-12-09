@@ -5,6 +5,8 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
+- **Click a screenshot to see it large**: a picture on the Screenshots tab opens in Quick Look, where you can zoom, go full screen and step through the meeting's screenshots with the arrow keys.
+
 ## 1.2.0 - 2026-12-09
 
 - **Take a screenshot from the recording indicator**: the camera on the indicator takes one right away, as the button in the menu-bar popover does.
