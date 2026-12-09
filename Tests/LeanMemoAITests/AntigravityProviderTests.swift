@@ -142,8 +142,8 @@ import Testing
             return CommandResult()
         }
         let slowProvider = provider(slow)
-        let schema = schema
-        let task = Task { try await slowProvider.complete(system: "S", user: "U", images: [Data([1])], schema: schema) }
+        let slowSchema = schema
+        let task = Task { try await slowProvider.complete(system: "S", user: "U", images: [Data([1])], schema: slowSchema) }
         while slow.calls.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         let folder = try call(slow).workingDirectory
         task.cancel()
