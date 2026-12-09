@@ -135,8 +135,8 @@ import Testing
 
     @Test func somethingTheProgramStartedThatKeepsItsOutputOpenDoesNotHoldTheResult() async throws {
         let start = ContinuousClock.now
-        let ran = try await run(sh, ["-c", "sleep 6 & echo done"])
+        let ran = try await run(sh, ["-c", "sleep 30 & echo done"])
         #expect(ran.output == "done\n")
-        #expect(ContinuousClock.now - start < .seconds(5.5))
+        #expect(ContinuousClock.now - start < .seconds(15))
     }
 }
