@@ -63,6 +63,9 @@ final class AppCommands {
         NSWorkspace.shared.open(library.storage.root)
     }
 
+    /// Opens the page that says how to install the program of a subscription.
+    func openInstallPage(for kind: AIProviderKind) { open(kind.installURL) }
+
     func buyLicense() { open(Self.checkoutURL) }
     func manageLicenseDevices() { open(Self.customerPortalURL) }
 
@@ -142,9 +145,13 @@ final class AppCommands {
         perform("deleting a screenshot") { try store?.deleteScreenshot(id: id) }
     }
 
-    func copyConsentLine() {
+    func copyToPasteboard(_ text: String) {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(settings.effectiveConsentLine, forType: .string)
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    func copyConsentLine() {
+        copyToPasteboard(settings.effectiveConsentLine)
         guard let id = coordinator.activeSession?.id else { return }
         perform("saving the consent line state") { try store?.setConsentLineCopied(id: id) }
     }

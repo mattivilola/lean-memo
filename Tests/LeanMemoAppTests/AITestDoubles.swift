@@ -99,3 +99,58 @@ final class ScriptedProvider: LLMProvider {
 }
 
 let notesJSON = #"{"summary":"The team agreed.","decisions":[],"actionItems":[],"openQuestions":[]}"#
+
+/// Runs no program. It answers each call from a closure and records what it was asked.
+final class StubCommandRunner: CommandRunner {
+    struct Call: Equatable {
+        var executable: URL
+        var arguments: [String]
+    }
+
+    typealias Responder = @Sendable (Call) -> CommandResult
+
+    private let responder: Responder
+    private let recorded = Mutex<[Call]>([])
+
+    init(_ responder: @escaping Responder) {
+        self.responder = responder
+    }
+
+    /// Tools that report their version and, unless a flag says otherwise, that they are signed in.
+    static func tools(codexSignedIn: Bool = true, antigravitySignedIn: Bool = true) -> StubCommandRunner {
+        StubCommandRunner { call in
+            let isCodex = call.executable.lastPathComponent == "codex"
+            switch call.arguments {
+            case ["--version"]:
+                return CommandResult(exitCode: 0, standardOutput: Data((isCodex ? "codex-cli 0.174.0\n" : "1.5.26\n").utf8))
+            case ["login", "status"]:
+                return codexSignedIn
+                    ? CommandResult(exitCode: 0, standardError: Data("Logged in using ChatGPT\n".utf8))
+                    : CommandResult(exitCode: 1, standardError: Data("Not logged in\n".utf8))
+            case ["usage", "--json"]:
+                let status = antigravitySignedIn ? "SUCCESS" : "ERROR"
+                return CommandResult(exitCode: 0, standardOutput: Data(#"{"status":"\#(status)"}"#.utf8))
+            default:
+                return CommandResult(exitCode: 99)
+            }
+        }
+    }
+
+    var calls: [Call] { recorded.withLock { $0 } }
+
+    func run(
+        _ executable: URL, arguments: [String], workingDirectory: URL, environment: [String: String], input: Data?, timeLimit: Duration
+    ) async throws -> CommandResult {
+        let call = Call(executable: executable, arguments: arguments)
+        recorded.withLock { $0.append(call) }
+        return responder(call)
+    }
+}
+
+/// A file system in memory for finding tools: the files that may be run.
+struct FakeToolFileSystem: ToolFileSystem {
+    var executables: Set<String>
+
+    func isExecutableFile(atPath path: String) -> Bool { executables.contains(path) }
+    func contentsOfDirectory(atPath path: String) -> [String] { [] }
+}

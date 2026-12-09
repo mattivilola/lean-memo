@@ -54,6 +54,8 @@ public struct PrivacyPaneState: Equatable, Sendable {
     public var flavor: BuildFlavor
     /// The AI server the person connected, or nil. It is the one host that is not fixed, so it is listed with the others.
     public var aiEndpoint: AIEndpoint?
+    /// The subscription the person connected, whose program sends the text to its vendor, or nil.
+    public var aiTool: AIProviderKind?
     /// Whether the place of a recording is saved, and what macOS says about the Location permission.
     public var location: PermissionSwitchState
     /// Whether the calendar is used, and what macOS says about the Calendar permission.
@@ -70,6 +72,7 @@ public struct PrivacyPaneState: Equatable, Sendable {
 
     public init(
         microphone: PermissionStatus, systemAudio: PermissionStatus, folderPath: String, flavor: BuildFlavor, aiEndpoint: AIEndpoint? = nil,
+        aiTool: AIProviderKind? = nil,
         location: PermissionSwitchState = PermissionSwitchState(isOn: false, permission: .notAsked),
         calendar: PermissionSwitchState = PermissionSwitchState(isOn: false, permission: .notAsked)
     ) {
@@ -78,6 +81,7 @@ public struct PrivacyPaneState: Equatable, Sendable {
         self.folderPath = folderPath
         self.flavor = flavor
         self.aiEndpoint = aiEndpoint
+        self.aiTool = aiTool
         self.location = location
         self.calendar = calendar
     }
@@ -134,7 +138,7 @@ public struct PrivacyPane: View {
                 Text(t("recording.folder.privacy"))
             }
             Section(t("privacy.network")) {
-                Text(state.connections.isEmpty && state.aiEndpoint == nil ? t("privacy.network.none") : t("privacy.network.complete"))
+                Text(state.connections.isEmpty && state.aiEndpoint == nil && state.aiTool == nil ? t("privacy.network.none") : t("privacy.network.complete"))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(state.connections, id: \.name) { connection in
@@ -142,6 +146,9 @@ public struct PrivacyPane: View {
                 }
                 if let endpoint = state.aiEndpoint {
                     aiRow(endpoint)
+                }
+                if let tool = state.aiTool {
+                    toolRow(tool)
                 }
             }
         }
@@ -198,6 +205,19 @@ public struct PrivacyPane: View {
                 Text(t("network.ai.purpose")).foregroundStyle(.secondary)
                 detail(t("privacy.network.when"), t("network.ai.trigger"))
                 detail(t("privacy.network.sent"), endpoint.isLocal ? t("network.ai.sentLocal") : t("network.ai.sent"))
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// A subscription: Lean Memo talks to the program on this Mac, and the program talks to its vendor.
+    private func toolRow(_ tool: AIProviderKind) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(tool.toolName) (\(tool.vendor))").font(.body.weight(.medium))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(t("network.ai.purpose")).foregroundStyle(.secondary)
+                detail(t("privacy.network.when"), t("network.ai.trigger"))
+                detail(t("privacy.network.sent"), "\(t("network.tool.sent.how", tool.toolName, tool.vendor, tool.account)) \(t("network.tool.sent.what"))")
             }
         }
         .padding(.vertical, 2)

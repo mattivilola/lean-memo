@@ -13,9 +13,28 @@ public struct AIPaneState: Equatable, Sendable {
         case failed(AIError)
     }
 
-    /// The address and model the connection was last saved with, or the defaults.
+    /// What is waiting for the person's consent.
+    public enum Consent: Equatable, Sendable {
+        case server(host: String)
+        case subscription(AIProviderKind)
+    }
+
+    /// What is known about the program a subscription goes through.
+    public enum Tool: Equatable, Sendable {
+        /// Looking for the program and asking it whether it is signed in.
+        case checking
+        case notFound
+        /// `path` is as it is shown, shortened with `~`.
+        case found(path: String, version: String?, signIn: ToolSignIn)
+    }
+
+    /// The way of connecting the pane shows the form for: the one that is connected, or the one the person picked.
+    public var provider: AIProviderKind
+    /// The address and model the connection was last saved with, or the defaults. For a subscription the model is empty when the
+    /// tool's own default is used.
     public var address: String
     public var model: String
+    /// Whether `provider` is the way that is connected.
     public var isConnected: Bool
     /// True when an API key is saved in the Keychain. The key itself is never shown again.
     public var hasSavedKey: Bool
@@ -23,14 +42,17 @@ public struct AIPaneState: Equatable, Sendable {
     public var models: [String]
     public var notesAutomatic: Bool
     public var status: Status
-    /// The host that waits for the person's consent. While it is set, the consent sheet is shown.
-    public var consentHost: String?
+    /// The program of a subscription; unused for the server kind.
+    public var tool: Tool
+    /// What waits for the person's consent. While it is set, the consent sheet is shown.
+    public var consent: Consent?
 
     public init(
-        address: String = AIEndpoint.defaultAddress, model: String = AppSettings.defaultAIModel, isConnected: Bool = false,
-        hasSavedKey: Bool = false, models: [String] = [], notesAutomatic: Bool = true, status: Status = .notConnected,
-        consentHost: String? = nil
+        provider: AIProviderKind = .server, address: String = AIEndpoint.defaultAddress, model: String = AppSettings.defaultAIModel,
+        isConnected: Bool = false, hasSavedKey: Bool = false, models: [String] = [], notesAutomatic: Bool = true,
+        status: Status = .notConnected, tool: Tool = .checking, consent: Consent? = nil
     ) {
+        self.provider = provider
         self.address = address
         self.model = model
         self.isConnected = isConnected
@@ -38,30 +60,46 @@ public struct AIPaneState: Equatable, Sendable {
         self.models = models
         self.notesAutomatic = notesAutomatic
         self.status = status
-        self.consentHost = consentHost
+        self.tool = tool
+        self.consent = consent
     }
 }
 
 public struct AIPaneActions {
-    /// Connects with what is in the fields: the address, the API key (empty to keep the saved one) and the model.
-    public var connect: (_ address: String, _ apiKey: String, _ model: String) -> Void
-    /// The person agreed to send text to the host that asked for consent.
+    /// The person picked a way of connecting. Nothing is connected or disconnected by it.
+    public var select: (AIProviderKind) -> Void
+    /// Connects with what is in the fields: the address and the API key (empty to keep the saved one), which a subscription has none
+    /// of, and the model.
+    public var connect: (_ provider: AIProviderKind, _ address: String, _ apiKey: String, _ model: String) -> Void
+    /// The person agreed to send text to what asked for consent.
     public var confirmConsent: () -> Void
     public var cancelConsent: () -> Void
     public var disconnect: () -> Void
     public var setNotesAutomatic: (Bool) -> Void
-    /// The pane was shown: the model list may be asked for again.
+    /// Asks for the program of a subscription with an open panel.
+    public var chooseTool: (AIProviderKind) -> Void
+    /// Opens the page that says how to install the program of a subscription.
+    public var installTool: (AIProviderKind) -> Void
+    /// Copies a command the person runs in Terminal.
+    public var copyCommand: (String) -> Void
+    /// The pane was shown: the model list, or the program of a subscription and its sign-in, may be asked for again.
     public var appeared: () -> Void
 
     public init(
-        connect: @escaping (String, String, String) -> Void, confirmConsent: @escaping () -> Void, cancelConsent: @escaping () -> Void,
-        disconnect: @escaping () -> Void, setNotesAutomatic: @escaping (Bool) -> Void, appeared: @escaping () -> Void
+        select: @escaping (AIProviderKind) -> Void, connect: @escaping (AIProviderKind, String, String, String) -> Void,
+        confirmConsent: @escaping () -> Void, cancelConsent: @escaping () -> Void, disconnect: @escaping () -> Void,
+        setNotesAutomatic: @escaping (Bool) -> Void, chooseTool: @escaping (AIProviderKind) -> Void,
+        installTool: @escaping (AIProviderKind) -> Void, copyCommand: @escaping (String) -> Void, appeared: @escaping () -> Void
     ) {
+        self.select = select
         self.connect = connect
         self.confirmConsent = confirmConsent
         self.cancelConsent = cancelConsent
         self.disconnect = disconnect
         self.setNotesAutomatic = setNotesAutomatic
+        self.chooseTool = chooseTool
+        self.installTool = installTool
+        self.copyCommand = copyCommand
         self.appeared = appeared
     }
 }
@@ -84,42 +122,22 @@ public struct AIPane: View {
     public var body: some View {
         SettingsForm {
             Section {
-                TextField(t("ai.address"), text: $address, prompt: Text(verbatim: AIEndpoint.defaultAddress).foregroundStyle(.tertiary))
-                    .autocorrectionDisabled()
-                    .disabled(isBusy)
-                LabeledContent(t("ai.key")) {
-                    // A field's own placeholder starts at the leading edge, next to the label, whatever the alignment, so it is drawn here
-                    // to sit where the typed key does and where the Address is.
-                    ZStack(alignment: .trailing) {
-                        SecureField(t("ai.key"), text: $apiKey)
-                            .labelsHidden()
-                            .multilineTextAlignment(.trailing)
-                            .accessibilityHint(keyPrompt)
-                            .disabled(isBusy)
-                        if apiKey.isEmpty {
-                            Text(keyPrompt)
-                                .foregroundStyle(.tertiary)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                        }
-                    }
+                Picker(t("ai.use"), selection: Binding(get: { state.provider }, set: { actions.select($0) })) {
+                    Text(t("ai.use.server")).tag(AIProviderKind.server)
+                    Text(t("ai.use.codex")).tag(AIProviderKind.codex)
+                    Text(t("ai.use.antigravity")).tag(AIProviderKind.antigravity)
                 }
-                LabeledContent(t("ai.model")) {
-                    HStack(spacing: 4) {
-                        TextField(t("ai.model"), text: $model, prompt: Text(verbatim: AppSettings.defaultAIModel).foregroundStyle(.tertiary))
-                            .labelsHidden()
-                            .multilineTextAlignment(.trailing)
-                            .autocorrectionDisabled()
-                            .disabled(isBusy)
-                        modelMenu
-                    }
+                if state.provider.isSubscription {
+                    toolRows(state.provider)
+                } else {
+                    serverRows
                 }
                 statusLine
                 buttons
             } header: {
                 Text(t("ai.connection"))
             } footer: {
-                Text(t("ai.footer"))
+                Text(state.provider.isSubscription ? t("ai.tool.footer", state.provider.toolName, state.provider.vendor) : t("ai.footer"))
             }
             Section {
                 Toggle(t("ai.notes.automatic"), isOn: Binding(get: { state.notesAutomatic }, set: { actions.setNotesAutomatic($0) }))
@@ -130,13 +148,127 @@ public struct AIPane: View {
             }
         }
         .onAppear(perform: actions.appeared)
-        .sheet(isPresented: Binding(get: { state.consentHost != nil }, set: { if !$0 { actions.cancelConsent() } })) {
-            AIConsentSheet(host: state.consentHost ?? "", cancel: actions.cancelConsent, confirm: actions.confirmConsent)
+        .sheet(isPresented: Binding(get: { state.consent != nil }, set: { if !$0 { actions.cancelConsent() } })) {
+            switch state.consent {
+            case .server(let host)?: AIConsentSheet(host: host, cancel: actions.cancelConsent, confirm: actions.confirmConsent)
+            case .subscription(let kind)?: AIToolConsentSheet(kind: kind, cancel: actions.cancelConsent, confirm: actions.confirmConsent)
+            case nil: EmptyView()
+            }
+        }
+        // The fields show what the way that was picked was saved with.
+        .onChange(of: state.provider) {
+            address = state.address
+            model = state.model
+            apiKey = ""
         }
         // The key is kept in the field while a connection is being made, so a failure does not make the person type it again.
         .onChange(of: state.status) {
             if case .connected = state.status { apiKey = "" }
         }
+    }
+
+    @ViewBuilder private var serverRows: some View {
+        TextField(t("ai.address"), text: $address, prompt: Text(verbatim: AIEndpoint.defaultAddress).foregroundStyle(.tertiary))
+            .autocorrectionDisabled()
+            .disabled(isBusy)
+        LabeledContent(t("ai.key")) {
+            // A field's own placeholder starts at the leading edge, next to the label, whatever the alignment, so it is drawn here
+            // to sit where the typed key does and where the Address is.
+            ZStack(alignment: .trailing) {
+                SecureField(t("ai.key"), text: $apiKey)
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)
+                    .accessibilityHint(keyPrompt)
+                    .disabled(isBusy)
+                if apiKey.isEmpty {
+                    Text(keyPrompt)
+                        .foregroundStyle(.tertiary)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        LabeledContent(t("ai.model")) {
+            HStack(spacing: 4) {
+                TextField(t("ai.model"), text: $model, prompt: Text(verbatim: AppSettings.defaultAIModel).foregroundStyle(.tertiary))
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)
+                    .autocorrectionDisabled()
+                    .disabled(isBusy)
+                modelMenu
+            }
+        }
+    }
+
+    /// The program, whether it is signed in, and the model to ask it for.
+    @ViewBuilder private func toolRows(_ kind: AIProviderKind) -> some View {
+        // A row of its own, not a `LabeledContent`, which moves a long path below its label instead of shortening it.
+        HStack(spacing: 8) {
+            Text(t("ai.tool"))
+            Spacer(minLength: 8)
+            switch state.tool {
+            case .checking:
+                ProgressView().controlSize(.small)
+                Text(t("ai.tool.checking")).foregroundStyle(.secondary)
+            case .notFound:
+                Text(t("ai.tool.notFound")).foregroundStyle(.secondary)
+                Button(t("ai.tool.install")) { actions.installTool(kind) }.secondaryButton().controlSize(.small)
+                chooseButton(kind)
+            case .found(let path, let version, _):
+                Text(version.map { "\(path) · \($0)" } ?? path)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(.secondary)
+                    .help(path)
+                chooseButton(kind)
+            }
+        }
+        if case .found(_, _, let signIn) = state.tool {
+            LabeledContent(t("ai.tool.signIn")) {
+                switch signIn {
+                case .signedIn(let line):
+                    Text(line ?? t("ai.tool.signedIn")).foregroundStyle(.secondary)
+                case .notSignedIn:
+                    VStack(alignment: .trailing, spacing: 6) {
+                        HStack(spacing: 8) {
+                            Text(t("ai.tool.notSignedIn")).foregroundStyle(.secondary)
+                            Button(t("ai.tool.copyCommand")) { actions.copyCommand(kind.signInCommand) }
+                                .secondaryButton()
+                                .controlSize(.small)
+                        }
+                        // The status line below says the same once the person has tried to connect.
+                        if state.status != .failed(.notSignedIn(kind)) {
+                            Text(t.message(for: .notSignedIn(kind)))
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.trailing)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+        }
+        LabeledContent(t("ai.model")) {
+            // Drawn here for the same reason as the API key's placeholder: to sit where the typed model does.
+            ZStack(alignment: .trailing) {
+                TextField(t("ai.model"), text: $model)
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)
+                    .autocorrectionDisabled()
+                    .accessibilityHint(t("ai.model.toolDefault"))
+                    .disabled(isBusy)
+                if model.isEmpty {
+                    Text(t("ai.model.toolDefault"))
+                        .foregroundStyle(.tertiary)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+    }
+
+    private func chooseButton(_ kind: AIProviderKind) -> some View {
+        Button(t("ai.tool.choose")) { actions.chooseTool(kind) }.secondaryButton().controlSize(.small)
     }
 
     private var isBusy: Bool { state.status == .connecting }
@@ -189,12 +321,14 @@ public struct AIPane: View {
 
     /// With a connection, the button saves changes and is available only after something was changed.
     private var hasChanges: Bool {
-        address != state.address || model != state.model || !apiKey.isEmpty
+        state.provider.isSubscription ? model != state.model : address != state.address || model != state.model || !apiKey.isEmpty
     }
 
+    /// A server needs an address and a model; a subscription needs neither, because the tool has its own default model.
     private var canConnect: Bool {
-        !isBusy && !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (!state.isConnected || hasChanges)
+        guard !isBusy, !state.isConnected || hasChanges else { return false }
+        return state.provider.isSubscription
+            || (!address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     private var buttons: some View {
@@ -209,7 +343,7 @@ public struct AIPane: View {
                 .disabled(isBusy)
             }
             Button(state.isConnected ? t("ai.save") : t("ai.connect")) {
-                actions.connect(address, apiKey, model)
+                actions.connect(state.provider, address, apiKey, model)
             }
             .buttonStyle(ProminentButtonStyle(fill: BrandColor.accent, size: .compact))
             .keyboardShortcut(.defaultAction)
@@ -226,9 +360,35 @@ struct AIConsentSheet: View {
     private let t = Strings()
 
     var body: some View {
+        ConsentSheetLayout(title: t("ai.consent.title", host), message: t("ai.consent.message", host), cancel: cancel, confirm: confirm)
+    }
+}
+
+/// Asks once, in plain words, before text and screenshots are given to a subscription's program.
+struct AIToolConsentSheet: View {
+    let kind: AIProviderKind
+    let cancel: () -> Void
+    let confirm: () -> Void
+    private let t = Strings()
+
+    var body: some View {
+        ConsentSheetLayout(
+            title: t("ai.tool.consent.title", kind.toolName, kind.vendor),
+            message: t("ai.tool.consent.message", kind.toolName, kind.vendor, kind.account), cancel: cancel, confirm: confirm)
+    }
+}
+
+private struct ConsentSheetLayout: View {
+    let title: String
+    let message: String
+    let cancel: () -> Void
+    let confirm: () -> Void
+    private let t = Strings()
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(t("ai.consent.title", host)).font(.headline)
-            Text(t("ai.consent.message", host))
+            Text(title).font(.headline)
+            Text(message)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()

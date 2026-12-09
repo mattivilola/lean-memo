@@ -112,7 +112,7 @@ import Testing
         let locale = Locale(identifier: language)
         let plain = [
             "invalidAddress", "unauthorized", "notFound", "rateLimited", "offline", "timedOut", "declined", "cutOff", "badAnswer", "tooLong",
-            "keyNotSaved",
+            "keyNotSaved", "notSignedIn.codex", "notSignedIn.antigravity",
         ]
         for name in plain {
             let key = "ai.error.\(name)"
@@ -120,9 +120,29 @@ import Testing
             #expect(text != key && !text.contains("%"), "\(language): \(key)")
         }
         #expect(L10n.string("ai.error.modelNotListed", "gpt-6-sol", locale: locale).contains("gpt-6-sol"))
+        #expect(L10n.string("ai.error.toolNotFound", "Codex", locale: locale).contains("Codex"))
         #expect(L10n.string("ai.error.status", 502, locale: locale).contains("502"))
         let withMessage = L10n.string("ai.error.statusMessage", 400, "context too long", locale: locale)
         #expect(withMessage.contains("400") && withMessage.contains("context too long"))
+    }
+
+    /// The texts of a subscription are real sentences in every language, with the tool, its vendor and the account filled in.
+    @Test(arguments: languages) func subscriptionTextsResolve(language: String) {
+        let locale = Locale(identifier: language)
+        for kind in AIProviderKind.allCases.filter(\.isSubscription) {
+            let arguments = [kind.toolName, kind.vendor, kind.account]
+            let texts = [
+                L10n.string("ai.tool.footer", kind.toolName, kind.vendor, locale: locale),
+                L10n.string("ai.tool.consent.title", kind.toolName, kind.vendor, locale: locale),
+                L10n.string("ai.tool.consent.message", kind.toolName, kind.vendor, kind.account, locale: locale),
+                L10n.string("network.tool.sent.how", kind.toolName, kind.vendor, kind.account, locale: locale),
+            ]
+            for text in texts {
+                #expect(!text.contains("%") && !text.hasPrefix("ai.") && !text.hasPrefix("network."), "\(language): \(text)")
+                #expect(text.contains(kind.toolName) || text.contains(kind.vendor), "\(language): \(text)")
+            }
+            #expect(texts[2].contains(kind.account) && texts[3].contains(kind.account), "\(language): \(arguments)")
+        }
     }
 
     private static func placeholders(in string: String) -> [String] {

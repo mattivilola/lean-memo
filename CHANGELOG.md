@@ -6,6 +6,7 @@ under **What's New** and is the text of its GitHub release.
 ## Unreleased
 
 - **AI notes and Ask**, off until you connect an AI in Settings → AI. Use OpenAI or any server that speaks the same protocol, such as Ollama or LM Studio on your Mac. Your API key is kept in the Keychain.
+- **Use your ChatGPT or Google subscription** as the AI instead of an API key (Settings → AI → Use). Lean Memo starts OpenAI's Codex or Google's Antigravity command-line tool on your Mac, which you install and sign in to yourself; each request counts against your plan. Lean Memo never reads their sign-in, and disconnecting never signs them out.
 - The **Notes** tab of a meeting has a summary, decisions, action items and open questions, each with a time that shows that place in the transcript and plays the audio from there. Notes are written after each transcript, or when you click Write Again, and say which model wrote them.
 - **Ask** answers a question about one meeting or all of them, and shows the moments in the transcripts it rests on. Click one to see it in the transcript and play it.
 - Only the text of the transcripts involved, the meetings' titles and dates, and your question are sent, and only to the server you chose, with your agreement. Audio and screenshots are never sent. Keep a meeting from the AI in its menu in the Library. Settings → Privacy lists the server.

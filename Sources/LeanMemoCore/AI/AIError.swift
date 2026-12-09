@@ -27,6 +27,12 @@ public enum AIError: Error, Equatable, Sendable {
     case keyNotSaved
     /// The server lists its models, and this one is not among them.
     case modelNotListed(String)
+    /// The subscription tool is not installed where Lean Memo looks, or could not be started.
+    case toolNotFound(AIProviderKind)
+    /// The subscription tool is not signed in to the person's account.
+    case notSignedIn(AIProviderKind)
+    /// The subscription tool ended without an answer, with its own words for why when it gave any.
+    case toolFailed(AIProviderKind, message: String?)
     /// Any other status, with the server's own message when it gave one.
     case unexpected(status: Int, message: String?)
 }

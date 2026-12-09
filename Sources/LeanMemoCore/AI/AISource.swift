@@ -19,4 +19,9 @@ public struct AISource: Equatable, Sendable {
     public init(model: String, endpoint: AIEndpoint) {
         self.init(model: model, host: endpoint.host, isLocal: endpoint.isLocal)
     }
+
+    /// A subscription's result: the chosen model, or the tool's name while the tool's own default is used.
+    public init(subscription kind: AIProviderKind, model: String) {
+        self.init(model: model.isEmpty ? kind.toolName : model, host: kind.sourceHost, isLocal: false)
+    }
 }

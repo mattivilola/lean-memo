@@ -33,6 +33,11 @@ import Testing
             #expect(settings.aiModel == "gpt-6-luna")
             #expect(!settings.aiConnected)
             #expect(settings.aiNotesAutomatic)
+            #expect(settings.aiProvider == .server)
+            for kind in AIProviderKind.allCases {
+                #expect(settings.subscriptionModel(for: kind).isEmpty)
+                #expect(settings.toolPath(for: kind) == nil)
+            }
             #expect(!settings.screenshotAtStart)
             #expect(settings.screenshotInterval == .off)
             #expect(!settings.screenshotOnChange)
@@ -53,6 +58,44 @@ import Testing
             #expect(reread.aiModel == "llama3")
             #expect(reread.aiConnected)
             #expect(!reread.aiNotesAutomatic)
+        }
+    }
+
+    @Test func theKindOfAIAndEachSubscriptionsModelAndToolAreRememberedSeparately() throws {
+        try withSettings { settings, defaults in
+            settings.aiProvider = .antigravity
+            settings.setSubscriptionModel("gpt-6-terra", for: .codex)
+            settings.setSubscriptionModel("gemini-3", for: .antigravity)
+            settings.setToolPath("/Applications/Tools/codex", for: .codex)
+            settings.setToolPath("/Applications/Tools/agy", for: .antigravity)
+            settings.aiModel = "llama3"
+            let reread = AppSettings(defaults: defaults)
+            #expect(reread.aiProvider == .antigravity)
+            #expect(reread.subscriptionModel(for: .codex) == "gpt-6-terra")
+            #expect(reread.subscriptionModel(for: .antigravity) == "gemini-3")
+            #expect(reread.toolPath(for: .codex) == "/Applications/Tools/codex")
+            #expect(reread.toolPath(for: .antigravity) == "/Applications/Tools/agy")
+            #expect(reread.aiModel == "llama3")
+            reread.setToolPath(nil, for: .codex)
+            #expect(AppSettings(defaults: defaults).toolPath(for: .codex) == nil)
+            #expect(AppSettings(defaults: defaults).toolPath(for: .antigravity) == "/Applications/Tools/agy")
+        }
+    }
+
+    @Test func theServerKindHasNeitherASubscriptionModelNorAToolPath() throws {
+        try withSettings { settings, _ in
+            settings.setSubscriptionModel("ignored", for: .server)
+            settings.setToolPath("/ignored", for: .server)
+            #expect(settings.subscriptionModel(for: .server).isEmpty)
+            #expect(settings.toolPath(for: .server) == nil)
+            #expect(settings.aiModel == "gpt-6-luna")
+        }
+    }
+
+    @Test func anUnknownKindOfAIFallsBackToTheServer() throws {
+        try withSettings { settings, defaults in
+            defaults.set("something-new", forKey: "aiProvider")
+            #expect(settings.aiProvider == .server)
         }
     }
 

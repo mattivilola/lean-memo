@@ -322,7 +322,8 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
 
     private func aiCases() -> [(name: String, languages: [String], view: AnyView)] {
         let actions = AIPaneActions(
-            connect: { _, _, _ in }, confirmConsent: {}, cancelConsent: {}, disconnect: {}, setNotesAutomatic: { _ in }, appeared: {})
+            select: { _ in }, connect: { _, _, _, _ in }, confirmConsent: {}, cancelConsent: {}, disconnect: {}, setNotesAutomatic: { _ in },
+            chooseTool: { _ in }, installTool: { _ in }, copyCommand: { _ in }, appeared: {})
         func pane(_ state: AIPaneState) -> AnyView { AnyView(AIPane(state: state, actions: actions)) }
         let models = ["gpt-6-luna", "gpt-6-luna-mini", "gpt-6-terra"]
         let connected = AIPaneState(isConnected: true, hasSavedKey: true, models: models, status: .connected(host: "api.openai.com"))
@@ -338,6 +339,39 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("ai-error-offline", ["en"], pane(AIPaneState(status: .failed(.offline)))),
             ("ai-error-address", ["en"], pane(AIPaneState(address: "http://example.com", status: .failed(.invalidAddress)))),
             ("ai-error-key-not-saved", ["en"], pane(AIPaneState(status: .failed(.keyNotSaved)))),
+        ] + AIProviderKind.allCases.filter(\.isSubscription).flatMap { toolCases($0, pane: pane) }
+    }
+
+    /// The pane of a subscription in each state of its program, sign-in and connection.
+    private func toolCases(
+        _ kind: AIProviderKind, pane: @escaping (AIPaneState) -> AnyView
+    ) -> [(name: String, languages: [String], view: AnyView)] {
+        let name = kind.rawValue
+        let everywhere = ["en", "fi", "es"]
+        let signedIn: ToolSignIn = .signedIn(kind == .codex ? "Logged in using ChatGPT" : nil)
+        let version = kind == .codex ? "codex-cli 0.174.0" : "1.5.26"
+        let ready = AIPaneState.Tool.found(path: "~/.local/bin/\(kind.command)", version: version, signIn: signedIn)
+        func state(
+            tool: AIPaneState.Tool = ready, model: String = "", isConnected: Bool = false, status: AIPaneState.Status = .notConnected
+        ) -> AIPaneState {
+            AIPaneState(provider: kind, model: model, isConnected: isConnected, status: status, tool: tool)
+        }
+        return [
+            ("ai-\(name)-checking", ["en"], pane(state(tool: .checking))),
+            ("ai-\(name)-not-found", everywhere, pane(state(tool: .notFound))),
+            ("ai-\(name)-not-found-failed", ["en"], pane(state(tool: .notFound, status: .failed(.toolNotFound(kind))))),
+            ("ai-\(name)-not-signed-in", everywhere, pane(state(tool: .found(path: "~/.local/bin/\(kind.command)", version: version, signIn: .notSignedIn)))),
+            ("ai-\(name)-not-signed-in-failed", ["en"], pane(state(
+                tool: .found(path: "~/.local/bin/\(kind.command)", version: version, signIn: .notSignedIn), status: .failed(.notSignedIn(kind))))),
+            ("ai-\(name)-ready", everywhere, pane(state())),
+            ("ai-\(name)-ready-long-path", ["en"], pane(state(
+                tool: .found(path: "~/.nvm/versions/node/v22.11.0/bin/\(kind.command)", version: version, signIn: signedIn), model: "a-model-with-a-long-name-4.1-pro"))),
+            ("ai-\(name)-connecting", ["en"], pane(state(status: .connecting))),
+            ("ai-\(name)-connected", everywhere, pane(state(isConnected: true, status: .connected(host: kind.sourceHost)))),
+            ("ai-\(name)-connected-model", ["en"], pane(state(
+                model: "a-model-4.1", isConnected: true, status: .connected(host: kind.sourceHost)))),
+            ("ai-\(name)-error-limit", ["en"], pane(state(isConnected: true, status: .failed(.rateLimited)))),
+            ("ai-\(name)-error-unexpected", ["en"], pane(state(status: .failed(.toolFailed(kind, message: "The model is not available."))))),
         ]
     }
 
@@ -345,6 +379,10 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         for language in ["en", "fi", "es"] {
             for scheme in [ColorScheme.light, .dark] {
                 try render(AIConsentSheet(host: "api.openai.com", cancel: {}, confirm: {}), as: "settings-ai-consent", scheme: scheme, language: language)
+                for kind in AIProviderKind.allCases.filter(\.isSubscription) {
+                    try render(
+                        AIToolConsentSheet(kind: kind, cancel: {}, confirm: {}), as: "settings-ai-consent-\(kind.rawValue)", scheme: scheme, language: language)
+                }
             }
         }
     }
@@ -356,19 +394,21 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         let local = try #require(AIEndpoint(address: "http://localhost:11434/v1"))
         let off = PermissionSwitchState(isOn: false, permission: .notAsked)
         func pane(
-            microphone: PermissionStatus, flavor: BuildFlavor, ai: AIEndpoint? = nil, location: PermissionSwitchState = off,
+            microphone: PermissionStatus, flavor: BuildFlavor, ai: AIEndpoint? = nil, tool: AIProviderKind? = nil, location: PermissionSwitchState = off,
             calendar: PermissionSwitchState = off
         ) -> AnyView {
             AnyView(PrivacyPane(
                 state: PrivacyPaneState(
                     microphone: microphone, systemAudio: .unknown, folderPath: "/Users/anna/Library/Application Support/Lean Memo",
-                    flavor: flavor, aiEndpoint: ai, location: location, calendar: calendar),
+                    flavor: flavor, aiEndpoint: ai, aiTool: tool, location: location, calendar: calendar),
                 actions: actions))
         }
         return [
             ("privacy-ai", ["en", "fi", "es"], pane(microphone: .allowed, flavor: .official, ai: cloud)),
             ("privacy-ai-community", ["en"], pane(microphone: .allowed, flavor: .community, ai: cloud)),
             ("privacy-ai-local", ["en", "fi", "es"], pane(microphone: .allowed, flavor: .community, ai: local)),
+            ("privacy-ai-codex", ["en", "fi", "es"], pane(microphone: .allowed, flavor: .official, tool: .codex)),
+            ("privacy-ai-antigravity", ["en", "fi", "es"], pane(microphone: .allowed, flavor: .community, tool: .antigravity)),
             ("privacy", ["en", "fi", "es"], pane(microphone: .allowed, flavor: .official)),
             ("privacy-denied", ["en"], pane(microphone: .denied, flavor: .official)),
             ("privacy-not-asked", ["en"], pane(microphone: .notAsked, flavor: .official)),

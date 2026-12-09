@@ -103,3 +103,73 @@ func withTemporaryDirectory<Result>(_ body: (URL) async throws -> Result) async 
     defer { try? FileManager.default.removeItem(at: url) }
     return try await body(url)
 }
+
+/// Runs no program. It answers each call from a closure and records what it was asked, with the files that were in the working
+/// directory at that moment.
+final class StubCommandRunner: CommandRunner {
+    struct Call: Equatable {
+        var executable: URL
+        var arguments: [String]
+        var workingDirectory: URL
+        var environment: [String: String]
+        var input: Data?
+        var timeLimit: Duration
+        /// The files in the working directory when the program was started, by name.
+        var files: [String: Data]
+
+        var inputText: String { String(decoding: input ?? Data(), as: UTF8.self) }
+    }
+
+    typealias Responder = @Sendable (Call) async throws -> CommandResult
+
+    private let responder: Responder
+    private let recorded = Mutex<[Call]>([])
+
+    init(_ responder: @escaping Responder) {
+        self.responder = responder
+    }
+
+    convenience init(_ result: CommandResult) {
+        self.init { _ in result }
+    }
+
+    var calls: [Call] { recorded.withLock { $0 } }
+
+    func run(
+        _ executable: URL, arguments: [String], workingDirectory: URL, environment: [String: String], input: Data?, timeLimit: Duration
+    ) async throws -> CommandResult {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: workingDirectory.path)) ?? []
+        let files = Dictionary(uniqueKeysWithValues: names.compactMap { name in
+            (try? Data(contentsOf: workingDirectory.appending(path: name))).map { (name, $0) }
+        })
+        let call = Call(
+            executable: executable, arguments: arguments, workingDirectory: workingDirectory, environment: environment, input: input,
+            timeLimit: timeLimit, files: files)
+        recorded.withLock { $0.append(call) }
+        return try await responder(call)
+    }
+}
+
+extension CommandResult {
+    init(exitCode: Int32 = 0, output: String = "", error: String = "") {
+        self.init(exitCode: exitCode, standardOutput: Data(output.utf8), standardError: Data(error.utf8))
+    }
+}
+
+/// A file system in memory for finding tools: the files that may be run, and the names in folders.
+struct FakeFileSystem: ToolFileSystem {
+    var executables: Set<String> = []
+    var folders: [String: [String]] = [:]
+
+    func isExecutableFile(atPath path: String) -> Bool { executables.contains(path) }
+    func contentsOfDirectory(atPath path: String) -> [String] { folders[path] ?? [] }
+}
+
+let fakeTool = URL(filePath: "/Users/test/.local/bin/tool")
+
+/// The path with every symlink resolved, as `realpath` gives it: `/private/var/…` for what the temporary folder calls `/var/…`.
+func realPath(_ url: URL) -> String {
+    guard let resolved = realpath(url.path, nil) else { return url.path }
+    defer { free(resolved) }
+    return String(cString: resolved)
+}

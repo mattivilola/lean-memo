@@ -203,16 +203,33 @@ final class SettingsModel {
 
     var aiState: AIPaneState {
         _ = revision
+        let kind = ai.selected
         return AIPaneState(
-            address: settings.aiAddress, model: settings.aiModel, isConnected: ai.isConnected, hasSavedKey: ai.hasSavedKey,
-            models: ai.models, notesAutomatic: settings.aiNotesAutomatic, status: ai.status, consentHost: ai.consentHost)
+            provider: kind, address: settings.aiAddress, model: kind.isSubscription ? settings.subscriptionModel(for: kind) : settings.aiModel,
+            isConnected: ai.connectedKind == kind, hasSavedKey: ai.hasSavedKey, models: ai.models, notesAutomatic: settings.aiNotesAutomatic,
+            status: ai.status, tool: ai.tool(for: kind), consent: ai.consent)
     }
 
     var aiActions: AIPaneActions {
         AIPaneActions(
-            connect: { [ai] in ai.connect(address: $0, apiKey: $1, model: $2) }, confirmConsent: { [ai] in ai.confirmConsent() },
-            cancelConsent: { [ai] in ai.cancelConsent() }, disconnect: { [ai] in ai.disconnect() },
-            setNotesAutomatic: { [settings] in settings.aiNotesAutomatic = $0 }, appeared: { [ai] in ai.refreshModels() })
+            select: { [ai] in ai.select($0) }, connect: { [ai] in ai.connect($0, address: $1, apiKey: $2, model: $3) },
+            confirmConsent: { [ai] in ai.confirmConsent() }, cancelConsent: { [ai] in ai.cancelConsent() },
+            disconnect: { [ai] in ai.disconnect() }, setNotesAutomatic: { [settings] in settings.aiNotesAutomatic = $0 },
+            chooseTool: { [weak self] in self?.chooseTool(for: $0) }, installTool: { [commands] in commands.openInstallPage(for: $0) },
+            copyCommand: { [commands] in commands.copyToPasteboard($0) }, appeared: { [ai] in ai.appeared() })
+    }
+
+    private func chooseTool(for kind: AIProviderKind) {
+        NSApp.activate()
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        // The usual folders of such tools are hidden ones.
+        panel.showsHiddenFiles = true
+        panel.prompt = L10n.string("folder.choose")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        ai.chooseTool(at: url, for: kind)
     }
 
     var storageState: StoragePaneState {
@@ -265,7 +282,7 @@ final class SettingsModel {
         _ = revision
         return PrivacyPaneState(
             microphone: microphone, systemAudio: .unknown, folderPath: library.storage.root.path,
-            flavor: flavor, aiEndpoint: ai.endpoint, location: locationState, calendar: calendarState)
+            flavor: flavor, aiEndpoint: ai.endpoint, aiTool: ai.subscription, location: locationState, calendar: calendarState)
     }
 
     var privacyActions: PrivacyPaneActions {

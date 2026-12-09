@@ -67,6 +67,11 @@ public struct AppSettings: Sendable {
         static let aiModel = "aiModel"
         static let aiConnected = "aiConnected"
         static let aiNotesAutomatic = "aiNotesAutomatic"
+        static let aiProvider = "aiProvider"
+        static let aiCodexModel = "aiCodexModel"
+        static let aiAntigravityModel = "aiAntigravityModel"
+        static let aiCodexPath = "aiCodexPath"
+        static let aiAntigravityPath = "aiAntigravityPath"
         static let screenshotAtStart = "screenshotAtStart"
         static let screenshotInterval = "screenshotInterval"
         static let screenshotOnChange = "screenshotOnChange"
@@ -203,6 +208,46 @@ public struct AppSettings: Sendable {
     public var aiNotesAutomatic: Bool {
         get { bool(Key.aiNotesAutomatic, default: true) }
         nonmutating set { defaults.set(newValue, forKey: Key.aiNotesAutomatic) }
+    }
+
+    /// The kind of AI that is connected, or was the last one while none is: the server kind until the person connects another.
+    public var aiProvider: AIProviderKind {
+        get { raw(Key.aiProvider, default: .server) }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: Key.aiProvider) }
+    }
+
+    /// The model a subscription tool is asked for; empty means the tool's own default. Empty for the server kind, whose model is `aiModel`.
+    public func subscriptionModel(for kind: AIProviderKind) -> String {
+        switch kind {
+        case .server: ""
+        case .codex: defaults.string(forKey: Key.aiCodexModel) ?? ""
+        case .antigravity: defaults.string(forKey: Key.aiAntigravityModel) ?? ""
+        }
+    }
+
+    public func setSubscriptionModel(_ model: String, for kind: AIProviderKind) {
+        switch kind {
+        case .server: break
+        case .codex: defaults.set(model, forKey: Key.aiCodexModel)
+        case .antigravity: defaults.set(model, forKey: Key.aiAntigravityModel)
+        }
+    }
+
+    /// Where the person chose a subscription tool by hand; nil means it is found automatically, and always for the server kind.
+    public func toolPath(for kind: AIProviderKind) -> String? {
+        switch kind {
+        case .server: nil
+        case .codex: defaults.string(forKey: Key.aiCodexPath)
+        case .antigravity: defaults.string(forKey: Key.aiAntigravityPath)
+        }
+    }
+
+    public func setToolPath(_ path: String?, for kind: AIProviderKind) {
+        switch kind {
+        case .server: break
+        case .codex: defaults.set(path, forKey: Key.aiCodexPath)
+        case .antigravity: defaults.set(path, forKey: Key.aiAntigravityPath)
+        }
     }
 
     /// One screenshot when a recording starts.
