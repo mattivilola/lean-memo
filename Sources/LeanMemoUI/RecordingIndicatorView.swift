@@ -3,6 +3,41 @@
 
 import SwiftUI
 
+/// Whether Lean Memo takes screenshots by itself during the recording that is running.
+public enum AutomaticScreenshotsStatus: Equatable, Sendable {
+    case off
+    case on
+    /// On in Settings, and paused by the person for this recording.
+    case onHold
+}
+
+/// A camera for automatic screenshots, struck through while they are on hold.
+struct AutomaticScreenshotsSymbol: View {
+    let isOnHold: Bool
+
+    var body: some View {
+        if isOnHold {
+            Image(systemName: "camera.fill")
+                .opacity(0.55)
+                .overlay { Slash().stroke(style: StrokeStyle(lineWidth: 3.5, lineCap: .round)).blendMode(.destinationOut) }
+                .overlay { Slash().stroke(.foreground, style: StrokeStyle(lineWidth: 1.5, lineCap: .round)) }
+                .compositingGroup()
+        } else {
+            Image(systemName: "camera.fill")
+        }
+    }
+
+    /// From the top leading to the bottom trailing corner, a little taller than the glyph.
+    private struct Slash: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY - rect.height * 0.1))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY + rect.height * 0.1))
+            return path
+        }
+    }
+}
+
 public enum RecordingIndicatorState: Equatable, Sendable {
     case recording, muted, paused
 }
@@ -12,15 +47,17 @@ public struct RecordingIndicatorActions {
     public var pause: () -> Void
     public var resume: () -> Void
     public var toggleMicrophoneMute: () -> Void
+    public var toggleAutomaticScreenshots: () -> Void
 
     public init(
         stop: @escaping () -> Void, pause: @escaping () -> Void, resume: @escaping () -> Void,
-        toggleMicrophoneMute: @escaping () -> Void
+        toggleMicrophoneMute: @escaping () -> Void, toggleAutomaticScreenshots: @escaping () -> Void
     ) {
         self.stop = stop
         self.pause = pause
         self.resume = resume
         self.toggleMicrophoneMute = toggleMicrophoneMute
+        self.toggleAutomaticScreenshots = toggleAutomaticScreenshots
     }
 }
 
@@ -29,19 +66,44 @@ public struct RecordingIndicatorView: View {
     private let state: RecordingIndicatorState
     private let meter: LiveMeter
     private let actions: RecordingIndicatorActions
-    private let showsAutomaticScreenshots: Bool
+    private let automaticScreenshots: AutomaticScreenshotsStatus
     @Environment(\.brandArtwork) private var artwork
     private let t = Strings()
 
-    /// `showsAutomaticScreenshots` adds a small camera: Lean Memo takes screenshots by itself during this recording.
-    public init(state: RecordingIndicatorState, meter: LiveMeter, actions: RecordingIndicatorActions, showsAutomaticScreenshots: Bool = false) {
+    /// `automaticScreenshots` adds a small camera that pauses and resumes them: Lean Memo takes screenshots by itself during this recording.
+    public init(
+        state: RecordingIndicatorState, meter: LiveMeter, actions: RecordingIndicatorActions,
+        automaticScreenshots: AutomaticScreenshotsStatus = .off
+    ) {
         self.state = state
         self.meter = meter
         self.actions = actions
-        self.showsAutomaticScreenshots = showsAutomaticScreenshots && state != .paused
+        self.automaticScreenshots = state == .paused ? .off : automaticScreenshots
     }
 
     public var body: some View {
+        HStack(spacing: 0) {
+            controls
+            if automaticScreenshots != .off {
+                Button(action: actions.toggleAutomaticScreenshots) {
+                    AutomaticScreenshotsSymbol(isOnHold: automaticScreenshots == .onHold)
+                        .font(.caption)
+                        .foregroundStyle(BrandColor.Screen.muted)
+                        .frame(minWidth: 24, minHeight: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 7)
+                .help(toggleTitle)
+                .accessibilityLabel(toggleTitle)
+            }
+        }
+        .fixedSize()
+        .screenSurface(cornerRadius: 11)
+        .padding(ScreenSurface.margin)
+    }
+
+    private var controls: some View {
         Menu {
             Button(t("action.stop"), action: actions.stop)
             if state == .paused {
@@ -49,6 +111,10 @@ public struct RecordingIndicatorView: View {
             } else {
                 Button(t("action.pause"), action: actions.pause)
                 Button(state == .muted ? t("action.unmute") : t("action.mute"), action: actions.toggleMicrophoneMute)
+            }
+            if automaticScreenshots != .off {
+                Divider()
+                Button(toggleTitle, action: actions.toggleAutomaticScreenshots)
             }
         } label: {
             HStack(spacing: 8) {
@@ -64,24 +130,20 @@ public struct RecordingIndicatorView: View {
                     .font(.callout.weight(.medium))
                     .monospacedDigit()
                     .foregroundStyle(BrandColor.Screen.ink)
-                if showsAutomaticScreenshots {
-                    Image(systemName: "camera.fill")
-                        .font(.caption)
-                        .foregroundStyle(BrandColor.Screen.muted)
-                        .accessibilityHidden(true)
-                }
             }
-            .padding(.horizontal, 11)
+            .padding(.leading, 11)
+            .padding(.trailing, automaticScreenshots == .off ? 11 : 4)
             .padding(.vertical, 6)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
-        .fixedSize()
-        .screenSurface(cornerRadius: 11)
-        .padding(ScreenSurface.margin)
         .accessibilityLabel(t("indicator.label"))
-        .accessibilityValue(showsAutomaticScreenshots ? "\(stateDescription). \(t("indicator.autoScreenshots"))" : stateDescription)
+        .accessibilityValue(stateDescription)
+    }
+
+    private var toggleTitle: String {
+        automaticScreenshots == .onHold ? t("action.resumeAutoScreenshots") : t("action.pauseAutoScreenshots")
     }
 
     @ViewBuilder private var dot: some View {
@@ -96,6 +158,14 @@ public struct RecordingIndicatorView: View {
     }
 
     private var stateDescription: String {
+        switch automaticScreenshots {
+        case .off: stateName
+        case .on: "\(stateName). \(t("indicator.autoScreenshots"))"
+        case .onHold: "\(stateName). \(t("indicator.autoScreenshotsOnHold"))"
+        }
+    }
+
+    private var stateName: String {
         switch state {
         case .recording: t("statusItem.recording")
         case .muted: t("statusItem.muted")

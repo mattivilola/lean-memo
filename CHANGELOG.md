@@ -5,6 +5,8 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
+- **Pause automatic screenshots** during a recording: click the camera on the recording indicator or in the menu-bar popover, and click it again to resume. The camera is struck through while they are paused, and the pause ends with the recording.
+
 ## 1.1.0 - 2026-12-09
 
 - **Copy Notes** and **Copy Transcript**: a button on the Notes and Transcript tabs of a meeting copies what the tab shows. Pasted into Mail, Notes, Word or Teams it keeps its headings and lists; anywhere else it is plain text. The arrow next to the button copies it as Markdown.

@@ -302,6 +302,117 @@ private final class Harness {
         }
     }
 
+    // MARK: Hold
+
+    @Test func nothingIsTakenWhileOnHold() async throws {
+        try await withHarness { harness in
+            harness.settings.screenshotAtStart = true
+            harness.settings.screenshotInterval = .minutes2
+            harness.settings.screenshotOnChange = true
+            try harness.startRecording()
+            harness.automatic.setOnHold(true)
+            #expect(harness.automatic.isOnHold)
+            await harness.automatic.takeStartScreenshot()
+            await harness.sample(thumbnail(), at: 200)
+            await harness.sample(thumbnail(200), at: 205)
+            #expect(harness.screenshots.isEmpty)
+            #expect(harness.capturer.points.isEmpty && harness.capturer.samplePoints.isEmpty)
+        }
+    }
+
+    @Test func screenshotsContinueAfterTheHoldIsReleased() async throws {
+        try await withHarness { harness in
+            harness.settings.screenshotInterval = .minutes2
+            try harness.startRecording()
+            harness.automatic.setOnHold(true)
+            harness.automatic.setOnHold(false)
+            #expect(!harness.automatic.isOnHold)
+            await harness.sample(thumbnail(), at: 130)
+            #expect(harness.screenshots.map(\.origin) == [.timed])
+        }
+    }
+
+    @Test func aManualScreenshotDuringAHoldCountsAsTheLastScreenshot() async throws {
+        try await withHarness { harness in
+            harness.settings.screenshotInterval = .minutes2
+            try harness.startRecording()
+            harness.automatic.setOnHold(true)
+            harness.clock = date(100)
+            harness.capturer.samples = [thumbnail()]
+            await harness.service.take(at: .zero)
+            let manual = try #require(harness.screenshots.first)
+            harness.automatic.screenshotTaken(manual)
+            for _ in 0..<500 where !harness.capturer.samples.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+            harness.automatic.setOnHold(false)
+            await harness.sample(thumbnail(), at: 125)
+            #expect(harness.screenshots.map(\.origin) == [.manual])
+            await harness.sample(thumbnail(200), at: 220)
+            #expect(harness.screenshots.map(\.origin) == [.manual, .timed])
+        }
+    }
+
+    @Test func theHoldIsGoneWhenTheNextRecordingStarts() async throws {
+        try await withHarness { harness in
+            harness.settings.screenshotInterval = .minutes2
+            try harness.startRecording()
+            harness.automatic.setOnHold(true)
+            try harness.startRecording()
+            #expect(!harness.automatic.isOnHold)
+            await harness.sample(thumbnail(), at: 130)
+            #expect(harness.screenshots.map(\.origin) == [.timed])
+        }
+    }
+
+    @Test func theHoldEndsWithTheRecording() async throws {
+        try await withHarness { harness in
+            try harness.startRecording()
+            harness.automatic.setOnHold(true)
+            harness.automatic.recordingEnded()
+            #expect(!harness.automatic.isOnHold)
+        }
+    }
+
+    @Test func aHoldWithoutARecordingDoesNothing() async throws {
+        try await withHarness { harness in
+            harness.automatic.setOnHold(true)
+            #expect(!harness.automatic.isOnHold)
+        }
+    }
+
+    @Test func screenshotsResumeOnlyWhenTheHoldAndThePauseAreBothOver() async throws {
+        try await withHarness { harness in
+            harness.settings.screenshotInterval = .minutes2
+            try harness.startRecording()
+            harness.automatic.setOnHold(true)
+            harness.isPaused = true
+            harness.automatic.recordingPaused()
+            harness.automatic.setOnHold(false)
+            await harness.sample(thumbnail(), at: 130)
+            #expect(harness.screenshots.isEmpty)
+            harness.isPaused = false
+            harness.automatic.recordingResumed()
+            await harness.sample(thumbnail(), at: 260)
+            #expect(harness.screenshots.map(\.origin) == [.timed])
+        }
+    }
+
+    @Test func screenshotsResumeOnlyWhenThePauseAndTheHoldAreBothOver() async throws {
+        try await withHarness { harness in
+            harness.settings.screenshotInterval = .minutes2
+            try harness.startRecording()
+            harness.isPaused = true
+            harness.automatic.recordingPaused()
+            harness.automatic.setOnHold(true)
+            harness.isPaused = false
+            harness.automatic.recordingResumed()
+            await harness.sample(thumbnail(), at: 130)
+            #expect(harness.screenshots.isEmpty)
+            harness.automatic.setOnHold(false)
+            await harness.sample(thumbnail(), at: 260)
+            #expect(harness.screenshots.map(\.origin) == [.timed])
+        }
+    }
+
     // MARK: Failures and permission
 
     @Test func aFailedCaptureIsSkippedAndNothingIsDisturbed() async throws {

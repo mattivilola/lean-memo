@@ -97,6 +97,12 @@ final class SettingsModel {
         return settings.automaticScreenshotsAreOn
     }
 
+    /// What the popover and the recording indicator show about automatic screenshots: off, on, or on hold for this recording.
+    func automaticScreenshotsStatus(_ automatic: AutomaticScreenshots) -> AutomaticScreenshotsStatus {
+        guard automaticScreenshotsAreOn else { return .off }
+        return automatic.isOnHold ? .onHold : .on
+    }
+
     // MARK: Panes
 
     var generalState: GeneralPaneState {

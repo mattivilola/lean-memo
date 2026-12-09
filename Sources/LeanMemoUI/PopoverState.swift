@@ -43,12 +43,12 @@ public struct PopoverState: Equatable, Sendable {
     public var needsSpeechModel: Bool
     public var updates: UpdateStatus
     /// Lean Memo takes screenshots by itself during the recording that is running.
-    public var automaticScreenshots: Bool
+    public var automaticScreenshots: AutomaticScreenshotsStatus
 
     public init(
         status: Status, liveCall: String? = nil, callEnded: Bool = false, attention: [AttentionItem] = [], sessions: [SessionRowState] = [],
         shortcuts: Shortcuts = Shortcuts(), needsSpeechModel: Bool = false, updates: UpdateStatus = UpdateStatus(canCheck: false),
-        automaticScreenshots: Bool = false
+        automaticScreenshots: AutomaticScreenshotsStatus = .off
     ) {
         self.status = status
         self.liveCall = liveCall
@@ -136,6 +136,7 @@ public struct PopoverActions {
     public var showLibrary: () -> Void
     public var showSession: (Int64) -> Void
     public var checkForUpdates: () -> Void
+    public var toggleAutomaticScreenshots: () -> Void
 
     public init(
         startNote: @escaping () -> Void, recordLiveCall: @escaping () -> Void, stop: @escaping () -> Void,
@@ -149,7 +150,7 @@ public struct PopoverActions {
         takeScreenshot: @escaping () -> Void, retryTranscript: @escaping (Int64) -> Void,
         showTranscriptionSettings: @escaping () -> Void, dismissSpeechModelPrompt: @escaping () -> Void,
         showLibrary: @escaping () -> Void, showSession: @escaping (Int64) -> Void,
-        checkForUpdates: @escaping () -> Void
+        checkForUpdates: @escaping () -> Void, toggleAutomaticScreenshots: @escaping () -> Void
     ) {
         self.startNote = startNote
         self.recordLiveCall = recordLiveCall
@@ -178,5 +179,6 @@ public struct PopoverActions {
         self.showLibrary = showLibrary
         self.showSession = showSession
         self.checkForUpdates = checkForUpdates
+        self.toggleAutomaticScreenshots = toggleAutomaticScreenshots
     }
 }

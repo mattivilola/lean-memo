@@ -18,6 +18,7 @@ final class AppCommands {
     private let library: Library
     private let settings: AppSettings
     private let screenshots: ScreenshotService
+    private let automaticScreenshots: AutomaticScreenshots
     private let transcription: TranscriptionService
     private let notes: NotesService
     private let descriptions: DescriptionService
@@ -34,7 +35,8 @@ final class AppCommands {
 
     init(
         coordinator: CaptureCoordinator, library: Library, settings: AppSettings, screenshots: ScreenshotService,
-        transcription: TranscriptionService, notes: NotesService, descriptions: DescriptionService, updates: Updates,
+        automaticScreenshots: AutomaticScreenshots, transcription: TranscriptionService, notes: NotesService,
+        descriptions: DescriptionService, updates: Updates,
         presentSettings: @escaping (SettingsPane?) -> Void,
         presentLibrary: @escaping (Int64?) -> Void, presentWhatsNew: @escaping () -> Void,
         presentWelcomeGuide: @escaping () -> Void
@@ -43,6 +45,7 @@ final class AppCommands {
         self.library = library
         self.settings = settings
         self.screenshots = screenshots
+        self.automaticScreenshots = automaticScreenshots
         self.transcription = transcription
         self.notes = notes
         self.descriptions = descriptions
@@ -134,6 +137,9 @@ final class AppCommands {
     func allowAutomaticScreenshots() {
         if !screenshots.isPermitted { openScreenRecordingSettings() }
     }
+
+    /// Pauses automatic screenshots for the recording that is running, or resumes them.
+    func toggleAutomaticScreenshots() { automaticScreenshots.setOnHold(!automaticScreenshots.isOnHold) }
 
     func openLocationSettings() { openPrivacyPane("Privacy_LocationServices") }
     func openCalendarSettings() { openPrivacyPane("Privacy_Calendars") }
@@ -301,8 +307,8 @@ final class AppCommands {
             dismissSpeechModelPrompt: { [transcription] in transcription.dismissModelPrompt() },
             showLibrary: { [self] in showLibrary() },
             showSession: { [self] in showLibrary(sessionID: $0) },
-            checkForUpdates: { [self] in checkForUpdates() })
-
+            checkForUpdates: { [self] in checkForUpdates() },
+            toggleAutomaticScreenshots: { [self] in toggleAutomaticScreenshots() })
     }
 
     var bannerActions: BannerActions {
@@ -317,6 +323,6 @@ final class AppCommands {
     var indicatorActions: RecordingIndicatorActions {
         RecordingIndicatorActions(
             stop: { [self] in stop() }, pause: { [self] in pause() }, resume: { [self] in resume() },
-            toggleMicrophoneMute: { [self] in toggleMicrophoneMute() })
+            toggleMicrophoneMute: { [self] in toggleMicrophoneMute() }, toggleAutomaticScreenshots: { [self] in toggleAutomaticScreenshots() })
     }
 }

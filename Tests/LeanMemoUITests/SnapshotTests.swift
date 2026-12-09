@@ -17,9 +17,10 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         showStorageSetting: {}, dismiss: { _ in },
         showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in }, buyLicense: {}, showLicenseSettings: {}, takeScreenshot: {},
         retryTranscript: { _ in }, showTranscriptionSettings: {}, dismissSpeechModelPrompt: {},
-        showLibrary: {}, showSession: { _ in }, checkForUpdates: {})
+        showLibrary: {}, showSession: { _ in }, checkForUpdates: {}, toggleAutomaticScreenshots: {})
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
-    private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
+    private let indicatorActions = RecordingIndicatorActions(
+        stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, toggleAutomaticScreenshots: {})
 
     private let sessions = [
         SessionRowState(id: 3, title: "Zoom", startedAt: Date(timeIntervalSince1970: 1_796_731_200 + 3_600 * 2), duration: nil),
@@ -49,7 +50,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         func state(
             _ status: PopoverState.Status, liveCall: String? = nil, callEnded: Bool = false, attention: [AttentionItem] = [],
             sessions: [SessionRowState]? = nil, needsSpeechModel: Bool = false, updates: UpdateStatus = UpdateStatus(canCheck: true),
-            automaticScreenshots: Bool = false
+            automaticScreenshots: AutomaticScreenshotsStatus = .off
         ) -> PopoverState {
             PopoverState(
                 status: status, liveCall: liveCall, callEnded: callEnded, attention: attention, sessions: sessions ?? finishedSessions, shortcuts: shortcuts,
@@ -62,9 +63,13 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("recording", state(.recording(app: "Zoom", isMicrophoneMuted: false), sessions: sessions)),
             ("call-ended", state(.recording(app: "Zoom", isMicrophoneMuted: false), callEnded: true, sessions: sessions)),
             ("recording-note", state(.recording(app: nil, isMicrophoneMuted: false), sessions: sessions)),
-            ("recording-screenshots", state(.recording(app: "Zoom", isMicrophoneMuted: false), sessions: sessions, automaticScreenshots: true)),
-            ("muted-screenshots", state(.recording(app: "Zoom", isMicrophoneMuted: true), sessions: sessions, automaticScreenshots: true)),
-            ("paused-screenshots", state(.paused, sessions: sessions, automaticScreenshots: true)),
+            ("recording-screenshots", state(.recording(app: "Zoom", isMicrophoneMuted: false), sessions: sessions, automaticScreenshots: .on)),
+            (
+                "recording-screenshots-hold",
+                state(.recording(app: "Zoom", isMicrophoneMuted: false), sessions: sessions, automaticScreenshots: .onHold)
+            ),
+            ("muted-screenshots", state(.recording(app: "Zoom", isMicrophoneMuted: true), sessions: sessions, automaticScreenshots: .on)),
+            ("paused-screenshots", state(.paused, sessions: sessions, automaticScreenshots: .on)),
             ("muted", state(.recording(app: "Zoom", isMicrophoneMuted: true), sessions: sessions)),
             ("paused", state(.paused, sessions: sessions)),
             ("disabled", state(.disabled)),
@@ -117,13 +122,14 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
 
     @Test func renderIndicators() throws {
         for (name, state, screenshots) in [
-            ("recording", RecordingIndicatorState.recording, false), ("muted", .muted, false), ("paused", .paused, false),
-            ("recording-screenshots", .recording, true), ("muted-screenshots", .muted, true), ("paused-screenshots", .paused, true),
+            ("recording", RecordingIndicatorState.recording, AutomaticScreenshotsStatus.off), ("muted", .muted, .off), ("paused", .paused, .off),
+            ("recording-screenshots", .recording, .on), ("muted-screenshots", .muted, .on), ("paused-screenshots", .paused, .on),
+            ("recording-screenshots-hold", .recording, .onHold), ("muted-screenshots-hold", .muted, .onHold),
         ] {
             for language in name.hasSuffix("screenshots") ? ["en", "fi", "es"] : ["en"] {
                 for backdrop in Backdrop.allCases {
                     try render(
-                        RecordingIndicatorView(state: state, meter: meter, actions: indicatorActions, showsAutomaticScreenshots: screenshots),
+                        RecordingIndicatorView(state: state, meter: meter, actions: indicatorActions, automaticScreenshots: screenshots),
                         as: "indicator-\(name)", scheme: .dark, language: language, backdrop: backdrop)
                 }
             }

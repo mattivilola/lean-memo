@@ -18,9 +18,10 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
         showStorageSetting: {}, dismiss: { _ in },
         showInFinder: { _ in }, rename: { _, _ in }, delete: { _ in }, buyLicense: {}, showLicenseSettings: {}, takeScreenshot: {},
         retryTranscript: { _ in }, showTranscriptionSettings: {}, dismissSpeechModelPrompt: {},
-        showLibrary: {}, showSession: { _ in }, checkForUpdates: {})
+        showLibrary: {}, showSession: { _ in }, checkForUpdates: {}, toggleAutomaticScreenshots: {})
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
-    private let indicatorActions = RecordingIndicatorActions(stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {})
+    private let indicatorActions = RecordingIndicatorActions(
+        stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, toggleAutomaticScreenshots: {})
     private let meter = LiveMeter(elapsed: 754, microphoneLevel: 0.35, systemLevel: 0.2)
 
     private var state: PopoverState {

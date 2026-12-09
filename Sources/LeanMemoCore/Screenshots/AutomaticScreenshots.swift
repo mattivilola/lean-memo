@@ -3,11 +3,12 @@
 
 import CoreGraphics
 import Foundation
+import Observation
 
 /// Takes screenshots by itself while a recording runs, as the settings ask: one when the recording starts, and others at an
 /// interval or when the screen changes. It samples the screen every few seconds and lets `ScreenshotSampling` decide. Nothing
-/// is taken while no recording runs or while it is paused.
-@MainActor
+/// is taken while no recording runs, while it is paused or while the person has put automatic screenshots on hold.
+@MainActor @Observable
 public final class AutomaticScreenshots {
     /// How long after the recording starts the first screenshot is taken, so the meeting window is up.
     public static let startDelay: Duration = .seconds(2)
@@ -18,16 +19,19 @@ public final class AutomaticScreenshots {
         var isPaused = false
     }
 
-    private let settings: AppSettings
-    private let screenshots: ScreenshotService
-    private let capturer: any ScreenCapturing
-    private let pointer: @MainActor () -> CGPoint
-    private let now: @MainActor () -> Date
-    private let sleep: @Sendable (Duration) async throws -> Void
-    private let setPermissionMissing: @MainActor (Bool) -> Void
-    private var run: Run?
-    private var generation = 0
-    private var task: Task<Void, Never>?
+    @ObservationIgnored private let settings: AppSettings
+    @ObservationIgnored private let screenshots: ScreenshotService
+    @ObservationIgnored private let capturer: any ScreenCapturing
+    @ObservationIgnored private let pointer: @MainActor () -> CGPoint
+    @ObservationIgnored private let now: @MainActor () -> Date
+    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
+    @ObservationIgnored private let setPermissionMissing: @MainActor (Bool) -> Void
+    @ObservationIgnored private var run: Run?
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    /// The person has paused automatic screenshots for the recording that is running. It ends with the recording.
+    public private(set) var isOnHold = false
 
     /// - Parameters:
     ///   - pointer: Where the pointer is, which decides the display, as for a screenshot the person takes.
@@ -53,6 +57,7 @@ public final class AutomaticScreenshots {
     public func recordingStarted(_ session: Session) {
         guard session.id != nil else { return }
         stopLoop()
+        isOnHold = false
         run = Run(session: session, sampling: ScreenshotSampling(startedAt: session.startedAt))
         task = Task { [weak self, sleep] in
             do {
@@ -70,19 +75,24 @@ public final class AutomaticScreenshots {
 
     public func recordingPaused() {
         guard run != nil else { return }
-        run?.isPaused = true
-        run?.sampling.handle(.paused, options: options)
+        change { $0.run?.isPaused = true }
     }
 
     public func recordingResumed() {
         guard run != nil else { return }
-        run?.isPaused = false
-        run?.sampling.handle(.resumed, options: options)
+        change { $0.run?.isPaused = false }
     }
 
     public func recordingEnded() {
         stopLoop()
+        isOnHold = false
         run = nil
+    }
+
+    /// Puts automatic screenshots on hold for the recording that is running, or ends the hold. Does nothing when no recording runs.
+    public func setOnHold(_ onHold: Bool) {
+        guard run != nil, onHold != isOnHold else { return }
+        change { $0.isOnHold = onHold }
     }
 
     /// A screenshot the person took: it counts as the last screenshot of the recording.
@@ -94,6 +104,20 @@ public final class AutomaticScreenshots {
             guard generation == current else { return }
             self.run?.sampling.handle(.screenshotTaken(sample: sample, at: screenshot.takenAt, isAutomatic: false), options: options)
         }
+    }
+
+    /// Nothing is taken while the recording is paused or the hold is on. `ScreenshotSampling` hears of it when that begins and ends.
+    private var isIdle: Bool {
+        guard let run else { return true }
+        return run.isPaused || isOnHold
+    }
+
+    private func change(_ update: (AutomaticScreenshots) -> Void) {
+        let wasIdle = isIdle
+        update(self)
+        let isIdleNow = isIdle
+        guard wasIdle != isIdleNow else { return }
+        run?.sampling.handle(isIdleNow ? .paused : .resumed, options: options)
     }
 
     private func stopLoop() {
@@ -110,14 +134,14 @@ public final class AutomaticScreenshots {
 
     func takeStartScreenshot() async {
         let generation = generation
-        guard let run, !run.isPaused, settings.screenshotAtStart else { return }
+        guard let run, !isIdle, settings.screenshotAtStart else { return }
         await capture(.start, session: run.session, generation: generation)
     }
 
     /// One step of the loop: samples the screen and takes a screenshot when `ScreenshotSampling` says so.
     func sample() async {
         let generation = generation
-        guard let run, !run.isPaused else { return }
+        guard let run, !isIdle else { return }
         let options = options
         guard options.isOn, !run.sampling.isExhausted else {
             self.run?.sampling.handle(.sample(nil, at: now()), options: options)
@@ -136,7 +160,7 @@ public final class AutomaticScreenshots {
             AppLog.app.error("could not sample the screen: \(String(describing: error), privacy: .public)")
             sample = nil
         }
-        guard generation == self.generation, let current = self.run, !current.isPaused else { return }
+        guard generation == self.generation, let current = self.run, !isIdle else { return }
         guard case .capture(let origin) = self.run?.sampling.handle(.sample(sample, at: now()), options: options) else { return }
         await capture(origin, session: current.session, generation: generation, at: point)
     }

@@ -119,7 +119,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let updates = Updates(isCapturing: { [unowned coordinator] in coordinator.phase.isCapturing })
         self.updates = updates
         let commands = AppCommands(
-            coordinator: coordinator, library: library, settings: settings, screenshots: screenshots, transcription: transcription, notes: notes,
+            coordinator: coordinator, library: library, settings: settings, screenshots: screenshots, automaticScreenshots: automaticScreenshots,
+            transcription: transcription, notes: notes,
             descriptions: descriptions, updates: updates, presentSettings: { [weak self] in self?.showSettings($0) },
             presentLibrary: { [weak self] in self?.showLibrary($0) }, presentWhatsNew: { [weak self] in self?.showWhatsNew() },
             presentWelcomeGuide: { [weak self] in self?.showWelcomeGuide() })
@@ -147,12 +148,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsModel = model
         brandArtwork = artwork
         let popover = PopoverController(
-            coordinator: coordinator, store: library.store, model: model, transcription: transcription, updates: updates,
-            meterDriver: meterDriver, artwork: artwork, actions: commands.popoverActions)
+            coordinator: coordinator, store: library.store, model: model, automaticScreenshots: automaticScreenshots, transcription: transcription,
+            updates: updates, meterDriver: meterDriver, artwork: artwork, actions: commands.popoverActions)
         let statusItem = StatusItemController(coordinator: coordinator, commands: commands, updates: updates) { popover.toggle(relativeTo: $0) }
         let overlay = OverlayController(
-            coordinator: coordinator, settings: settings, model: model, commands: commands, meterDriver: meterDriver,
-            artwork: artwork, isStatusItemOnScreen: { [weak statusItem] in statusItem?.isOnScreen ?? false })
+            coordinator: coordinator, settings: settings, model: model, automaticScreenshots: automaticScreenshots, commands: commands,
+            meterDriver: meterDriver, artwork: artwork, isStatusItemOnScreen: { [weak statusItem] in statusItem?.isOnScreen ?? false })
         statusItem.onVisibilityChange = { [weak overlay] in overlay?.update() }
         let feedback = ScreenshotFeedback(commands: commands, artwork: artwork) { [unowned overlay] in overlay.freeTop(on: $0) }
         screenshotFeedback = feedback

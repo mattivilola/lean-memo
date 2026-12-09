@@ -66,12 +66,13 @@ private struct NoticeHost: View {
 private struct IndicatorHost: View {
     let coordinator: CaptureCoordinator
     let model: SettingsModel
+    let automaticScreenshots: AutomaticScreenshots
     let meter: LiveMeter
     let actions: RecordingIndicatorActions
     let artwork: BrandArtwork?
 
     var body: some View {
-        RecordingIndicatorView(state: state, meter: meter, actions: actions, showsAutomaticScreenshots: model.automaticScreenshotsAreOn)
+        RecordingIndicatorView(state: state, meter: meter, actions: actions, automaticScreenshots: model.automaticScreenshotsStatus(automaticScreenshots))
             .environment(\.brandArtwork, artwork)
     }
 
@@ -107,8 +108,8 @@ final class OverlayController {
     private var lastSizes: [ObjectIdentifier: NSSize] = [:]
 
     init(
-        coordinator: CaptureCoordinator, settings: AppSettings, model: SettingsModel, commands: AppCommands, meterDriver: MeterDriver,
-        artwork: BrandArtwork?, isStatusItemOnScreen: @escaping () -> Bool
+        coordinator: CaptureCoordinator, settings: AppSettings, model: SettingsModel, automaticScreenshots: AutomaticScreenshots,
+        commands: AppCommands, meterDriver: MeterDriver, artwork: BrandArtwork?, isStatusItemOnScreen: @escaping () -> Bool
     ) {
         self.coordinator = coordinator
         self.settings = settings
@@ -118,7 +119,8 @@ final class OverlayController {
         bannerPanel = FloatingPanel(rootView: BannerHost(coordinator: coordinator, actions: commands.bannerActions, artwork: artwork))
         indicatorPanel = FloatingPanel(
             rootView: IndicatorHost(
-                coordinator: coordinator, model: model, meter: meterDriver.meter, actions: commands.indicatorActions, artwork: artwork))
+                coordinator: coordinator, model: model, automaticScreenshots: automaticScreenshots, meter: meterDriver.meter,
+                actions: commands.indicatorActions, artwork: artwork))
         for panel in [bannerPanel, indicatorPanel] {
             resizeObservers.append(NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self, weak panel] _ in
                 MainActor.assumeIsolated {

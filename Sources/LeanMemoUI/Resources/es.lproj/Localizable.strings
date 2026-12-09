@@ -540,6 +540,9 @@
 "network.location.trigger" = "Cuando empieza una grabación";
 "network.location.sent" = "macOS envía a Apple las redes Wi-Fi cercanas y las coordenadas para encontrar la ubicación y poner nombre al lugar.";
 "indicator.autoScreenshots" = "Las capturas automáticas están activadas";
+"indicator.autoScreenshotsOnHold" = "Las capturas automáticas están en pausa durante esta grabación";
+"action.pauseAutoScreenshots" = "Pausar capturas automáticas";
+"action.resumeAutoScreenshots" = "Reanudar capturas automáticas";
 "library.attendees.one" = "Con %@";
 "library.attendees.two" = "Con %@ y %@";
 "library.attendees.three" = "Con %@, %@ y %@";

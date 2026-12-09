@@ -540,6 +540,9 @@
 "network.location.trigger" = "Kun tallennus alkaa";
 "network.location.sent" = "macOS lähettää lähellä olevat Wi-Fi-verkot ja koordinaatit Applelle, jotta sijainti löytyy ja paikalle saadaan nimi.";
 "indicator.autoScreenshots" = "Automaattiset kuvakaappaukset ovat päällä";
+"indicator.autoScreenshotsOnHold" = "Automaattiset kuvakaappaukset on keskeytetty tämän tallennuksen ajaksi";
+"action.pauseAutoScreenshots" = "Keskeytä automaattiset kuvakaappaukset";
+"action.resumeAutoScreenshots" = "Jatka automaattisia kuvakaappauksia";
 "library.attendees.one" = "Mukana %@";
 "library.attendees.two" = "Mukana %@ ja %@";
 "library.attendees.three" = "Mukana %@, %@ ja %@";

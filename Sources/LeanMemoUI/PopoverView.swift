@@ -22,7 +22,9 @@ public struct PopoverView: View {
         VStack(spacing: 0) {
             VStack(spacing: 12) {
                 if let version = state.updates.availableVersion { UpdateRow(version: version, actions: actions) }
-                StatusHeader(status: state.status, callEnded: state.callEnded, meter: meter, showsAutomaticScreenshots: state.automaticScreenshots)
+                StatusHeader(
+                    status: state.status, callEnded: state.callEnded, meter: meter, actions: actions,
+                    automaticScreenshots: state.automaticScreenshots)
                 HStack(spacing: 8) {
                     primaryAction
                     if state.status != .unlicensed { screenshotButton }
@@ -221,22 +223,32 @@ private struct StatusHeader: View {
     let status: PopoverState.Status
     let callEnded: Bool
     let meter: LiveMeter
-    let showsAutomaticScreenshots: Bool
+    let actions: PopoverActions
+    let automaticScreenshots: AutomaticScreenshotsStatus
     private let t = Strings()
 
     var body: some View {
         HStack(spacing: 8) {
-            StateDot(status: status)
-            Text(title)
-                .font(.headline)
-                .lineLimit(2)
-            Spacer(minLength: 8)
-            if showsAutomaticScreenshots, case .recording = status {
-                Image(systemName: "camera.fill")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(t("indicator.autoScreenshots"))
-                    .help(t("indicator.autoScreenshots"))
+            HStack(spacing: 8) {
+                StateDot(status: status)
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(2)
+                Spacer(minLength: 8)
+            }
+            .accessibilityElement(children: .combine)
+            if automaticScreenshots != .off, case .recording = status {
+                Button(action: actions.toggleAutomaticScreenshots) {
+                    AutomaticScreenshotsSymbol(isOnHold: automaticScreenshots == .onHold)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 24, minHeight: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(toggleTitle)
+                .accessibilityLabel(toggleTitle)
+                .accessibilityValue(automaticScreenshots == .onHold ? t("indicator.autoScreenshotsOnHold") : t("indicator.autoScreenshots"))
             }
             if showsElapsed {
                 Text(ElapsedTime.string(meter.elapsed))
@@ -245,7 +257,10 @@ private struct StatusHeader: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private var toggleTitle: String {
+        automaticScreenshots == .onHold ? t("action.resumeAutoScreenshots") : t("action.pauseAutoScreenshots")
     }
 
     private var showsElapsed: Bool {
