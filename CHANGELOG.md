@@ -5,6 +5,8 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-09
+
 - **Take a screenshot from the recording indicator**: the camera on the indicator takes one right away, as the button in the menu-bar popover does.
 - **Pause automatic screenshots** during a recording: click the camera with the clock on the recording indicator or in the menu-bar popover, and click it again to resume. It is struck through while they are paused, and the pause ends with the recording.
 
