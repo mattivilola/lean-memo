@@ -323,6 +323,7 @@ final class AppCommands {
     var indicatorActions: RecordingIndicatorActions {
         RecordingIndicatorActions(
             stop: { [self] in stop() }, pause: { [self] in pause() }, resume: { [self] in resume() },
-            toggleMicrophoneMute: { [self] in toggleMicrophoneMute() }, toggleAutomaticScreenshots: { [self] in toggleAutomaticScreenshots() })
+            toggleMicrophoneMute: { [self] in toggleMicrophoneMute() }, takeScreenshot: { [self] in takeScreenshot() },
+            toggleAutomaticScreenshots: { [self] in toggleAutomaticScreenshots() })
     }
 }

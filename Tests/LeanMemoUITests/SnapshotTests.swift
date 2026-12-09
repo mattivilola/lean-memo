@@ -20,7 +20,8 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         showLibrary: {}, showSession: { _ in }, checkForUpdates: {}, toggleAutomaticScreenshots: {})
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(
-        stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, toggleAutomaticScreenshots: {})
+        stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, takeScreenshot: {},
+        toggleAutomaticScreenshots: {})
 
     private let sessions = [
         SessionRowState(id: 3, title: "Zoom", startedAt: Date(timeIntervalSince1970: 1_796_731_200 + 3_600 * 2), duration: nil),

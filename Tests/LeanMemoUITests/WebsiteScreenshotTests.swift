@@ -21,7 +21,8 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
         showLibrary: {}, showSession: { _ in }, checkForUpdates: {}, toggleAutomaticScreenshots: {})
     private let bannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     private let indicatorActions = RecordingIndicatorActions(
-        stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, toggleAutomaticScreenshots: {})
+        stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, takeScreenshot: {},
+        toggleAutomaticScreenshots: {})
     private let meter = LiveMeter(elapsed: 754, microphoneLevel: 0.35, systemLevel: 0.2)
 
     private var state: PopoverState {

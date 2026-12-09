@@ -11,19 +11,19 @@ public enum AutomaticScreenshotsStatus: Equatable, Sendable {
     case onHold
 }
 
-/// A camera for automatic screenshots, struck through while they are on hold.
+/// A camera with a clock for automatic screenshots, struck through while they are on hold.
 struct AutomaticScreenshotsSymbol: View {
     let isOnHold: Bool
 
     var body: some View {
         if isOnHold {
-            Image(systemName: "camera.fill")
+            Image(systemName: "camera.badge.clock.fill")
                 .opacity(0.55)
                 .overlay { Slash().stroke(style: StrokeStyle(lineWidth: 3.5, lineCap: .round)).blendMode(.destinationOut) }
                 .overlay { Slash().stroke(.foreground, style: StrokeStyle(lineWidth: 1.5, lineCap: .round)) }
                 .compositingGroup()
         } else {
-            Image(systemName: "camera.fill")
+            Image(systemName: "camera.badge.clock.fill")
         }
     }
 
@@ -47,16 +47,19 @@ public struct RecordingIndicatorActions {
     public var pause: () -> Void
     public var resume: () -> Void
     public var toggleMicrophoneMute: () -> Void
+    public var takeScreenshot: () -> Void
     public var toggleAutomaticScreenshots: () -> Void
 
     public init(
         stop: @escaping () -> Void, pause: @escaping () -> Void, resume: @escaping () -> Void,
-        toggleMicrophoneMute: @escaping () -> Void, toggleAutomaticScreenshots: @escaping () -> Void
+        toggleMicrophoneMute: @escaping () -> Void, takeScreenshot: @escaping () -> Void,
+        toggleAutomaticScreenshots: @escaping () -> Void
     ) {
         self.stop = stop
         self.pause = pause
         self.resume = resume
         self.toggleMicrophoneMute = toggleMicrophoneMute
+        self.takeScreenshot = takeScreenshot
         self.toggleAutomaticScreenshots = toggleAutomaticScreenshots
     }
 }
@@ -84,20 +87,16 @@ public struct RecordingIndicatorView: View {
     public var body: some View {
         HStack(spacing: 0) {
             controls
+            if state != .paused {
+                iconButton(t("action.screenshot"), action: actions.takeScreenshot) { Image(systemName: "camera.fill") }
+            }
             if automaticScreenshots != .off {
-                Button(action: actions.toggleAutomaticScreenshots) {
+                iconButton(toggleTitle, action: actions.toggleAutomaticScreenshots) {
                     AutomaticScreenshotsSymbol(isOnHold: automaticScreenshots == .onHold)
-                        .font(.caption)
-                        .foregroundStyle(BrandColor.Screen.muted)
-                        .frame(minWidth: 24, minHeight: 24)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .padding(.trailing, 7)
-                .help(toggleTitle)
-                .accessibilityLabel(toggleTitle)
             }
         }
+        .padding(.trailing, state == .paused ? 0 : 7)
         .fixedSize()
         .screenSurface(cornerRadius: 11)
         .padding(ScreenSurface.margin)
@@ -112,9 +111,10 @@ public struct RecordingIndicatorView: View {
                 Button(t("action.pause"), action: actions.pause)
                 Button(state == .muted ? t("action.unmute") : t("action.mute"), action: actions.toggleMicrophoneMute)
             }
-            if automaticScreenshots != .off {
+            if state != .paused {
                 Divider()
-                Button(toggleTitle, action: actions.toggleAutomaticScreenshots)
+                Button(t("action.screenshot"), action: actions.takeScreenshot)
+                if automaticScreenshots != .off { Button(toggleTitle, action: actions.toggleAutomaticScreenshots) }
             }
         } label: {
             HStack(spacing: 8) {
@@ -132,7 +132,7 @@ public struct RecordingIndicatorView: View {
                     .foregroundStyle(BrandColor.Screen.ink)
             }
             .padding(.leading, 11)
-            .padding(.trailing, automaticScreenshots == .off ? 11 : 4)
+            .padding(.trailing, state == .paused ? 11 : 4)
             .padding(.vertical, 6)
         }
         .menuStyle(.button)
@@ -140,6 +140,19 @@ public struct RecordingIndicatorView: View {
         .menuIndicator(.hidden)
         .accessibilityLabel(t("indicator.label"))
         .accessibilityValue(stateDescription)
+    }
+
+    private func iconButton(_ title: String, action: @escaping () -> Void, @ViewBuilder symbol: () -> some View) -> some View {
+        Button(action: action) {
+            symbol()
+                .font(.caption)
+                .foregroundStyle(BrandColor.Screen.muted)
+                .frame(minWidth: 24, minHeight: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
     }
 
     private var toggleTitle: String {

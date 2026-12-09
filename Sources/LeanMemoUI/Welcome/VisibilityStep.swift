@@ -8,7 +8,8 @@ import SwiftUI
 struct VisibilityStep: View {
     private static let meter = LiveMeter(elapsed: 754)
     private static let noActions = RecordingIndicatorActions(
-        stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, toggleAutomaticScreenshots: {})
+        stop: {}, pause: {}, resume: {}, toggleMicrophoneMute: {}, takeScreenshot: {},
+        toggleAutomaticScreenshots: {})
     private static let noBannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     @Environment(\.holdsIllustrationsStill) private var holdsStill
     private let t = Strings()
