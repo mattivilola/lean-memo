@@ -1,0 +1,126 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 ILO Applications S.L. -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <title>Meeting Recording Privacy | Lean Memo</title>
+  <meta name="description" content="Learn where Lean Memo stores recordings, when it contacts GitHub and Polar, and what optional AI and Apple Location Services can receive.">
+  <link rel="canonical" href="https://leanmemo.com/privacy/">
+  <link rel="icon" href="/assets/branding/favicon.svg">
+  <link rel="stylesheet" href="/assets/guide.css">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://leanmemo.com/privacy/">
+  <meta property="og:title" content="Meeting Recording Privacy | Lean Memo">
+  <meta property="og:description" content="Learn where Lean Memo stores recordings, when it contacts GitHub and Polar, and what optional AI and Apple Location Services can receive.">
+  <meta property="og:image" content="https://leanmemo.com/assets/branding/og-image.png?v=2">
+  <meta property="og:image:alt" content="Lean Memo. Meeting notes for macOS.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Meeting Recording Privacy | Lean Memo">
+  <meta name="twitter:description" content="Learn where Lean Memo stores recordings, when it contacts GitHub and Polar, and what optional AI and Apple Location Services can receive.">
+  <meta name="twitter:image" content="https://leanmemo.com/assets/branding/og-image.png?v=2">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Lean Memo",
+      "item": "https://leanmemo.com/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Meeting Recording Privacy",
+      "item": "https://leanmemo.com/privacy/"
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <a class="brand" href="/">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="/assets/branding/wordmark-on-dark.svg">
+          <img src="/assets/branding/wordmark-on-light.svg" alt="Lean Memo" width="256" height="64">
+        </picture>
+      </a>
+      <nav aria-label="Product guides">
+          <a href="/meeting-recorder-mac/">Recording</a>
+          <a href="/meeting-transcription-mac/">Transcription</a>
+          <a href="/ai-meeting-notes-mac/">AI notes</a>
+          <a href="/privacy/" aria-current="page">Privacy</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="hero wrap" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="kicker">App data and connections</p>
+        <h1 id="page-title">Meeting recording privacy.</h1>
+        <p class="lead">Choose where your meeting files live. Recording, transcription and basic search run on your Mac, without an app account, analytics or telemetry.</p>
+        <div class="actions">
+          <a class="button" href="https://github.com/mattivilola/lean-memo/releases/latest/download/Lean-Memo.dmg">Download for Mac</a>
+          <a class="button secondary" href="/#pricing">See pricing</a>
+        </div>
+        <p class="requirements">macOS 26 or later · Apple silicon</p>
+      </div>
+      <figure class="shot shot-tall">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="/assets/screenshots/privacy-pane-dark.webp?v=3">
+    <img src="/assets/screenshots/privacy-pane-light.webp?v=3" width="1200" height="2274" alt="Privacy pane with microphone, system audio, location and calendar permissions and a list of network connections" decoding="async">
+  </picture>
+  <figcaption>Settings → Privacy before an AI is connected.</figcaption>
+</figure>
+    </section>
+    <section id="storage" class="band wrap" aria-labelledby="storage-title">
+  <h2 id="storage-title">Choose a recordings folder.</h2>
+  <div class="copy">
+    <p>Lean Memo stores audio, transcripts, notes and screenshots in the folder you choose. A cloud-synced folder can copy those files off the Mac. The app stores ordinary files, so the protection of the disk and folder matters. FileVault can protect files on the Mac’s startup disk.</p>
+<p>The Storage pane shows space used by the library. You can set a rule to clear older audio while keeping transcripts and screenshots, or run a one-time clean-up.</p>
+
+  </div>
+</section>
+<section id="connections" class="band wrap" aria-labelledby="connections-title">
+  <h2 id="connections-title">What connects where?</h2>
+  <div class="copy">
+    <dl>
+  <div><dt>GitHub</dt><dd>For speech model files when you choose Download, and for official-build updates when you check manually or leave daily checks on. GitHub sees your IP address and the requested files. Update checks also include the app version.</dd></div>
+  <div><dt>Polar</dt><dd>Official-build activation sends the licence key and your Mac’s name. When you select Check Licence, it sends the key and activation ID.</dd></div>
+  <div><dt>AI you connect</dt><dd>Notes, screenshot descriptions and Ask can use transcript text and screenshots, titles, dates, places, invited people’s names and email addresses, and your question. Audio is never sent. With a hosted subscription, Codex or Antigravity sends the request under your own account. A model on your Mac can handle it locally.</dd></div>
+  <div><dt>Apple Location Services</dt><dd>If you enable Place, macOS sends nearby Wi-Fi networks and coordinates to Apple when a recording begins to find and name that place.</dd></div>
+</dl>
+
+  </div>
+</section>
+<section id="controls" class="band wrap" aria-labelledby="controls-title">
+  <h2 id="controls-title">Decide what each recording includes.</h2>
+  <div class="copy">
+    <p>Place and Calendar are off by default. With Calendar enabled, a matching event can supply the recording’s title, place and invitees. If you connect a hosted AI, those meeting details may be part of a request.</p>
+<p>Automatic screenshots are also off by default. You can turn off automatic notes and descriptions or exclude meetings from AI. The in-app Privacy pane lists the connections available in your configuration.</p>
+<p><a href="/meeting-recorder-mac/">Read about recording and consent controls.</a> <a href="/ai-meeting-notes-mac/">Compare local and hosted AI options.</a></p>
+
+  </div>
+</section>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-inner wrap">
+      <p>© ILO Applications S.L.</p>
+      <nav aria-label="Project links">
+        <a href="/">Lean Memo home</a>
+        <a href="https://github.com/mattivilola/lean-memo">Source on GitHub</a>
+        <a href="https://github.com/mattivilola/lean-memo/releases">Release notes</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -8,20 +8,20 @@
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <title>Lean Memo | Local meeting notes for macOS</title>
-  <meta name="description" content="Lean Memo records calls on your Mac, transcribes them locally and makes your meetings searchable. Open source. €69 once for the official v1 licence.">
+  <title>Lean Memo | Mac Meeting Recorder and AI Notes</title>
+  <meta name="description" content="Record calls on your Mac without a meeting bot. Transcribe and search locally, then connect your own AI for meeting notes, screenshot descriptions and answers with citations.">
   <link rel="canonical" href="https://leanmemo.com/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://leanmemo.com/">
-  <meta property="og:title" content="Lean Memo | Local meeting notes for macOS">
-  <meta property="og:description" content="Record, transcribe and search your meetings on your Mac.">
+  <meta property="og:title" content="Lean Memo | Mac Meeting Recorder and AI Notes">
+  <meta property="og:description" content="Record and transcribe on your Mac. Get optional AI notes and answers with citations.">
   <meta property="og:image" content="https://leanmemo.com/assets/branding/og-image.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Lean Memo. Local meeting notes for macOS.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Lean Memo | Local meeting notes for macOS">
-  <meta name="twitter:description" content="Record, transcribe and search your meetings on your Mac.">
+  <meta name="twitter:title" content="Lean Memo | Mac Meeting Recorder and AI Notes">
+  <meta name="twitter:description" content="Record and transcribe on your Mac. Get optional AI notes and answers with citations.">
   <meta name="twitter:image" content="https://leanmemo.com/assets/branding/og-image.png?v=2">
   <meta name="twitter:image:alt" content="Lean Memo. Local meeting notes for macOS.">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#EFE8FB">
@@ -69,6 +69,7 @@
           "url": "https://leanmemo.com/",
           "operatingSystem": "macOS 26+",
           "applicationCategory": "BusinessApplication",
+          "downloadUrl": "https://github.com/mattivilola/lean-memo/releases/latest/download/Lean-Memo.dmg",
           "publisher": { "@id": "https://iloapps.com/#organization" },
           "offers": { "@type": "Offer", "price": "69", "priceCurrency": "EUR" }
         }
@@ -240,6 +241,10 @@
     .library-feature { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(1rem, 3vw, 2.5rem); align-items: center; margin-top: 2.4rem; padding: clamp(1.2rem, 3vw, 2.25rem); background: var(--soft); border: 1px solid var(--line); border-radius: var(--radius); }
     .library-feature h3 { margin-bottom: .8rem; font-size: clamp(1.35rem, 2.6vw, 2.1rem); }
     .library-feature p { color: var(--muted); }
+    .feature-story { display: grid; gap: clamp(2.4rem, 5vw, 4.5rem); margin-top: 2rem; }
+    .feature-story article { align-items: center; }
+    .feature-story h3 { font-size: clamp(1.45rem, 2.4vw, 2.05rem); }
+    .feature-story p { margin-top: .75rem; color: var(--muted); }
     .app-shot { min-width: 0; width: 100%; }
     .app-shot picture, .app-shot img { display: block; }
     .app-shot img { width: 100%; height: auto; }
@@ -347,7 +352,7 @@
       <div class="hero-copy">
         <p class="eyebrow" id="release-state"><span class="status-coming">Coming soon for macOS</span><span class="status-available">Available for macOS</span></p>
         <h1 id="hero-title">Lean Memo remembers your meetings. <span>Right on your Mac.</span></h1>
-        <p>A native macOS menu-bar app that records both sides of calls, transcribes them on your Mac, and makes them searchable. Open source. €69 once for the official v1 licence.</p>
+        <p>Record both sides of a call without a meeting bot. Transcribe and search on your Mac, and connect your own AI for notes and answers with citations. Open source. €69 once for the official v1 licence.</p>
         <div class="actions">
           <a class="button" data-link="download" href="https://github.com/mattivilola/lean-memo/releases/latest/download/Lean-Memo.dmg">Download now</a>
           <a class="button secondary" data-link="buy" href="https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH">Buy now</a>
@@ -395,7 +400,7 @@
           <p>Find the words you remember and pick up the conversation where they were spoken.</p>
         </div>
         <ol class="steps" role="list">
-          <li><strong>Start your call.</strong><p>Lean Memo detects microphone activity in supported apps such as Microsoft Teams and Zoom, and in supported browsers for calls such as Google Meet.</p></li>
+          <li><strong>Start your call.</strong><p>Lean Memo detects microphone activity in supported apps like Teams, Zoom, Slack, WhatsApp and Signal. It can also detect supported browsers for calls such as Google Meet, and iPhone calls answered on your Mac. <a href="/meeting-recorder-mac/">See supported apps and recording controls.</a></p></li>
           <li><strong>Choose whether to record.</strong><p>A banner gives you five seconds to skip.</p></li>
           <li><strong>Record both sides.</strong><p>Both sides of the conversation are captured on your Mac.</p></li>
           <li><strong>Transcribe on your Mac.</strong><p>The local model turns the recording into a searchable transcript.</p></li>
@@ -405,26 +410,73 @@
       <div class="library-feature">
         <div>
           <h3>Search across transcripts.</h3>
-          <p>The library lists matching meetings with a short excerpt. Open a match to see the highlighted words and play the audio from that timestamp.</p>
+          <p>The library searches meeting titles, transcripts, and text or descriptions from screenshots. Open a transcript match to see the highlighted words and replay the passage if the audio is available.</p>
+          <p><a href="/meeting-transcription-mac/">Explore on-device transcription and search.</a></p>
         </div>
         <figure class="app-shot app-shot-wide">
           <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/library-search-dark.webp">
-            <img src="assets/screenshots/library-search-light.webp" width="2080" height="1360" alt="Lean Memo’s library showing meeting search results and highlighted matches in a timestamped transcript" loading="lazy" decoding="async">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/library-search-dark.webp?v=2">
+            <img src="assets/screenshots/library-search-light.webp?v=2" width="2080" height="1360" alt="Lean Memo’s library showing meeting search results and highlighted matches in a timestamped transcript" loading="lazy" decoding="async">
           </picture>
           <figcaption>Library search with demo data.</figcaption>
         </figure>
       </div>
-      <!-- SCREENSHOT-SLOT: transcript-with-citation -->
-      <p class="section-copy"><strong>Ask is coming soon.</strong></p>
+    </section>
+
+    <section class="section wrap" id="notes-and-ask" aria-labelledby="notes-and-ask-title">
+      <div class="section-title">
+        <p class="eyebrow">Optional AI</p>
+        <h2 id="notes-and-ask-title">From the meeting to what matters.</h2>
+        <p>In Settings → AI, connect a local model, an OpenAI-compatible API, or your ChatGPT or Google subscription through Codex or Antigravity. <a href="/ai-meeting-notes-mac/">See how each option works.</a></p>
+      </div>
+      <div class="feature-story">
+        <article class="split">
+          <div>
+            <h3>Notes with timestamps.</h3>
+            <p>Get a summary, decisions, action items with owners and due dates when available, and open questions. Open a timestamp to revisit the passage. Notes are included in Markdown exports.</p>
+          </div>
+          <figure class="app-shot app-shot-wide">
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/notes-dark.webp">
+              <img src="assets/screenshots/notes-light.webp" width="2080" height="1360" alt="The Notes tab with a weekly planning summary and timestamped topics and decisions" loading="lazy" decoding="async">
+            </picture>
+          </figure>
+        </article>
+        <article class="split">
+          <div>
+            <h3>Ask a meeting. Or all of them.</h3>
+            <p>Ask what was decided about pricing. The answer can point to the transcript passages or screenshots it used, so you can check the original context.</p>
+          </div>
+          <!-- SCREENSHOT-SLOT: transcript-with-citation -->
+          <figure class="app-shot app-shot-wide">
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/ask-dark.webp">
+              <img src="assets/screenshots/ask-light.webp" width="2080" height="1360" alt="An Ask answer about pricing with transcript timestamps and a screenshot citation" loading="lazy" decoding="async">
+            </picture>
+          </figure>
+        </article>
+        <article class="split">
+          <div>
+            <h3>Find what was on screen.</h3>
+            <p>The Screenshots tab keeps captures with their timestamps and text recognised on the Mac. A connected AI can add searchable descriptions. Automatic screenshots are off by default.</p>
+          </div>
+          <figure class="app-shot app-shot-wide">
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/screenshots-dark.webp">
+              <img src="assets/screenshots/screenshots-light.webp" width="2080" height="1360" alt="The Screenshots tab showing preview images, timestamps, descriptions and text found on screen" loading="lazy" decoding="async">
+            </picture>
+          </figure>
+        </article>
+      </div>
     </section>
 
     <section class="section wrap" id="privacy" aria-labelledby="privacy-title">
       <div class="section-title">
         <p class="eyebrow">Local only</p>
         <h2 id="privacy-title">Your meeting files belong to you.</h2>
-        <p>Lean Memo saves audio, transcripts and screenshots to a folder you choose. It uses no app account, analytics or telemetry.</p>
+        <p>Lean Memo saves audio, transcripts, notes and screenshots to a folder you choose. It uses no app account, analytics or telemetry.</p>
         <p class="section-copy">A cloud-synced folder can copy files off the device. Lean Memo saves ordinary files, which FileVault can protect on your Mac’s startup disk.</p>
+        <p class="section-copy"><a href="/privacy/">Read the data and connection guide.</a></p>
       </div>
       <div class="privacy-layout">
         <div>
@@ -438,16 +490,18 @@
               <tr><th scope="row">Updates<br>GitHub</th><td>Daily if enabled, or when you choose Check for Updates</td><td>GitHub sees your IP address and the app version.</td></tr>
               <tr><th scope="row">Licence<br>Polar</th><td>When you activate a key or click Check Licence</td><td>Polar receives the key and your Mac’s name at activation. A manual check sends the key and activation ID.</td></tr>
               <tr><th scope="row">Speech model<br>GitHub</th><td>When you choose Download in the app</td><td>GitHub sees your IP address and which model files you request.</td></tr>
+              <tr><th scope="row">Optional AI</th><td>When you choose Write Notes, Describe or Ask, or when automatic notes and descriptions are enabled</td><td>Relevant transcript text and screenshots, meeting titles, dates, places, invited people’s names and email addresses, and your question. Audio is never sent. With a model on your Mac, these requests stay there.</td></tr>
+              <tr><th scope="row">Optional place<br>Apple</th><td>When a recording starts with Place enabled</td><td>macOS sends nearby Wi-Fi networks and coordinates to Apple Location Services to find and name the place.</td></tr>
             </tbody>
           </table>
         </div>
         <!-- SCREENSHOT-SLOT: what-connects-where -->
         <figure class="app-shot app-shot-privacy">
           <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/privacy-pane-dark.webp?v=2">
-            <img src="assets/screenshots/privacy-pane-light.webp?v=2" width="1200" height="2042" alt="Lean Memo’s Privacy settings showing permissions, the recordings folder, and the network connections list" loading="lazy" decoding="async">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/privacy-pane-dark.webp?v=3">
+            <img src="assets/screenshots/privacy-pane-light.webp?v=3" width="1200" height="2274" alt="Lean Memo’s Privacy settings showing audio, location and calendar permissions, the recordings folder, and network connections" loading="lazy" decoding="async">
           </picture>
-          <figcaption>The Privacy pane lists the services the app can contact. The table shows the details of each request.</figcaption>
+          <figcaption>The Privacy pane before an AI is connected.</figcaption>
         </figure>
       </div>
     </section>
@@ -548,12 +602,12 @@
       </div>
       <div class="faq">
         <details><summary>Is it legal to record?</summary><p>In Spain and Finland, you may generally record a conversation you take part in. Work recordings also involve processing personal data, so tell the other participants. Rules differ in other countries, and you are responsible for using Lean Memo lawfully.</p></details>
-        <details><summary>Where is my data?</summary><p>The app stores audio, transcripts and screenshots in the recordings folder you choose. Check that the folder is local if you want those files to stay on your Mac.</p></details>
+        <details><summary>Where is my data?</summary><p>The app stores audio, transcripts, notes and screenshots in the folder you choose. If you connect a hosted AI, requests can include transcript text, screenshots and meeting details. Audio is never sent to the AI. <a href="/privacy/">See what connects where.</a></p></details>
         <details><summary>Which Macs does it run on?</summary><p>Lean Memo requires an Apple silicon Mac running macOS 26 or later.</p></details>
         <details><summary>Which languages does it transcribe?</summary><p>You can select English, Finnish or Spanish, or let the local model detect the language automatically.</p></details>
         <details><summary>Why pay if it is open source?</summary><p>You can build Lean Memo yourself for free. The paid licence activates the official build, which includes automatic updates and support.</p></details>
         <details><summary>Does it join my calls as a bot?</summary><p>No. Lean Memo records on your Mac and nothing joins the call.</p></details>
-        <details><summary>Do I need an AI subscription?</summary><p>No. Recording, transcription and search run locally and need no AI subscription.</p></details>
+        <details><summary>Do I need an AI subscription?</summary><p>No. Recording, transcription and basic search run on your Mac. For optional notes, screenshot descriptions and Ask, use a local model, an OpenAI-compatible API, or your ChatGPT or Google subscription through its command-line tool.</p></details>
       </div>
     </section>
 
@@ -565,8 +619,8 @@
         <dt>Price</dt><dd>€69 once for the official v1 licence.</dd>
         <dt>Licence</dt><dd>AGPL-3.0 or later.</dd>
         <dt>System</dt><dd>macOS 26 or later on Apple silicon.</dd>
-        <dt>Data storage</dt><dd>Audio, transcripts and screenshots are saved to the recordings folder you choose.</dd>
-        <dt>Connections</dt><dd>GitHub for updates and speech models, Polar for licensing. <a href="#connections">See what is sent.</a></dd>
+        <dt>Data storage</dt><dd>Audio, transcripts, notes and screenshots are saved to the recordings folder you choose.</dd>
+        <dt>Connections</dt><dd>GitHub for updates and speech models, Polar for licensing, and optionally your AI and Apple Location Services. <a href="/privacy/">See what is sent.</a></dd>
         <dt>Developer</dt><dd>ILO Applications S.L.</dd>
       </dl>
     </section>

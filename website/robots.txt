@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+# SPDX-License-Identifier: AGPL-3.0-or-later
+User-agent: *
+Allow: /
+
+Sitemap: https://leanmemo.com/sitemap.xml
