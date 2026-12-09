@@ -24,6 +24,9 @@ fi
 mkdir -p .cache/modules .cache/spm .cache/config .cache/security
 export CLANG_MODULE_CACHE_PATH="$ROOT_DIR/.cache/modules"
 export SWIFTPM_MODULECACHE_OVERRIDE="$ROOT_DIR/.cache/modules"
+# With core.fsmonitor on, the Git that SwiftPM runs starts a watcher daemon that keeps SwiftPM's
+# output pipe open, and `swift package resolve` then waits for it forever. Build without the watcher.
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0=false
 SPM=(--cache-path "$ROOT_DIR/.cache/spm" --config-path "$ROOT_DIR/.cache/config" --security-path "$ROOT_DIR/.cache/security")
 # Restricted hosts may prohibit nesting SwiftPM's macOS sandbox. Opt out explicitly there.
 if [[ "${SWIFTPM_DISABLE_SANDBOX:-0}" == 1 ]]; then SPM+=(--disable-sandbox); fi
