@@ -284,6 +284,7 @@
 "library.noAudio" = "Ääni poistettu";
 "library.rename.hint" = "Nimeä uudelleen napsauttamalla";
 "library.export" = "Vie Markdown-muodossa…";
+"library.exportText" = "Vie tekstinä…";
 "library.transcribeAgain" = "Litteroi uudelleen";
 "library.delete.title" = "Poistetaanko “%@”?";
 "library.delete.message" = "Tallenne ja sen litteraatti poistetaan tältä Macilta. Tätä ei voi perua.";
@@ -472,6 +473,11 @@
 "detail.tab.label" = "Näytä";
 "detail.tab.transcript" = "Litteraatti";
 "detail.tab.notes" = "Muistio";
+"detail.copy.notes" = "Kopioi muistio";
+"detail.copy.transcript" = "Kopioi litteraatti";
+"detail.copy.markdown" = "Kopioi Markdownina";
+"detail.copied" = "Kopioitu";
+"detail.copy.help" = "Liitettäessä otsikot ja luettelot säilyvät, jos kohde tukee muotoilua; muualle liitetään pelkkä teksti.";
 "notes.notConnected.title" = "Muistio tarvitsee tekoälyn";
 "notes.notConnected.message" = "Yhdistä tekoäly asetuksissa, niin palavereistasi kirjoitetaan muistio. Ilman tekoälyä Lean Memo toimii kuten ennenkin.";
 "notes.excluded.title" = "Piilossa tekoälyltä";

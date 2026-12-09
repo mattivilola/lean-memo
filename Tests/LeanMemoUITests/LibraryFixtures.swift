@@ -321,7 +321,7 @@ enum LibraryFixtures {
     }
 
     static var noActions: LibraryActions { LibraryActions(
-        select: { _ in }, setFilter: { _ in }, rename: { _, _ in }, showInFinder: { _ in }, exportMarkdown: { _ in }, transcribeAgain: { _ in },
+        select: { _ in }, setFilter: { _ in }, rename: { _, _ in }, showInFinder: { _ in }, export: { _, _ in }, copy: { _, _, _ in }, transcribeAgain: { _ in },
         delete: { _ in }, togglePlayback: {}, seek: { _ in }, skip: { _ in }, playFrom: { _ in }, setSpeed: { _ in }, setBalance: { _ in },
         nextMatch: {}, previousMatch: {}, setTab: { _ in }, writeNotes: { _ in }, setAIExcluded: { _, _ in }, showAISettings: {},
         setAskShown: { _ in }, ask: { _, _ in }, cancelAsk: {}, openCitation: { _ in }, revealInTranscript: { _ in }, openScreenshot: { _ in },

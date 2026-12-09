@@ -5,9 +5,9 @@ import Foundation
 import Testing
 @testable import LeanMemoCore
 
-@Suite struct MarkdownExportTests {
+@Suite struct SessionExportTests {
     private let english = Locale(identifier: "en_GB")
-    private let labels = MarkdownExport.Labels(
+    private let labels = SessionExport.Labels(
         me: "Me", others: "Others", transcript: "Transcript", summary: "Summary", whoAndWhere: "Who and where", participants: "Participants",
         place: "Place", companies: "Companies", topics: "Topics", decisions: "Decisions", actionItems: "Action items",
         openQuestions: "Open questions", ownerFormat: "Owner: %@", dueFormat: "Due: %@")
@@ -57,13 +57,13 @@ import Testing
     }
 
     @Test func documentHasHeadingDetailsAndLabelledParagraphs() {
-        let text = MarkdownExport.document(
+        let text = SessionExport.document(
             session: session(),
             segments: [
                 segment(1, .microphone, 42_000, 45_000, "Hello."), segment(2, .microphone, 46_000, 48_000, "How are you?"),
                 segment(3, .system, 65_000, 70_000, "Fine, thanks."),
             ],
-            labels: labels, locale: english, timeZone: .gmt)
+            labels: labels, locale: english, timeZone: .gmt).markdown
         #expect(text == """
             # Weekly planning
 
@@ -91,9 +91,9 @@ import Testing
         openQuestions: [.init(text: "Who presents?", startMs: 122_000)], companies: ["Northwind", "Zoom"], placeMentioned: "Madrid office")
 
     @Test func theNotesComeAboveTheTranscript() {
-        let text = MarkdownExport.document(
+        let text = SessionExport.document(
             session: session(), segments: [segment(1, .microphone, 42_000, 45_000, "Hello.")], notes: fullNotes, labels: labels, locale: english,
-            timeZone: .gmt)
+            timeZone: .gmt).markdown
         #expect(text == """
             # Weekly planning
 
@@ -143,14 +143,14 @@ import Testing
     @Test func theSavedPlaceOfTheMeetingComesBeforeTheOneTheAIHeard() {
         var located = session()
         located.placeName = "Valencia, Spain"
-        let text = MarkdownExport.document(session: located, segments: [], notes: fullNotes, labels: labels, locale: english, timeZone: .gmt)
+        let text = SessionExport.document(session: located, segments: [], notes: fullNotes, labels: labels, locale: english, timeZone: .gmt).markdown
         #expect(text.contains("**Place:** Valencia, Spain"))
         #expect(!text.contains("Madrid office"))
     }
 
     @Test func partsTheNotesDoNotHaveAreLeftOut() {
         let plain = NotesContent(summary: "Short.", decisions: [], actionItems: [], openQuestions: [])
-        let text = MarkdownExport.document(session: session(), segments: [], notes: plain, labels: labels, locale: english, timeZone: .gmt)
+        let text = SessionExport.document(session: session(), segments: [], notes: plain, labels: labels, locale: english, timeZone: .gmt).markdown
         #expect(text == """
             # Weekly planning
 
@@ -166,27 +166,111 @@ import Testing
     }
 
     @Test func withoutNotesTheDocumentHasNoTranscriptHeading() {
-        let text = MarkdownExport.document(session: session(), segments: [], notes: nil, labels: labels, locale: english, timeZone: .gmt)
+        let text = SessionExport.document(session: session(), segments: [], notes: nil, labels: labels, locale: english, timeZone: .gmt).markdown
         #expect(!text.contains("## "))
     }
 
     @Test func documentWithoutAppOrEndTimeOmitsThem() {
-        let text = MarkdownExport.document(
-            session: session(appName: nil, endedAfter: nil), segments: [], labels: labels, locale: english, timeZone: .gmt)
+        let text = SessionExport.document(
+            session: session(appName: nil, endedAfter: nil), segments: [], labels: labels, locale: english, timeZone: .gmt).markdown
         #expect(text == "# Weekly planning\n\nTuesday, 8 December 2026 · 14:00\n")
     }
 
     @Test func hoursUseHourTimestamps() {
-        let text = MarkdownExport.document(
+        let text = SessionExport.document(
             session: session(endedAfter: 7_500), segments: [segment(1, .system, 3_725_000, 3_730_000, "Late.")], labels: labels,
-            locale: english, timeZone: .gmt)
+            locale: english, timeZone: .gmt).markdown
         #expect(text.contains("**Others** 1:02:05"))
         #expect(text.contains("14:00–16:05 · 2 hrs, 5 min · Zoom"))
     }
 
     @Test func fileNameStartsWithTheDayAndIsSafe() {
-        #expect(MarkdownExport.fileName(for: session(), timeZone: .gmt) == "2026-12-08 Weekly planning.md")
-        #expect(MarkdownExport.fileName(for: session(title: "Q4/Plan: final"), timeZone: .gmt) == "2026-12-08 Q4Plan final.md")
+        #expect(SessionExport.fileName(for: session(), format: .markdown, timeZone: .gmt) == "2026-12-08 Weekly planning.md")
+        #expect(SessionExport.fileName(for: session(title: "Q4/Plan: final"), format: .markdown, timeZone: .gmt) == "2026-12-08 Q4Plan final.md")
+    }
+
+    private func fullDocument(content: SessionExport.Content = .everything) -> ExportDocument {
+        SessionExport.document(
+            session: session(), segments: [segment(1, .microphone, 42_000, 45_000, "Hello.")], notes: fullNotes, content: content, labels: labels,
+            locale: english, timeZone: .gmt)
+    }
+
+    @Test func plainTextHasTheStructureWithoutTheMarkers() {
+        #expect(fullDocument().plainText == """
+            Weekly planning
+            Tuesday, 8 December 2026 · 14:00–14:45 · 45 min · Zoom
+
+            Summary
+            Pricing is settled.
+
+            Who and where
+            Participants
+            - Anna Virtanen (Northwind)
+            - Me
+
+            Place: Madrid office
+
+            Companies: Northwind, Zoom
+
+            Topics
+            - Pricing (0:27): The annual plan is chosen.
+
+            Decisions
+            - Launch with the annual plan. (0:27)
+
+            Action items
+            - Send the figures. — Owner: Anna · Due: today (0:27)
+            - Book interviews.
+
+            Open questions
+            - Who presents? (2:02)
+
+            Transcript
+            Me 0:42
+            Hello.
+
+            """)
+    }
+
+    @Test func htmlHasHeadingsParagraphsAndListsAndEscapes() {
+        let document = SessionExport.document(
+            session: session(title: "Q&A <draft>"), segments: [segment(1, .system, 0, 1_000, "a < b & c > d")], notes: NotesContent(summary: "Tom & Jerry.", decisions: [], actionItems: [], openQuestions: []),
+            labels: labels, locale: english, timeZone: .gmt)
+        #expect(document.html == "<meta charset=\"utf-8\"><h1>Q&amp;A &lt;draft&gt;</h1><p>Tuesday, 8 December 2026 · 14:00–14:45 · 45 min · Zoom</p>"
+            + "<h2>Summary</h2><p>Tom &amp; Jerry.</p><h2>Transcript</h2><p><strong>Others</strong> 0:00</p><p>a &lt; b &amp; c &gt; d</p>")
+        #expect(fullDocument().html.contains("<ul><li>Anna Virtanen (Northwind)</li><li>Me</li></ul>"))
+        #expect(fullDocument().html.contains("<ul><li><strong>Pricing</strong> (0:27): The annual plan is chosen.</li></ul>"))
+    }
+
+    @Test func notesOnlyHasNoTranscript() {
+        let text = fullDocument(content: .notes).markdown
+        #expect(text.contains("## Summary"))
+        #expect(!text.contains("## Transcript"))
+        #expect(!text.contains("Hello."))
+    }
+
+    @Test func transcriptOnlyHasNoNotes() {
+        #expect(fullDocument(content: .transcript).markdown == """
+            # Weekly planning
+
+            Tuesday, 8 December 2026 · 14:00–14:45 · 45 min · Zoom
+
+            **Me** 0:42
+
+            Hello.
+
+            """)
+    }
+
+    @Test func fileNameFollowsTheFormat() {
+        #expect(SessionExport.fileName(for: session(), format: .markdown, timeZone: .gmt) == "2026-12-08 Weekly planning.md")
+        #expect(SessionExport.fileName(for: session(), format: .plainText, timeZone: .gmt) == "2026-12-08 Weekly planning.txt")
+    }
+
+    @Test func formatsWriteTheirRendering() {
+        let document = fullDocument()
+        #expect(SessionExport.Format.markdown.text(of: document) == document.markdown)
+        #expect(SessionExport.Format.plainText.text(of: document) == document.plainText)
     }
 
     @Test func durationsAreAbbreviatedAndLocalised() {

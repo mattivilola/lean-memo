@@ -106,7 +106,11 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
     // MARK: Menu actions
 
     @objc private func exportMarkdown(_ sender: Any?) {
-        if let id = model.selectedID { commands.exportMarkdown(sessionID: id) }
+        if let id = model.selectedID { commands.export(sessionID: id, as: .markdown) }
+    }
+
+    @objc private func exportPlainText(_ sender: Any?) {
+        if let id = model.selectedID { commands.export(sessionID: id, as: .plainText) }
     }
 
     @objc private func showInFinder(_ sender: Any?) {
@@ -164,7 +168,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         guard window.isKeyWindow else { return false }
         let isTyping = window.firstResponder is NSText
         switch item.action {
-        case #selector(exportMarkdown(_:)), #selector(showInFinder(_:)):
+        case #selector(exportMarkdown(_:)), #selector(exportPlainText(_:)), #selector(showInFinder(_:)):
             return model.selectedSession != nil && (item.action == #selector(showInFinder(_:)) || model.selectedSession?.status != .recording)
         case #selector(showAsk(_:)):
             return true
@@ -210,6 +214,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         ])
         add(L10n.string("menu.file"), [
             item("library.export", #selector(exportMarkdown(_:)), "e", [.command, .shift], target: self),
+            item("library.exportText", #selector(exportPlainText(_:)), target: self),
             item("row.showInFinder", #selector(showInFinder(_:)), target: self),
             .separator(),
             item("menu.close", #selector(NSWindow.performClose(_:)), "w"),

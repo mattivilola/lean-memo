@@ -219,12 +219,23 @@ public struct LibraryState: Sendable {
     }
 }
 
+/// How copied notes or a copied transcript are written to the pasteboard.
+public enum CopyStyle {
+    /// Headings and lists where the app that pastes supports formatting, plain text elsewhere.
+    case formatted
+    /// Markdown text.
+    case markdown
+}
+
 public struct LibraryActions {
     public var select: (Int64?) -> Void
     public var setFilter: (String) -> Void
     public var rename: (Int64, String) -> Void
     public var showInFinder: (Int64) -> Void
-    public var exportMarkdown: (Int64) -> Void
+    /// Asks where to save the notes and the transcript of a recording, and writes them in a format.
+    public var export: (Int64, SessionExport.Format) -> Void
+    /// Copies the notes, the transcript or both of a recording to the pasteboard.
+    public var copy: (Int64, SessionExport.Content, CopyStyle) -> Void
     public var transcribeAgain: (Int64) -> Void
     public var delete: (Int64) -> Void
     public var togglePlayback: () -> Void
@@ -262,7 +273,8 @@ public struct LibraryActions {
 
     public init(
         select: @escaping (Int64?) -> Void, setFilter: @escaping (String) -> Void, rename: @escaping (Int64, String) -> Void,
-        showInFinder: @escaping (Int64) -> Void, exportMarkdown: @escaping (Int64) -> Void, transcribeAgain: @escaping (Int64) -> Void,
+        showInFinder: @escaping (Int64) -> Void, export: @escaping (Int64, SessionExport.Format) -> Void,
+        copy: @escaping (Int64, SessionExport.Content, CopyStyle) -> Void, transcribeAgain: @escaping (Int64) -> Void,
         delete: @escaping (Int64) -> Void, togglePlayback: @escaping () -> Void, seek: @escaping (TimeInterval) -> Void,
         skip: @escaping (TimeInterval) -> Void, playFrom: @escaping (TimeInterval) -> Void, setSpeed: @escaping (Double) -> Void,
         setBalance: @escaping (PlaybackState.Balance) -> Void, nextMatch: @escaping () -> Void, previousMatch: @escaping () -> Void,
@@ -276,7 +288,8 @@ public struct LibraryActions {
         self.setFilter = setFilter
         self.rename = rename
         self.showInFinder = showInFinder
-        self.exportMarkdown = exportMarkdown
+        self.export = export
+        self.copy = copy
         self.transcribeAgain = transcribeAgain
         self.delete = delete
         self.togglePlayback = togglePlayback

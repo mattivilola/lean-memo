@@ -19,7 +19,10 @@ protocol LibraryCommands: AnyObject {
     func open(screenshotID: Int64)
     /// Has the AI describe a screenshot, or describe it again.
     func describe(screenshotID: Int64)
-    func exportMarkdown(sessionID: Int64)
+    /// Asks where to save the notes and the transcript, and writes them in a format.
+    func export(sessionID: Int64, as format: SessionExport.Format)
+    /// Copies the notes, the transcript or both to the pasteboard.
+    func copy(sessionID: Int64, content: SessionExport.Content, style: CopyStyle)
     func transcribeAgain(sessionID: Int64)
     /// Writes the notes of a meeting, or writes them again.
     func writeNotes(sessionID: Int64)
@@ -585,7 +588,8 @@ final class LibraryModel {
             select: { [self] in select($0) }, setFilter: { [self] in setFilter($0) },
             rename: { [commands] in commands.rename(sessionID: $0, to: $1) },
             showInFinder: { [commands] in commands.showInFinder(sessionID: $0) },
-            exportMarkdown: { [commands] in commands.exportMarkdown(sessionID: $0) },
+            export: { [commands] in commands.export(sessionID: $0, as: $1) },
+            copy: { [commands] in commands.copy(sessionID: $0, content: $1, style: $2) },
             transcribeAgain: { [commands] in commands.transcribeAgain(sessionID: $0) },
             delete: { [self] in delete($0) }, togglePlayback: { [self] in togglePlayback() },
             seek: { [self] in seek(to: $0) }, skip: { [self] in skip(by: $0) }, playFrom: { [self] in play(from: $0) },

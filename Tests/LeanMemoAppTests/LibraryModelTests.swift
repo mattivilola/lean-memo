@@ -30,7 +30,13 @@ final class FakeCommands: LibraryCommands {
     func showInFinder(screenshotID: Int64) { shownScreenshots.append(screenshotID) }
     func open(screenshotID: Int64) { openedScreenshots.append(screenshotID) }
     func describe(screenshotID: Int64) { described.append(screenshotID) }
-    func exportMarkdown(sessionID: Int64) { exported.append(sessionID) }
+    private(set) var exportedFormats: [SessionExport.Format] = []
+    private(set) var copied: [(Int64, SessionExport.Content, CopyStyle)] = []
+    func export(sessionID: Int64, as format: SessionExport.Format) {
+        exported.append(sessionID)
+        exportedFormats.append(format)
+    }
+    func copy(sessionID: Int64, content: SessionExport.Content, style: CopyStyle) { copied.append((sessionID, content, style)) }
     func transcribeAgain(sessionID: Int64) { transcribed.append(sessionID) }
     private(set) var notesWritten: [Int64] = []
     private(set) var excluded: [(Int64, Bool)] = []
@@ -454,11 +460,16 @@ final class FakeCommands: LibraryCommands {
             let actions = model.actions
             actions.rename(id, "New name")
             actions.showInFinder(id)
-            actions.exportMarkdown(id)
+            actions.export(id, .plainText)
+            actions.copy(id, .notes, .markdown)
             actions.transcribeAgain(id)
             #expect(fixture.commands.renamed.map(\.1) == ["New name"])
             #expect(fixture.commands.shown == [id])
             #expect(fixture.commands.exported == [id])
+            #expect(fixture.commands.exportedFormats == [.plainText])
+            #expect(fixture.commands.copied.map(\.0) == [id])
+            #expect(fixture.commands.copied.map(\.1) == [.notes])
+            #expect(fixture.commands.copied.map(\.2) == [.markdown])
             #expect(fixture.commands.transcribed == [id])
             model.close()
         }

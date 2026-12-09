@@ -205,15 +205,16 @@ final class AppCommands {
         if isExcluded { notes.cancel(sessionID: sessionID) }
     }
 
-    /// Asks where to save and writes the session's transcript there as Markdown. Nothing leaves the Mac.
-    func exportMarkdown(sessionID: Int64) {
-        guard let store, let session = try? store.session(id: sessionID), session.status != .recording else { return }
-        let segments = (try? store.segments(for: sessionID)) ?? []
-        let text = MarkdownExport.document(
-            session: session, segments: segments, notes: (try? store.notes(for: sessionID))?.content, labels: Self.exportLabels)
+    /// Asks where to save and writes the session's notes and transcript there in `format`. Nothing leaves the Mac.
+    func export(sessionID: Int64, as format: SessionExport.Format) {
+        guard let session = try? store?.session(id: sessionID), session.status != .recording else { return }
+        let text = format.text(of: exportDocument(of: session, id: sessionID, content: .everything))
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
-        panel.nameFieldStringValue = MarkdownExport.fileName(for: session)
+        switch format {
+        case .markdown: panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .plainText]
+        case .plainText: panel.allowedContentTypes = [.plainText]
+        }
+        panel.nameFieldStringValue = SessionExport.fileName(for: session, format: format)
         panel.canCreateDirectories = true
         let write: (NSApplication.ModalResponse) -> Void = { response in
             guard response == .OK, let url = panel.url else { return }
@@ -231,8 +232,29 @@ final class AppCommands {
         }
     }
 
-    private static var exportLabels: MarkdownExport.Labels {
-        MarkdownExport.Labels(
+    /// Puts the notes, the transcript or both of a session on the pasteboard, as formatted text or as Markdown.
+    func copy(sessionID: Int64, content: SessionExport.Content, style: CopyStyle) {
+        guard let session = try? store?.session(id: sessionID), session.status != .recording else { return }
+        let document = exportDocument(of: session, id: sessionID, content: content)
+        NSPasteboard.general.clearContents()
+        switch style {
+        case .formatted:
+            NSPasteboard.general.setString(document.html, forType: .html)
+            NSPasteboard.general.setString(document.plainText, forType: .string)
+        case .markdown:
+            NSPasteboard.general.setString(document.markdown, forType: .string)
+        }
+    }
+
+    private func exportDocument(of session: Session, id: Int64, content: SessionExport.Content) -> ExportDocument {
+        let segments = (try? store?.segments(for: id)) ?? []
+        return SessionExport.document(
+            session: session, segments: segments, notes: (try? store?.notes(for: id))?.content, content: content,
+            labels: Self.exportLabels)
+    }
+
+    private static var exportLabels: SessionExport.Labels {
+        SessionExport.Labels(
             me: L10n.string("transcript.me"), others: L10n.string("transcript.others"), transcript: L10n.string("detail.tab.transcript"),
             summary: L10n.string("notes.summary"), whoAndWhere: L10n.string("notes.whoAndWhere"),
             participants: L10n.string("notes.participants"), place: L10n.string("notes.place"), companies: L10n.string("notes.companies"),

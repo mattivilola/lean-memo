@@ -284,6 +284,7 @@
 "library.noAudio" = "Audio deleted";
 "library.rename.hint" = "Click to rename";
 "library.export" = "Export as Markdown…";
+"library.exportText" = "Export as Plain Text…";
 "library.transcribeAgain" = "Transcribe Again";
 "library.delete.title" = "Delete “%@”?";
 "library.delete.message" = "The recording and its transcript are deleted from this Mac. This can’t be undone.";
@@ -472,6 +473,11 @@
 "detail.tab.label" = "Show";
 "detail.tab.transcript" = "Transcript";
 "detail.tab.notes" = "Notes";
+"detail.copy.notes" = "Copy Notes";
+"detail.copy.transcript" = "Copy Transcript";
+"detail.copy.markdown" = "Copy as Markdown";
+"detail.copied" = "Copied";
+"detail.copy.help" = "Pastes with headings and lists where formatting is supported, and as plain text elsewhere.";
 "notes.notConnected.title" = "Notes need an AI";
 "notes.notConnected.message" = "Connect an AI in Settings to have notes written for your meetings. Without one, Lean Memo works as before.";
 "notes.excluded.title" = "Kept from the AI";

@@ -19,7 +19,8 @@ struct SessionMenuItems: View {
             actions.setAIExcluded(session.id, !session.aiExcluded)
         }
         if session.status != .recording {
-            Button(t("library.export"), systemImage: "square.and.arrow.up") { actions.exportMarkdown(session.id) }
+            Button(t("library.export"), systemImage: "square.and.arrow.up") { actions.export(session.id, .markdown) }
+            Button(t("library.exportText"), systemImage: "doc.plaintext") { actions.export(session.id, .plainText) }
             Button(t("library.transcribeAgain"), systemImage: "arrow.clockwise") { actions.transcribeAgain(session.id) }
                 .disabled(!session.hasAudio)
             Divider()

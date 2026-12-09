@@ -53,9 +53,22 @@ struct SessionDetail: View {
         .pickerStyle(.segmented)
         .accessibilityLabel(t("detail.tab.label"))
         .fixedSize()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .trailing) { copyControl }
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Copies what the tab shows, once there is something to copy.
+    @ViewBuilder private var copyControl: some View {
+        switch (state.detailTab, detail.transcript, detail.notes) {
+        case (.transcript, .ready(let paragraphs), _) where !paragraphs.isEmpty:
+            CopyControl(title: t("detail.copy.transcript"), sessionID: detail.session.id, content: .transcript, actions: actions)
+        case (.notes, _, .ready):
+            CopyControl(title: t("detail.copy.notes"), sessionID: detail.session.id, content: .notes, actions: actions)
+        default:
+            EmptyView()
+        }
     }
 
     /// "Screenshots", or "Screenshots (2)" with how many of them the search finds, when it finds any.
@@ -94,6 +107,48 @@ struct SessionDetail: View {
                 symbol: "text.bubble", title: t("transcript.none"), buttonTitle: detail.session.hasAudio ? t("transcript.start") : nil,
                 button: { actions.transcribeAgain(detail.session.id) })
         }
+    }
+}
+
+/// A split button on the tab row: a click copies formatted text, the menu copies Markdown. The label says "Copied" for two seconds.
+private struct CopyControl: View {
+    let title: String
+    let sessionID: Int64
+    let content: SessionExport.Content
+    let actions: LibraryActions
+    @State private var copied = false
+    private let t = Strings()
+
+    var body: some View {
+        Menu {
+            Button(t("detail.copy.markdown")) { copy(.markdown) }
+        } label: {
+            // Both labels are always laid out, so the control keeps the width of the wider one.
+            ZStack {
+                label(title, symbol: "doc.on.doc").opacity(copied ? 0 : 1)
+                label(t("detail.copied"), symbol: "checkmark").opacity(copied ? 1 : 0)
+            }
+        } primaryAction: {
+            copy(.formatted)
+        }
+        .secondaryButton()
+        .controlSize(.small)
+        .fixedSize()
+        .help(t("detail.copy.help"))
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(for: .seconds(2))
+            copied = false
+        }
+    }
+
+    private func label(_ text: String, symbol: String) -> some View {
+        Label(text, systemImage: symbol)
+    }
+
+    private func copy(_ style: CopyStyle) {
+        actions.copy(sessionID, content, style)
+        copied = true
     }
 }
 
