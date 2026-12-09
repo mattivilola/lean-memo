@@ -77,7 +77,7 @@ import Testing
         var checked = 0
         for case let file as URL in enumerator where file.pathExtension == "swift" {
             let text = try String(contentsOf: file, encoding: .utf8)
-            for match in text.matches(of: /\b(?:t|L10n\.string)\("([A-Za-z]+(?:\.[A-Za-z]+)+)"/) {
+            for match in text.matches(of: /\b(?:t|self|L10n\.string)\("([A-Za-z]+(?:\.[A-Za-z]+)+)"/) {
                 let key = String(match.output.1)
                 #expect(english[key] != nil, "\(file.lastPathComponent): missing key \(key)")
                 checked += 1
@@ -105,6 +105,24 @@ import Testing
                 }
             }
         }
+    }
+
+    /// The texts for a failed call to the AI are real sentences in every language, with their arguments filled in.
+    @Test(arguments: languages) func aiErrorTextsResolve(language: String) {
+        let locale = Locale(identifier: language)
+        let plain = [
+            "invalidAddress", "unauthorized", "notFound", "rateLimited", "offline", "timedOut", "declined", "cutOff", "badAnswer", "tooLong",
+            "keyNotSaved",
+        ]
+        for name in plain {
+            let key = "ai.error.\(name)"
+            let text = L10n.string(key, locale: locale)
+            #expect(text != key && !text.contains("%"), "\(language): \(key)")
+        }
+        #expect(L10n.string("ai.error.modelNotListed", "gpt-6-sol", locale: locale).contains("gpt-6-sol"))
+        #expect(L10n.string("ai.error.status", 502, locale: locale).contains("502"))
+        let withMessage = L10n.string("ai.error.statusMessage", 400, "context too long", locale: locale)
+        #expect(withMessage.contains("400") && withMessage.contains("context too long"))
     }
 
     private static func placeholders(in string: String) -> [String] {

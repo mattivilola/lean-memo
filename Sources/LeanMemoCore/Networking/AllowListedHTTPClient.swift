@@ -5,13 +5,17 @@ import CryptoKit
 import Foundation
 
 /// The only code in the app that creates a `URLSession`. It sends HTTPS requests to hosts in `NetworkDestination` and
-/// to no one else, follows no redirect to another host, and keeps no cookies, cache or credentials.
+/// to the one AI endpoint the person connected, and to no one else, follows no redirect to another host, and keeps no cookies,
+/// cache or credentials.
 public final class AllowListedHTTPClient: HTTPClient {
     static let timeout: TimeInterval = 15
+    /// A language model answers when it has finished, so an AI request may take this long from start to end.
+    static let aiTimeout: TimeInterval = 600
     /// A download may take long; only a pause in the data counts against `timeout`.
     private static let downloadDuration: TimeInterval = 24 * 60 * 60
 
     private let session: URLSession
+    private let aiSession: URLSession
     private let protocolClasses: [AnyClass]?
 
     public convenience init() {
@@ -22,15 +26,20 @@ public final class AllowListedHTTPClient: HTTPClient {
     init(protocolClasses: [AnyClass]?) {
         self.protocolClasses = protocolClasses
         session = URLSession(configuration: Self.configuration(protocolClasses, resourceTimeout: Self.timeout), delegate: RedirectGuard(), delegateQueue: nil)
+        aiSession = URLSession(
+            configuration: Self.configuration(protocolClasses, requestTimeout: Self.aiTimeout, resourceTimeout: Self.aiTimeout), delegate: nil,
+            delegateQueue: nil)
     }
 
-    private static func configuration(_ protocolClasses: [AnyClass]?, resourceTimeout: TimeInterval) -> URLSessionConfiguration {
+    private static func configuration(
+        _ protocolClasses: [AnyClass]?, requestTimeout: TimeInterval = timeout, resourceTimeout: TimeInterval
+    ) -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        configuration.timeoutIntervalForRequest = timeout
+        configuration.timeoutIntervalForRequest = requestTimeout
         configuration.timeoutIntervalForResource = resourceTimeout
         if let protocolClasses { configuration.protocolClasses = protocolClasses }
         return configuration
@@ -38,6 +47,7 @@ public final class AllowListedHTTPClient: HTTPClient {
 
     deinit {
         session.finishTasksAndInvalidate()
+        aiSession.finishTasksAndInvalidate()
     }
 
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -45,6 +55,15 @@ public final class AllowListedHTTPClient: HTTPClient {
         var request = request
         request.timeoutInterval = Self.timeout
         let (data, response) = try await session.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw HTTPClientError.invalidResponse }
+        return (data, response)
+    }
+
+    public func send(_ request: URLRequest, to endpoint: AIEndpoint) async throws -> (Data, HTTPURLResponse) {
+        guard endpoint.allows(request.url) else { throw HTTPClientError.invalidRequest }
+        var request = request
+        request.timeoutInterval = Self.aiTimeout
+        let (data, response) = try await aiSession.data(for: request, delegate: EndpointRedirectGuard(endpoint: endpoint))
         guard let response = response as? HTTPURLResponse else { throw HTTPClientError.invalidResponse }
         return (data, response)
     }
@@ -140,5 +159,23 @@ private final class RedirectGuard: NSObject, URLSessionTaskDelegate {
         newRequest request: URLRequest
     ) async -> URLRequest? {
         NetworkDestination.allows(request.url) ? request : nil
+    }
+}
+
+/// Follows a redirect only within the AI endpoint, so a request with the person's API key never reaches another host.
+private final class EndpointRedirectGuard: NSObject, URLSessionTaskDelegate {
+    private let endpoint: AIEndpoint
+
+    init(endpoint: AIEndpoint) {
+        self.endpoint = endpoint
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? {
+        endpoint.allows(request.url) ? request : nil
     }
 }

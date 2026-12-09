@@ -1,0 +1,225 @@
+// SPDX-FileCopyrightText: 2026 ILO Applications S.L.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import LeanMemoCore
+import SwiftUI
+
+public struct AIPaneState: Equatable, Sendable {
+    public enum Status: Equatable, Sendable {
+        case notConnected
+        /// Asking the server for its models.
+        case connecting
+        case connected(host: String)
+        case failed(AIError)
+    }
+
+    /// The address and model the connection was last saved with, or the defaults.
+    public var address: String
+    public var model: String
+    public var isConnected: Bool
+    /// True when an API key is saved in the Keychain. The key itself is never shown again.
+    public var hasSavedKey: Bool
+    /// The model ids the server listed when the person last connected.
+    public var models: [String]
+    public var notesAutomatic: Bool
+    public var status: Status
+    /// The host that waits for the person's consent. While it is set, the consent sheet is shown.
+    public var consentHost: String?
+
+    public init(
+        address: String = AIEndpoint.defaultAddress, model: String = AppSettings.defaultAIModel, isConnected: Bool = false,
+        hasSavedKey: Bool = false, models: [String] = [], notesAutomatic: Bool = true, status: Status = .notConnected,
+        consentHost: String? = nil
+    ) {
+        self.address = address
+        self.model = model
+        self.isConnected = isConnected
+        self.hasSavedKey = hasSavedKey
+        self.models = models
+        self.notesAutomatic = notesAutomatic
+        self.status = status
+        self.consentHost = consentHost
+    }
+}
+
+public struct AIPaneActions {
+    /// Connects with what is in the fields: the address, the API key (empty to keep the saved one) and the model.
+    public var connect: (_ address: String, _ apiKey: String, _ model: String) -> Void
+    /// The person agreed to send text to the host that asked for consent.
+    public var confirmConsent: () -> Void
+    public var cancelConsent: () -> Void
+    public var disconnect: () -> Void
+    public var setNotesAutomatic: (Bool) -> Void
+
+    public init(
+        connect: @escaping (String, String, String) -> Void, confirmConsent: @escaping () -> Void, cancelConsent: @escaping () -> Void,
+        disconnect: @escaping () -> Void, setNotesAutomatic: @escaping (Bool) -> Void
+    ) {
+        self.connect = connect
+        self.confirmConsent = confirmConsent
+        self.cancelConsent = cancelConsent
+        self.disconnect = disconnect
+        self.setNotesAutomatic = setNotesAutomatic
+    }
+}
+
+public struct AIPane: View {
+    private let state: AIPaneState
+    private let actions: AIPaneActions
+    @State private var address: String
+    @State private var apiKey = ""
+    @State private var model: String
+    private let t = Strings()
+
+    public init(state: AIPaneState, actions: AIPaneActions) {
+        self.state = state
+        self.actions = actions
+        _address = State(initialValue: state.address)
+        _model = State(initialValue: state.model)
+    }
+
+    public var body: some View {
+        SettingsForm {
+            Section {
+                TextField(t("ai.address"), text: $address, prompt: Text(verbatim: AIEndpoint.defaultAddress).foregroundStyle(.tertiary))
+                    .autocorrectionDisabled()
+                    .disabled(isBusy)
+                SecureField(t("ai.key"), text: $apiKey, prompt: Text(keyPrompt).foregroundStyle(.tertiary))
+                    .disabled(isBusy)
+                LabeledContent(t("ai.model")) {
+                    HStack(spacing: 4) {
+                        TextField(t("ai.model"), text: $model, prompt: Text(verbatim: AppSettings.defaultAIModel).foregroundStyle(.tertiary))
+                            .labelsHidden()
+                            .multilineTextAlignment(.trailing)
+                            .autocorrectionDisabled()
+                            .disabled(isBusy)
+                        modelMenu
+                    }
+                }
+                statusLine
+                buttons
+            } header: {
+                Text(t("ai.connection"))
+            } footer: {
+                Text(t("ai.footer"))
+            }
+            Section {
+                Toggle(t("ai.notes.automatic"), isOn: Binding(get: { state.notesAutomatic }, set: { actions.setNotesAutomatic($0) }))
+            } header: {
+                Text(t("ai.notes"))
+            } footer: {
+                Text(t("ai.notes.automatic.detail"))
+            }
+        }
+        .sheet(isPresented: Binding(get: { state.consentHost != nil }, set: { if !$0 { actions.cancelConsent() } })) {
+            AIConsentSheet(host: state.consentHost ?? "", cancel: actions.cancelConsent, confirm: actions.confirmConsent)
+        }
+        // The key is kept in the field while a connection is being made, so a failure does not make the person type it again.
+        .onChange(of: state.status) {
+            if case .connected = state.status { apiKey = "" }
+        }
+    }
+
+    private var isBusy: Bool { state.status == .connecting }
+
+    /// A saved key is shown as a placeholder only while the address is the one it was saved for.
+    private var keyPrompt: String {
+        state.hasSavedKey && address == state.address ? t("ai.key.saved") : t("ai.key.placeholder")
+    }
+
+    private var modelMenu: some View {
+        Menu {
+            ForEach(state.models, id: \.self) { id in
+                Button(id) { model = id }
+            }
+        } label: {
+            Image(systemName: "chevron.up.chevron.down")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(state.models.isEmpty || isBusy)
+        .accessibilityLabel(t("ai.model.choose"))
+        .help(t("ai.model.choose"))
+    }
+
+    @ViewBuilder private var statusLine: some View {
+        HStack(spacing: 8) {
+            switch state.status {
+            case .notConnected:
+                Text(t("ai.status.notConnected")).foregroundStyle(.secondary)
+            case .connecting:
+                ProgressView().controlSize(.small)
+                Text(t("ai.status.connecting")).foregroundStyle(.secondary)
+            case .connected(let host):
+                Label {
+                    Text(t("ai.status.connected", host))
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green)
+                }
+            case .failed(let error):
+                Label {
+                    Text(t.message(for: error)).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(BrandColor.attention)
+                }
+            }
+        }
+        .font(.callout)
+    }
+
+    /// With a connection, the button saves changes and is available only after something was changed.
+    private var hasChanges: Bool {
+        address != state.address || model != state.model || !apiKey.isEmpty
+    }
+
+    private var canConnect: Bool {
+        !isBusy && !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (!state.isConnected || hasChanges)
+    }
+
+    private var buttons: some View {
+        HStack {
+            Spacer()
+            if state.isConnected {
+                Button(t("ai.disconnect")) {
+                    apiKey = ""
+                    actions.disconnect()
+                }
+                .secondaryButton()
+                .disabled(isBusy)
+            }
+            Button(state.isConnected ? t("ai.save") : t("ai.connect")) {
+                actions.connect(address, apiKey, model)
+            }
+            .buttonStyle(ProminentButtonStyle(fill: BrandColor.accent, size: .compact))
+            .keyboardShortcut(.defaultAction)
+            .disabled(!canConnect)
+        }
+    }
+}
+
+/// Asks once, in plain words, before text is sent to a server that is not on this Mac.
+struct AIConsentSheet: View {
+    let host: String
+    let cancel: () -> Void
+    let confirm: () -> Void
+    private let t = Strings()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(t("ai.consent.title", host)).font(.headline)
+            Text(t("ai.consent.message", host))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button(t("action.cancel"), action: cancel).secondaryButton()
+                Button(t("ai.connect"), action: confirm)
+                    .buttonStyle(ProminentButtonStyle(fill: BrandColor.accent, size: .compact))
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+    }
+}

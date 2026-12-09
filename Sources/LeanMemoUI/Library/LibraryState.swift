@@ -113,12 +113,17 @@ public struct LibraryDetail: Equatable, Sendable {
     public var player: PlayerAvailability
     /// Set while a search is active and the transcript has paragraphs that match it.
     public var search: TranscriptSearch?
+    public var notes: NotesState
 
-    public init(session: SessionSummary, transcript: TranscriptState, player: PlayerAvailability, search: TranscriptSearch? = nil) {
+    public init(
+        session: SessionSummary, transcript: TranscriptState, player: PlayerAvailability, search: TranscriptSearch? = nil,
+        notes: NotesState = .none
+    ) {
         self.session = session
         self.transcript = transcript
         self.player = player
         self.search = search
+        self.notes = notes
     }
 
     /// `transcriptionProgress` is the progress of the transcription now running, from 0 to 1, when the app knows it.
@@ -141,6 +146,11 @@ public struct LibraryState: Sendable {
     public var matches: [Int64: TranscriptMatch]
     public var selectedID: Int64?
     public var detail: LibraryDetail?
+    /// Which view of the selected meeting is shown.
+    public var detailTab: DetailTab
+    /// True when the detail column shows the Ask view in place of the selected meeting.
+    public var isAskShown: Bool
+    public var ask: AskState
     /// Changes whenever the filter field should take the keyboard focus.
     public var filterFocusRequest: Int
     /// The moment the day headings ("Today", "Yesterday") are judged against.
@@ -149,8 +159,8 @@ public struct LibraryState: Sendable {
 
     public init(
         sections: [LibrarySection], hasSessions: Bool, filter: String = "", query: SearchQuery = SearchQuery(""),
-        matches: [Int64: TranscriptMatch] = [:], selectedID: Int64? = nil, detail: LibraryDetail? = nil, filterFocusRequest: Int = 0,
-        now: Date = .now, calendar: Calendar = .current
+        matches: [Int64: TranscriptMatch] = [:], selectedID: Int64? = nil, detail: LibraryDetail? = nil, detailTab: DetailTab = .transcript,
+        isAskShown: Bool = false, ask: AskState = AskState(), filterFocusRequest: Int = 0, now: Date = .now, calendar: Calendar = .current
     ) {
         self.sections = sections
         self.hasSessions = hasSessions
@@ -159,6 +169,9 @@ public struct LibraryState: Sendable {
         self.matches = matches
         self.selectedID = selectedID
         self.detail = detail
+        self.detailTab = detailTab
+        self.isAskShown = isAskShown
+        self.ask = ask
         self.filterFocusRequest = filterFocusRequest
         self.now = now
         self.calendar = calendar
@@ -186,13 +199,27 @@ public struct LibraryActions {
     public var nextMatch: () -> Void
     /// Steps to the previous paragraph that matches the search, wrapping around at the start.
     public var previousMatch: () -> Void
+    public var setTab: (DetailTab) -> Void
+    /// Writes the notes of a meeting, or writes them again.
+    public var writeNotes: (Int64) -> Void
+    /// Keeps a meeting from the AI (`true`) or allows it again (`false`).
+    public var setAIExcluded: (Int64, Bool) -> Void
+    public var showAISettings: () -> Void
+    public var setAskShown: (Bool) -> Void
+    public var ask: (String, AskScope) -> Void
+    public var cancelAsk: () -> Void
+    /// Opens the meeting a citation points to at its Transcript tab, and plays from the cited time.
+    public var openCitation: (AskCitation) -> Void
 
     public init(
         select: @escaping (Int64?) -> Void, setFilter: @escaping (String) -> Void, rename: @escaping (Int64, String) -> Void,
         showInFinder: @escaping (Int64) -> Void, exportMarkdown: @escaping (Int64) -> Void, transcribeAgain: @escaping (Int64) -> Void,
         delete: @escaping (Int64) -> Void, togglePlayback: @escaping () -> Void, seek: @escaping (TimeInterval) -> Void,
         skip: @escaping (TimeInterval) -> Void, playFrom: @escaping (TimeInterval) -> Void, setSpeed: @escaping (Double) -> Void,
-        setBalance: @escaping (PlaybackState.Balance) -> Void, nextMatch: @escaping () -> Void, previousMatch: @escaping () -> Void
+        setBalance: @escaping (PlaybackState.Balance) -> Void, nextMatch: @escaping () -> Void, previousMatch: @escaping () -> Void,
+        setTab: @escaping (DetailTab) -> Void, writeNotes: @escaping (Int64) -> Void, setAIExcluded: @escaping (Int64, Bool) -> Void,
+        showAISettings: @escaping () -> Void, setAskShown: @escaping (Bool) -> Void, ask: @escaping (String, AskScope) -> Void,
+        cancelAsk: @escaping () -> Void, openCitation: @escaping (AskCitation) -> Void
     ) {
         self.select = select
         self.setFilter = setFilter
@@ -209,5 +236,13 @@ public struct LibraryActions {
         self.setBalance = setBalance
         self.nextMatch = nextMatch
         self.previousMatch = previousMatch
+        self.setTab = setTab
+        self.writeNotes = writeNotes
+        self.setAIExcluded = setAIExcluded
+        self.showAISettings = showAISettings
+        self.setAskShown = setAskShown
+        self.ask = ask
+        self.cancelAsk = cancelAsk
+        self.openCitation = openCitation
     }
 }

@@ -3,6 +3,7 @@
 
 import AVFoundation
 import Foundation
+@testable import LeanMemoAI
 @testable import LeanMemoCore
 import LeanMemoUI
 import Testing
@@ -25,7 +26,12 @@ final class FakeCommands: LibraryCommands {
     func showInFinder(sessionID: Int64) { shown.append(sessionID) }
     func exportMarkdown(sessionID: Int64) { exported.append(sessionID) }
     func transcribeAgain(sessionID: Int64) { transcribed.append(sessionID) }
-    func showSettings(_ pane: SettingsPane?) {}
+    private(set) var notesWritten: [Int64] = []
+    private(set) var excluded: [(Int64, Bool)] = []
+    func writeNotes(sessionID: Int64) { notesWritten.append(sessionID) }
+    func setAIExcluded(_ isExcluded: Bool, for sessionID: Int64) { excluded.append((sessionID, isExcluded)) }
+    private(set) var settingsShown: [SettingsPane?] = []
+    func showSettings(_ pane: SettingsPane?) { settingsShown.append(pane) }
     func showAbout() {}
     var canCheckForUpdates: Bool { false }
     func checkForUpdates() {}
@@ -40,7 +46,23 @@ final class FakeCommands: LibraryCommands {
         let defaults: UserDefaults
         let root: URL
 
-        func model() -> LibraryModel { LibraryModel(store: store, commands: commands, defaults: defaults) }
+        func model(ai: @escaping @MainActor () -> ConnectedAI? = { nil }) -> LibraryModel {
+            LibraryModel(store: store, commands: commands, defaults: defaults, ai: ai)
+        }
+
+        /// Gives a session a finished transcript.
+        func transcribe(_ id: Int64, _ texts: String...) throws {
+            let segments = texts.enumerated().map { index, text in
+                Segment(sessionID: id, track: .system, startMs: index * 10_000, endMs: index * 10_000 + 4_000, text: text, language: "en")
+            }
+            try store.saveTranscript(for: id, segments: segments, language: "en", model: "m")
+        }
+
+        func notes(_ id: Int64, _ summary: String = "Summary") -> SessionNotes {
+            SessionNotes(
+                sessionID: id, content: NotesContent(summary: summary, decisions: [], actionItems: [], openQuestions: []), model: "gpt-6-luna",
+                endpointHost: "api.openai.com", isLocal: false, createdAt: Date(timeIntervalSince1970: 1_796_738_400))
+        }
 
         func session(_ title: String, at offset: TimeInterval, audio: Bool = true, finished: Bool = true) throws -> Int64 {
             let session = try store.createSession(
@@ -455,6 +477,236 @@ final class FakeCommands: LibraryCommands {
             #expect(elapsed < .milliseconds(250))
             let filtered = clock.measure { model.setFilter("me") }
             #expect(filtered < .milliseconds(50))
+            model.close()
+        }
+    }
+
+    // MARK: Notes and Ask
+
+    private func connectedAI(_ provider: ScriptedProvider) -> @MainActor () -> ConnectedAI? {
+        { ConnectedAI(provider: provider, source: AISource(model: "gpt-6-luna", host: "api.openai.com", isLocal: false)) }
+    }
+
+    @Test func theTranscriptTabIsShownFirstAndTheNotesTabCanBeChosen() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            let model = fixture.model()
+            model.open(selecting: id)
+            #expect(model.state.detailTab == .transcript)
+            model.actions.setTab(.notes)
+            #expect(model.state.detailTab == .notes)
+            model.close()
+            #expect(model.state.detailTab == .transcript)
+        }
+    }
+
+    @Test func theNotesStateFollowsTheConnectionTheTranscriptAndTheNotes() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0, finished: true)
+            let model = fixture.model()
+            model.open(selecting: id)
+            #expect(model.detail?.notes == .notConnected)
+            model.isAIConnected = true
+            #expect(model.detail?.notes == .noTranscript)
+            try fixture.transcribe(id, "Pricing is settled")
+            #expect(await eventually { model.detail?.notes == NotesState.none })
+            let notes = fixture.notes(id)
+            try fixture.store.saveNotes(notes)
+            #expect(await eventually { model.detail?.notes == .ready(notes, .available) })
+            model.isAIConnected = false
+            #expect(model.detail?.notes == .ready(notes, .unavailable))
+            model.close()
+        }
+    }
+
+    @Test func newerNotesReplaceTheOnesShown() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try fixture.transcribe(id, "Hello")
+            try fixture.store.saveNotes(fixture.notes(id, "First"))
+            let model = fixture.model()
+            model.isAIConnected = true
+            model.open(selecting: id)
+            #expect(model.detail?.notes == .ready(fixture.notes(id, "First"), .available))
+            try fixture.store.saveNotes(fixture.notes(id, "Second"))
+            #expect(await eventually { model.detail?.notes == .ready(fixture.notes(id, "Second"), .available) })
+            model.close()
+        }
+    }
+
+    @Test func theActivityOfTheNotesIsShown() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try fixture.transcribe(id, "Hello")
+            let model = fixture.model()
+            model.isAIConnected = true
+            model.open(selecting: id)
+            model.notesActivity = [id: .writing]
+            #expect(model.detail?.notes == .writing)
+            model.notesActivity = [id: .failed(.rateLimited)]
+            #expect(model.detail?.notes == .failed(.rateLimited))
+            model.notesActivity = [:]
+            #expect(model.detail?.notes == NotesState.none)
+            model.close()
+        }
+    }
+
+    @Test func aMeetingKeptFromTheAIShowsThatInsteadOfNotes() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Private", at: 0)
+            try fixture.transcribe(id, "Hello")
+            try fixture.store.setAIExcluded(true, for: id)
+            let model = fixture.model()
+            model.isAIConnected = true
+            model.open(selecting: id)
+            #expect(model.detail?.notes == .excluded)
+            #expect(model.detail?.session.aiExcluded == true)
+            #expect(model.state.ask.meeting == nil)
+            model.close()
+        }
+    }
+
+    @Test func askingAboutOneMeetingNeedsAConnectionATranscriptAndAMeetingNotKeptFromTheAI() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            let model = fixture.model()
+            model.open(selecting: id)
+            #expect(model.state.ask.meeting == nil)
+            #expect(!model.state.ask.isConnected)
+            model.isAIConnected = true
+            #expect(model.state.ask.isConnected)
+            #expect(model.state.ask.meeting == nil)
+            try fixture.transcribe(id, "Hello")
+            #expect(await eventually { model.state.ask.meeting?.id == id })
+            try fixture.store.setAIExcluded(true, for: id)
+            #expect(await eventually { model.state.ask.meeting == nil })
+            model.close()
+        }
+    }
+
+    @Test func askReplacesTheMeetingAndTakesTheKeyboardAndClosingForgetsIt() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            let model = fixture.model()
+            model.open(selecting: id)
+            #expect(!model.state.isAskShown)
+            let focus = model.state.ask.focusRequest
+            model.actions.setAskShown(true)
+            #expect(model.state.isAskShown)
+            #expect(model.state.ask.focusRequest == focus + 1)
+            model.actions.setAskShown(false)
+            #expect(!model.state.isAskShown)
+            model.actions.setAskShown(true)
+            model.close()
+            #expect(!model.state.isAskShown)
+        }
+    }
+
+    @Test func aQuestionIsAnsweredFromTheMeetingsAndShownWithItsSources() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try fixture.transcribe(id, "Pricing is settled at the annual plan")
+            let provider = ScriptedProvider { schema in
+                schema == "search_terms" ? #"{"terms":["pricing"]}"# : #"{"found":true,"statements":[{"text":"Pricing is settled.","sources":[1]}]}"#
+            }
+            let model = fixture.model(ai: connectedAI(provider))
+            model.isAIConnected = true
+            model.open(selecting: id)
+            model.actions.ask("What about pricing?", .allMeetings)
+            #expect(model.state.ask.phase == .asking)
+            #expect(model.state.ask.question == "What about pricing?")
+            #expect(await eventually { model.state.ask.phase != .asking })
+            guard case .answered(let statements, let source) = model.state.ask.phase else {
+                Issue.record("expected an answer, got \(model.state.ask.phase)")
+                return
+            }
+            #expect(statements.map(\.text) == ["Pricing is settled."])
+            #expect(statements.first?.citations.map(\.sessionID) == [id])
+            #expect(source == AISource(model: "gpt-6-luna", host: "api.openai.com", isLocal: false))
+            #expect(provider.calls == ["search_terms", "answer"])
+            model.close()
+        }
+    }
+
+    @Test func aQuestionTheMeetingsDoNotAnswerSaysSo() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try fixture.transcribe(id, "Hello everyone")
+            let provider = ScriptedProvider { _ in #"{"terms":["zebra"]}"# }
+            let model = fixture.model(ai: connectedAI(provider))
+            model.isAIConnected = true
+            model.open(selecting: id)
+            model.actions.ask("Where are the zebras?", .allMeetings)
+            #expect(await eventually { model.state.ask.phase == .nothingFound })
+            #expect(provider.calls == ["search_terms"])
+            model.close()
+        }
+    }
+
+    @Test func aFailedQuestionShowsTheError() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try fixture.transcribe(id, "Pricing")
+            let provider = ScriptedProvider { _ in throw AIError.unauthorized }
+            let model = fixture.model(ai: connectedAI(provider))
+            model.isAIConnected = true
+            model.open(selecting: id)
+            model.actions.ask("Pricing?", .meeting(id))
+            #expect(await eventually { model.state.ask.phase == .failed(.unauthorized) })
+            model.close()
+        }
+    }
+
+    @Test func cancellingAQuestionStopsWaitingForItsAnswer() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try fixture.transcribe(id, "Pricing")
+            let provider = ScriptedProvider(delay: .milliseconds(300)) { schema in
+                schema == "search_terms" ? #"{"terms":["pricing"]}"# : #"{"found":true,"statements":[{"text":"S","sources":[1]}]}"#
+            }
+            let model = fixture.model(ai: connectedAI(provider))
+            model.isAIConnected = true
+            model.open(selecting: id)
+            model.actions.ask("Pricing?", .allMeetings)
+            #expect(model.state.ask.phase == .asking)
+            model.actions.cancelAsk()
+            #expect(model.state.ask.phase == .empty)
+            try? await Task.sleep(for: .milliseconds(800))
+            #expect(model.state.ask.phase == .empty)
+            model.close()
+        }
+    }
+
+    @Test func aCitationOpensItsMeetingAtTheTranscriptAndLeavesAsk() async throws {
+        try await withFixture { fixture in
+            let first = try fixture.session("First", at: 0)
+            let second = try fixture.session("Second", at: 10_000)
+            let model = fixture.model()
+            model.open(selecting: second)
+            model.actions.setTab(.notes)
+            model.actions.setAskShown(true)
+            model.setFilter("zzz")
+            model.actions.openCitation(AskCitation(sessionID: first, title: "First", date: .now, startMs: 5_000))
+            #expect(model.filter.isEmpty)
+            #expect(model.selectedID == first)
+            #expect(!model.state.isAskShown)
+            #expect(model.state.detailTab == .transcript)
+            model.close()
+        }
+    }
+
+    @Test func theNewActionsReachTheCommands() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            let model = fixture.model()
+            model.open(selecting: id)
+            model.actions.writeNotes(id)
+            model.actions.setAIExcluded(id, true)
+            model.actions.showAISettings()
+            #expect(fixture.commands.notesWritten == [id])
+            #expect(fixture.commands.excluded.map(\.0) == [id])
+            #expect(fixture.commands.excluded.map(\.1) == [true])
+            #expect(fixture.commands.settingsShown == [.ai])
             model.close()
         }
     }

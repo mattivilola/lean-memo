@@ -27,6 +27,7 @@ let package = Package(
             swiftSettings: officialBuild ? [.define("LEANMEMO_OFFICIAL_BUILD")] : []
         ),
         .target(name: "LeanMemoCapture", dependencies: ["LeanMemoCore"]),
+        .target(name: "LeanMemoAI", dependencies: ["LeanMemoCore"]),
         .target(name: "LeanMemoUI", dependencies: ["LeanMemoCore"], resources: [.process("Resources")]),
         .target(name: "LeanMemoSpeech", dependencies: ["LeanMemoCore"]),
         // Nothing but the worker links whisper.cpp, so a model crash cannot take down the app.
@@ -44,10 +45,11 @@ let package = Package(
         .executableTarget(name: "LeanMemoWorker", dependencies: ["LeanMemoSpeech", "LeanMemoWhisper"]),
         .executableTarget(
             name: "LeanMemo",
-            dependencies: ["LeanMemoCore", "LeanMemoCapture", "LeanMemoSpeech", "LeanMemoUI", .product(name: "Sparkle", package: "Sparkle")]),
+            dependencies: ["LeanMemoCore", "LeanMemoCapture", "LeanMemoSpeech", "LeanMemoAI", "LeanMemoUI", .product(name: "Sparkle", package: "Sparkle")]),
         .testTarget(name: "LeanMemoCoreTests", dependencies: ["LeanMemoCore"]),
         .testTarget(name: "LeanMemoCaptureTests", dependencies: ["LeanMemoCapture", "LeanMemoCore"]),
-        .testTarget(name: "LeanMemoAppTests", dependencies: ["LeanMemo", "LeanMemoCore", "LeanMemoUI"]),
+        .testTarget(name: "LeanMemoAITests", dependencies: ["LeanMemoAI", "LeanMemoCore"]),
+        .testTarget(name: "LeanMemoAppTests", dependencies: ["LeanMemo", "LeanMemoAI", "LeanMemoCore", "LeanMemoUI"]),
         .testTarget(name: "LeanMemoSpeechTests", dependencies: ["LeanMemoSpeech", "LeanMemoWhisper", "LeanMemoWorker", "LeanMemoCore"]),
         .testTarget(name: "LeanMemoUITests", dependencies: ["LeanMemoUI", "LeanMemoCore"])
     ],

@@ -29,6 +29,24 @@ import Testing
             #expect(settings.modelsPath == nil)
             #expect(!settings.welcomeGuideSeen)
             #expect(settings.welcomeGuideStep == nil)
+            #expect(settings.aiAddress == "https://api.openai.com/v1")
+            #expect(settings.aiModel == "gpt-6-luna")
+            #expect(!settings.aiConnected)
+            #expect(settings.aiNotesAutomatic)
+        }
+    }
+
+    @Test func theAIConnectionIsRemembered() throws {
+        try withSettings { settings, defaults in
+            settings.aiAddress = "http://localhost:11434/v1"
+            settings.aiModel = "llama3"
+            settings.aiConnected = true
+            settings.aiNotesAutomatic = false
+            let reread = AppSettings(defaults: defaults)
+            #expect(reread.aiAddress == "http://localhost:11434/v1")
+            #expect(reread.aiModel == "llama3")
+            #expect(reread.aiConnected)
+            #expect(!reread.aiNotesAutomatic)
         }
     }
 

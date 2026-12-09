@@ -14,6 +14,7 @@ final class AppCommands {
     private let settings: AppSettings
     private let screenshots: ScreenshotService
     private let transcription: TranscriptionService
+    private let notes: NotesService
     private let updates: Updates
     private let presentSettings: (SettingsPane?) -> Void
     private let presentLibrary: (Int64?) -> Void
@@ -27,7 +28,7 @@ final class AppCommands {
 
     init(
         coordinator: CaptureCoordinator, library: Library, settings: AppSettings, screenshots: ScreenshotService,
-        transcription: TranscriptionService, updates: Updates,
+        transcription: TranscriptionService, notes: NotesService, updates: Updates,
         presentSettings: @escaping (SettingsPane?) -> Void,
         presentLibrary: @escaping (Int64?) -> Void, presentWhatsNew: @escaping () -> Void,
         presentWelcomeGuide: @escaping () -> Void
@@ -37,6 +38,7 @@ final class AppCommands {
         self.settings = settings
         self.screenshots = screenshots
         self.transcription = transcription
+        self.notes = notes
         self.updates = updates
         self.presentSettings = presentSettings
         self.presentLibrary = presentLibrary
@@ -149,6 +151,17 @@ final class AppCommands {
 
     func transcribeAgain(sessionID: Int64) {
         transcription.transcribeAgain(sessionID: sessionID)
+    }
+
+    /// Writes the notes of a meeting through the connected AI, or writes them again.
+    func writeNotes(sessionID: Int64) {
+        notes.write(sessionID: sessionID)
+    }
+
+    /// Keeps a meeting from the AI, or allows it again. Notes being written for it are dropped; notes already written stay.
+    func setAIExcluded(_ isExcluded: Bool, for sessionID: Int64) {
+        perform("changing whether a meeting is kept from the AI") { try store?.setAIExcluded(isExcluded, for: sessionID) }
+        if isExcluded { notes.cancel(sessionID: sessionID) }
     }
 
     /// Asks where to save and writes the session's transcript there as Markdown. Nothing leaves the Mac.

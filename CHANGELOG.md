@@ -5,6 +5,10 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
+- **AI notes and Ask**, off until you connect an AI in Settings → AI. Use OpenAI or any server that speaks the same protocol, such as Ollama or LM Studio on your Mac. Your API key is kept in the Keychain.
+- The **Notes** tab of a meeting has a summary, decisions, action items and open questions, each with a time that plays the audio from there. Notes are written after each transcript, or when you click Write Again, and say which model wrote them.
+- **Ask** answers a question about one meeting or all of them, and shows the moments in the transcripts it rests on. Click one to play it.
+- Only the text of the transcripts involved, the meetings' titles and dates, and your question are sent, and only to the server you chose, with your agreement. Audio and screenshots are never sent. Keep a meeting from the AI in its menu in the Library. Settings → Privacy lists the server.
 - Storage now tells its two settings apart: **Deleted automatically** is the daily rule for audio, and **Clean up now** deletes older recordings once, by hand.
 
 ## 0.2.0 - 2026-12-09

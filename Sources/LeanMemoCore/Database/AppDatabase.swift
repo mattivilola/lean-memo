@@ -105,6 +105,20 @@ public final class AppDatabase: Sendable {
                 t.column("text")
             }
         }
+        // A meeting can be kept from the AI, and the AI's notes for a meeting are stored with where they were written.
+        migrator.registerMigration("v5") { db in
+            try db.alter(table: "session") { t in
+                t.add(column: "aiExcluded", .boolean).notNull().defaults(to: false)
+            }
+            try db.create(table: "note") { t in
+                t.primaryKey("sessionID", .integer).references("session", onDelete: .cascade)
+                t.column("content", .text).notNull()
+                t.column("model", .text).notNull()
+                t.column("endpointHost", .text).notNull()
+                t.column("isLocal", .boolean).notNull()
+                t.column("createdAt", .datetime).notNull()
+            }
+        }
         return migrator
     }
 }

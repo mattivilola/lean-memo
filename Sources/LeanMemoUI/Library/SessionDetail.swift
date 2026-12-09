@@ -18,7 +18,8 @@ struct SessionDetail: View {
             SessionHeader(
                 session: detail.session, search: detail.search, actions: actions, isRenaming: $isRenaming, askToDelete: askToDelete)
             player
-            transcript
+            tabs
+            content
         }
         .id(detail.session.id)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -39,8 +40,29 @@ struct SessionDetail: View {
         }
     }
 
-    @ViewBuilder private var transcript: some View {
+    private var tabs: some View {
+        Picker(t("detail.tab.label"), selection: Binding(get: { state.detailTab }, set: { actions.setTab($0) })) {
+            Text(t("detail.tab.transcript")).tag(DetailTab.transcript)
+            Text(t("detail.tab.notes")).tag(DetailTab.notes)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityLabel(t("detail.tab.label"))
+        .fixedSize()
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var content: some View {
         Divider()
+        switch state.detailTab {
+        case .transcript: transcript
+        case .notes: NotesView(session: detail.session, state: detail.notes, actions: actions)
+        }
+    }
+
+    @ViewBuilder private var transcript: some View {
         switch detail.transcript {
         case .ready(let paragraphs):
             TranscriptView(paragraphs: paragraphs, search: detail.search, playback: playback, actions: actions)

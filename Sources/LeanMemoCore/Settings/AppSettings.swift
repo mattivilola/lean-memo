@@ -48,7 +48,13 @@ public struct AppSettings: Sendable {
         static let lastLaunchedVersion = "lastLaunchedVersion"
         static let welcomeGuideSeen = "welcomeGuideSeen"
         static let welcomeGuideStep = "welcomeGuideStep"
+        static let aiAddress = "aiAddress"
+        static let aiModel = "aiModel"
+        static let aiConnected = "aiConnected"
+        static let aiNotesAutomatic = "aiNotesAutomatic"
     }
+
+    public static let defaultAIModel = "gpt-6-luna"
 
     // UserDefaults is documented as thread-safe but not annotated Sendable.
     private nonisolated(unsafe) let defaults: UserDefaults
@@ -154,6 +160,29 @@ public struct AppSettings: Sendable {
     public var welcomeGuideStep: String? {
         get { defaults.string(forKey: Key.welcomeGuideStep) }
         nonmutating set { defaults.set(newValue, forKey: Key.welcomeGuideStep) }
+    }
+
+    /// The address of the OpenAI-compatible server the person connects to. The API key is not here; it is in the Keychain.
+    public var aiAddress: String {
+        get { defaults.string(forKey: Key.aiAddress) ?? AIEndpoint.defaultAddress }
+        nonmutating set { defaults.set(newValue, forKey: Key.aiAddress) }
+    }
+
+    public var aiModel: String {
+        get { defaults.string(forKey: Key.aiModel) ?? Self.defaultAIModel }
+        nonmutating set { defaults.set(newValue, forKey: Key.aiModel) }
+    }
+
+    /// True after a successful Connect, until Disconnect. Nothing is sent to an AI while it is false.
+    public var aiConnected: Bool {
+        get { bool(Key.aiConnected, default: false) }
+        nonmutating set { defaults.set(newValue, forKey: Key.aiConnected) }
+    }
+
+    /// Whether notes are written for each meeting whose transcript finishes while an AI is connected.
+    public var aiNotesAutomatic: Bool {
+        get { bool(Key.aiNotesAutomatic, default: true) }
+        nonmutating set { defaults.set(newValue, forKey: Key.aiNotesAutomatic) }
     }
 
     private func bool(_ key: String, default fallback: Bool) -> Bool {

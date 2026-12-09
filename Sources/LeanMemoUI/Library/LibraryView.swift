@@ -29,12 +29,22 @@ public struct LibraryView: View {
                     SessionList(state: state, actions: actions, rename: beginRename, askToDelete: { pendingDelete = $0 })
                         .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 400)
                 } detail: {
-                    if let detail = state.detail {
+                    if state.isAskShown {
+                        AskView(ask: state.ask, actions: actions)
+                    } else if let detail = state.detail {
                         SessionDetail(
                             detail: detail, state: state, actions: actions, playback: playback, isRenaming: $isRenaming,
                             askToDelete: { pendingDelete = $0 })
                     } else {
                         Placeholder(symbol: "waveform", title: t("library.select"))
+                    }
+                }
+                .toolbar {
+                    ToolbarItem {
+                        Toggle(isOn: Binding(get: { state.isAskShown }, set: { actions.setAskShown($0) })) {
+                            Label(t("ask.title"), systemImage: "sparkles")
+                        }
+                        .help(t("ask.help"))
                     }
                 }
             } else {
@@ -66,13 +76,21 @@ struct Placeholder: View {
     var message: String?
     var buttonTitle: String?
     var button: () -> Void = {}
+    /// Shows a progress indicator in place of the symbol.
+    var showsProgress = false
 
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: symbol)
-                .font(.system(size: 34, weight: .light))
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
+            if showsProgress {
+                ProgressView()
+                    .controlSize(.large)
+                    .frame(height: 34)
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
             Text(title)
                 .font(.title3.weight(.medium))
                 .foregroundStyle(.secondary)

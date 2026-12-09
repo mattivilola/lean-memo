@@ -42,13 +42,14 @@ final class SettingsModel {
     @ObservationIgnored private let storage: StorageModel
     @ObservationIgnored private let transcription: TranscriptionService
     @ObservationIgnored private let updates: Updates
+    @ObservationIgnored private let ai: AIConnection
     @ObservationIgnored private var isRecordingShortcut = false
     @ObservationIgnored private let catalog = MeetingAppCatalog.standard
 
     init(
         settings: AppSettings, coordinator: CaptureCoordinator, library: Library, commands: AppCommands, hotkeys: GlobalHotKeys,
         openAtLogin: OpenAtLogin, folderChange: FolderChange, license: LicenseManager, flavor: BuildFlavor,
-        transcription: TranscriptionService, updates: Updates
+        transcription: TranscriptionService, updates: Updates, ai: AIConnection
     ) {
         self.settings = settings
         self.coordinator = coordinator
@@ -62,6 +63,7 @@ final class SettingsModel {
         storage = StorageModel(library: library)
         self.transcription = transcription
         self.updates = updates
+        self.ai = ai
     }
 
     /// Call after any change to the settings: the shortcuts are registered again and the views update.
@@ -164,6 +166,20 @@ final class SettingsModel {
             setVocabulary: { [settings] in settings.transcriptionVocabulary = $0 })
     }
 
+    var aiState: AIPaneState {
+        _ = revision
+        return AIPaneState(
+            address: settings.aiAddress, model: settings.aiModel, isConnected: ai.isConnected, hasSavedKey: ai.hasSavedKey,
+            models: ai.models, notesAutomatic: settings.aiNotesAutomatic, status: ai.status, consentHost: ai.consentHost)
+    }
+
+    var aiActions: AIPaneActions {
+        AIPaneActions(
+            connect: { [ai] in ai.connect(address: $0, apiKey: $1, model: $2) }, confirmConsent: { [ai] in ai.confirmConsent() },
+            cancelConsent: { [ai] in ai.cancelConsent() }, disconnect: { [ai] in ai.disconnect() },
+            setNotesAutomatic: { [settings] in settings.aiNotesAutomatic = $0 })
+    }
+
     var storageState: StoragePaneState {
         _ = revision
         return storage.state(retention: settings.audioRetention)
@@ -214,7 +230,7 @@ final class SettingsModel {
         _ = revision
         return PrivacyPaneState(
             microphone: microphone, systemAudio: .unknown, folderPath: library.storage.root.path,
-            flavor: flavor)
+            flavor: flavor, aiEndpoint: ai.endpoint)
     }
 
     var privacyActions: PrivacyPaneActions {

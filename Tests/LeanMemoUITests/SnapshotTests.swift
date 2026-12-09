@@ -161,7 +161,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
 
     private let genericIcon = NSWorkspace.shared.icon(for: .applicationBundle)
 
-    private func settingsCases() -> [(name: String, languages: [String], view: AnyView)] {
+    private func settingsCases() throws -> [(name: String, languages: [String], view: AnyView)] {
         let login = OpenAtLoginState(isOn: false)
         let general = GeneralPaneActions(
             setEnabled: { _ in }, setOpenAtLogin: { _ in }, setRecordingPill: { _ in }, setAutomaticUpdates: { _ in }, openLoginItemsSettings: {},
@@ -195,7 +195,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         let shortcutActions = ShortcutsPaneActions(setHotkey: { _, _ in nil }, setRecording: { _ in }, restoreDefaults: {})
         var customized = Hotkey.defaults
         customized[.pause] = Hotkey(keyCode: 49, modifiers: [.control, .option, .command])
-        return licenseCases() + privacyCases() + [
+        return try licenseCases() + privacyCases() + [
             ("general", ["en", "fi", "es"], AnyView(GeneralPane(
                 state: GeneralPaneState(
                     isEnabled: true, openAtLogin: login, recordingPill: .automatic, updates: AutomaticUpdatesState(isAvailable: true, isOn: true)),
@@ -296,16 +296,50 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         }
     }
 
-    private func privacyCases() -> [(name: String, languages: [String], view: AnyView)] {
+    private func aiCases() -> [(name: String, languages: [String], view: AnyView)] {
+        let actions = AIPaneActions(
+            connect: { _, _, _ in }, confirmConsent: {}, cancelConsent: {}, disconnect: {}, setNotesAutomatic: { _ in })
+        func pane(_ state: AIPaneState) -> AnyView { AnyView(AIPane(state: state, actions: actions)) }
+        let models = ["gpt-6-luna", "gpt-6-luna-mini", "gpt-6-terra"]
+        let connected = AIPaneState(isConnected: true, hasSavedKey: true, models: models, status: .connected(host: "api.openai.com"))
+        return [
+            ("ai-not-connected", ["en", "fi", "es"], pane(AIPaneState())),
+            ("ai-connecting", ["en"], pane(AIPaneState(status: .connecting))),
+            ("ai-connected", ["en", "fi", "es"], pane(connected)),
+            ("ai-connected-local", ["en"], pane(AIPaneState(
+                address: "http://localhost:11434/v1", model: "llama-4-8b", isConnected: true, models: ["llama-4-8b"], notesAutomatic: false,
+                status: .connected(host: "localhost")))),
+            ("ai-error-key", ["en", "fi", "es"], pane(AIPaneState(status: .failed(.unauthorized)))),
+            ("ai-error-model", ["en"], pane(AIPaneState(models: models, status: .failed(.modelNotListed("gpt-6-sol"))))),
+            ("ai-error-offline", ["en"], pane(AIPaneState(status: .failed(.offline)))),
+            ("ai-error-address", ["en"], pane(AIPaneState(address: "http://example.com", status: .failed(.invalidAddress)))),
+            ("ai-error-key-not-saved", ["en"], pane(AIPaneState(status: .failed(.keyNotSaved)))),
+        ]
+    }
+
+    @Test func renderConsentSheet() throws {
+        for language in ["en", "fi", "es"] {
+            for scheme in [ColorScheme.light, .dark] {
+                try render(AIConsentSheet(host: "api.openai.com", cancel: {}, confirm: {}), as: "settings-ai-consent", scheme: scheme, language: language)
+            }
+        }
+    }
+
+    private func privacyCases() throws -> [(name: String, languages: [String], view: AnyView)] {
         let actions = PrivacyPaneActions(openMicrophoneSettings: {}, openSystemAudioSettings: {}, appeared: {})
-        func pane(microphone: PermissionStatus, flavor: BuildFlavor) -> AnyView {
+        let cloud = try #require(AIEndpoint(address: "https://api.openai.com/v1"))
+        let local = try #require(AIEndpoint(address: "http://localhost:11434/v1"))
+        func pane(microphone: PermissionStatus, flavor: BuildFlavor, ai: AIEndpoint? = nil) -> AnyView {
             AnyView(PrivacyPane(
                 state: PrivacyPaneState(
                     microphone: microphone, systemAudio: .unknown, folderPath: "/Users/anna/Library/Application Support/Lean Memo",
-                    flavor: flavor),
+                    flavor: flavor, aiEndpoint: ai),
                 actions: actions))
         }
         return [
+            ("privacy-ai", ["en", "fi", "es"], pane(microphone: .allowed, flavor: .official, ai: cloud)),
+            ("privacy-ai-community", ["en"], pane(microphone: .allowed, flavor: .community, ai: cloud)),
+            ("privacy-ai-local", ["en", "fi", "es"], pane(microphone: .allowed, flavor: .community, ai: local)),
             ("privacy", ["en", "fi", "es"], pane(microphone: .allowed, flavor: .official)),
             ("privacy-denied", ["en"], pane(microphone: .denied, flavor: .official)),
             ("privacy-not-asked", ["en"], pane(microphone: .notAsked, flavor: .official)),
@@ -314,7 +348,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
     }
 
     @Test func renderSettingsPanes() throws {
-        for (name, languages, view) in settingsCases() {
+        for (name, languages, view) in try settingsCases() + aiCases() {
             for language in languages {
                 for scheme in [ColorScheme.light, .dark] {
                     try render(view, as: "settings-\(name)", scheme: scheme, language: language)

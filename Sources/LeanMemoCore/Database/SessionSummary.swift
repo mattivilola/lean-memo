@@ -15,10 +15,11 @@ public struct SessionSummary: Decodable, FetchableRecord, Sendable, Equatable, I
     public var status: Session.Status
     public var hasAudio: Bool
     public var transcriptStatus: Session.TranscriptStatus
+    public var aiExcluded: Bool
 
     public init(
         id: Int64, kind: Session.Kind, appName: String?, title: String, startedAt: Date, endedAt: Date?, status: Session.Status,
-        hasAudio: Bool, transcriptStatus: Session.TranscriptStatus
+        hasAudio: Bool, transcriptStatus: Session.TranscriptStatus, aiExcluded: Bool = false
     ) {
         self.id = id
         self.kind = kind
@@ -29,6 +30,7 @@ public struct SessionSummary: Decodable, FetchableRecord, Sendable, Equatable, I
         self.status = status
         self.hasAudio = hasAudio
         self.transcriptStatus = transcriptStatus
+        self.aiExcluded = aiExcluded
     }
 
     /// Nil while the session is being recorded.
@@ -40,7 +42,7 @@ public struct SessionSummary: Decodable, FetchableRecord, Sendable, Equatable, I
         Session
             .select(
                 Column("id"), Column("kind"), Column("appName"), Column("title"), Column("startedAt"), Column("endedAt"),
-                Column("status"), (Column("audioFile") != nil).forKey("hasAudio"), Column("transcriptStatus")
+                Column("status"), (Column("audioFile") != nil).forKey("hasAudio"), Column("transcriptStatus"), Column("aiExcluded")
             )
             .order(Column("startedAt").desc, Column("id").desc)
             .asRequest(of: SessionSummary.self)

@@ -48,6 +48,23 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("search-two-terms", Fixtures.searchState(filter: "budget q1"), none, ["en"]),
             ("search-title-only", Fixtures.searchState(filter: "kickoff", selected: Fixtures.sessions[7]), PlaybackState(sessionID: 2, duration: 2_100), ["en", "fi"]),
             ("search-no-matches", Fixtures.searchState(filter: "zebra", selected: nil), none, ["en", "fi", "es"]),
+            ("notes", Fixtures.state(tab: .notes, notes: .ready(Fixtures.notes, .available)), idle(), ["en", "fi", "es"]),
+            ("notes-local", Fixtures.state(tab: .notes, notes: .ready(Fixtures.localNotes, .available)), idle(), ["en"]),
+            ("notes-writing-again", Fixtures.state(tab: .notes, notes: .ready(Fixtures.notes, .writing)), idle(), ["en"]),
+            ("notes-rewrite-failed", Fixtures.state(tab: .notes, notes: .ready(Fixtures.notes, .failed(.rateLimited))), idle(), ["en"]),
+            ("notes-not-connected", Fixtures.state(tab: .notes, notes: .notConnected), idle(), ["en", "fi", "es"]),
+            ("notes-none", Fixtures.state(tab: .notes, notes: .none), idle(), ["en", "fi", "es"]),
+            ("notes-writing", Fixtures.state(tab: .notes, notes: .writing), idle(), ["en", "fi", "es"]),
+            ("notes-failed", Fixtures.state(tab: .notes, notes: .failed(.unauthorized)), idle(), ["en", "fi", "es"]),
+            ("notes-excluded", Fixtures.state(tab: .notes, notes: .excluded), idle(), ["en", "fi", "es"]),
+            ("notes-no-transcript", Fixtures.state(selected: Fixtures.sessions[1], tab: .notes, notes: .noTranscript), none, ["en"]),
+            ("ask-not-connected", Fixtures.askState(connected: false), none, ["en", "fi", "es"]),
+            ("ask-empty", Fixtures.askState(), none, ["en", "fi", "es"]),
+            ("ask-asking", Fixtures.askState(phase: .asking, question: "What did we decide about pricing?"), none, ["en", "fi"]),
+            ("ask-answer", Fixtures.askState(phase: Fixtures.answer, question: "What did we decide about pricing?"), none, ["en", "fi", "es"]),
+            ("ask-answer-meeting", Fixtures.askState(phase: Fixtures.answer, question: "What did we decide about pricing?", scope: .meeting(7)), none, ["en"]),
+            ("ask-nothing-found", Fixtures.askState(phase: .nothingFound, question: "Who booked the venue?"), none, ["en", "fi", "es"]),
+            ("ask-failed", Fixtures.askState(phase: .failed(.offline), question: "What did we decide about pricing?"), none, ["en", "fi", "es"]),
         ]
     }
 

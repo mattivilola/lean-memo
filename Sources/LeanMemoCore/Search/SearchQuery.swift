@@ -31,7 +31,16 @@ public struct SearchQuery: Equatable, Sendable {
 
     /// The FTS5 expression for the indexed terms: each one a quoted string, so none of its characters is query syntax, joined by `AND`.
     var matchExpression: String {
-        indexedTerms.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: " AND ")
+        quotedTerms.joined(separator: " AND ")
+    }
+
+    /// The same quoted terms joined by `OR`, for a segment that contains any of them.
+    var anyTermExpression: String {
+        quotedTerms.joined(separator: " OR ")
+    }
+
+    private var quotedTerms: [String] {
+        indexedTerms.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
     }
 }
 

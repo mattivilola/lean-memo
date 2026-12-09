@@ -17,15 +17,20 @@ public struct PrivacyPaneState: Equatable, Sendable {
     public var folderPath: String
     /// Decides which hosts are listed and what each is used for.
     public var flavor: BuildFlavor
+    /// The AI server the person connected, or nil. It is the one host that is not fixed, so it is listed with the others.
+    public var aiEndpoint: AIEndpoint?
 
     /// Every host this build may contact; empty when it makes no network connections.
     public var destinations: [NetworkDestination] { NetworkDestination.used(by: flavor) }
 
-    public init(microphone: PermissionStatus, systemAudio: PermissionStatus, folderPath: String, flavor: BuildFlavor) {
+    public init(
+        microphone: PermissionStatus, systemAudio: PermissionStatus, folderPath: String, flavor: BuildFlavor, aiEndpoint: AIEndpoint? = nil
+    ) {
         self.microphone = microphone
         self.systemAudio = systemAudio
         self.folderPath = folderPath
         self.flavor = flavor
+        self.aiEndpoint = aiEndpoint
     }
 }
 
@@ -71,11 +76,14 @@ public struct PrivacyPane: View {
                 Text(t("recording.folder.privacy"))
             }
             Section(t("privacy.network")) {
-                Text(state.destinations.isEmpty ? t("privacy.network.none") : t("privacy.network.complete"))
+                Text(state.destinations.isEmpty && state.aiEndpoint == nil ? t("privacy.network.none") : t("privacy.network.complete"))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(state.destinations, id: \.host) { destination in
                     destinationRow(destination)
+                }
+                if let endpoint = state.aiEndpoint {
+                    aiRow(endpoint)
                 }
             }
         }
@@ -111,6 +119,18 @@ public struct PrivacyPane: View {
                     detail(t("privacy.network.when"), t(use.triggerKey))
                     detail(t("privacy.network.sent"), t(use.sentKey))
                 }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func aiRow(_ endpoint: AIEndpoint) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(endpoint.host).font(.body.weight(.medium)).textSelection(.enabled)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(t("network.ai.purpose")).foregroundStyle(.secondary)
+                detail(t("privacy.network.when"), t("network.ai.trigger"))
+                detail(t("privacy.network.sent"), endpoint.isLocal ? t("network.ai.sentLocal") : t("network.ai.sent"))
             }
         }
         .padding(.vertical, 2)

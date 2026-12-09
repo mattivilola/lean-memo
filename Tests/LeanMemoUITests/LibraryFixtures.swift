@@ -133,9 +133,54 @@ enum LibraryFixtures {
             currentMatch: currentMatch)
     }
 
+    /// The notes of `planning`, as the AI wrote them.
+    static let notes = SessionNotes(
+        sessionID: 7,
+        content: NotesContent(
+            summary: "The team went through the launch checklist. Pricing is settled on the annual plan at the lower tier, support hours are fixed, and the onboarding video is the one open risk.",
+            decisions: [
+                .init(text: "Launch with the annual plan at the lower tier.", startMs: 27_000),
+                .init(text: "Support covers nine to six on weekdays from 1 January, with email only on weekends.", startMs: 43_000),
+                .init(text: "Product presents first at the all-hands, then the launch plan.", startMs: 93_000),
+            ],
+            actionItems: [
+                .init(text: "Send the pricing figures.", owner: "Anna", startMs: 27_000),
+                .init(text: "Finish the first cut of the onboarding video by Thursday.", owner: "Me", startMs: 66_000),
+                .init(text: "Send two screen recordings to finish the video.", owner: nil, startMs: 83_000),
+            ],
+            openQuestions: [.init(text: "Is the Zoom slot from the partner team confirmed for the last customer interview?", startMs: 122_000)]),
+        model: "gpt-6-luna", endpointHost: "api.openai.com", isLocal: false, createdAt: now)
+
+    /// The notes of `planning`, written by a model on this Mac.
+    static let localNotes = SessionNotes(
+        sessionID: 7, content: notes.content, model: "llama-4-8b", endpointHost: "localhost", isLocal: true, createdAt: now)
+
+    /// The answer to a question about all meetings.
+    static let answer: AskState.Phase = .answered(
+        [
+            AskStatement(
+                text: "Pricing was settled on the annual plan at the lower tier, and the figures were to be sent the same day.",
+                citations: [AskCitation(sessionID: 7, title: "Weekly planning", date: day(0, 10, 0), startMs: 27_000)]),
+            AskStatement(
+                text: "The budget was discussed twice: the marketing budget was at 82 percent, and finance was to be asked about Q1.",
+                citations: [
+                    AskCitation(sessionID: 2, title: "Budget kickoff", date: day(380, 9, 30), startMs: 12_000),
+                    AskCitation(sessionID: 7, title: "Weekly planning", date: day(0, 10, 0), startMs: 70_000),
+                ]),
+        ], AISource(model: "gpt-6-luna", host: "api.openai.com", isLocal: false))
+
+    /// The Library with the Ask view in the detail column.
+    static func askState(phase: AskState.Phase = .empty, question: String = "", connected: Bool = true, scope: AskScope = .allMeetings, meeting: SessionSummary? = planning) -> LibraryState {
+        var library = state()
+        library.isAskShown = true
+        library.ask = AskState(isConnected: connected, phase: phase, question: question, scope: scope, meeting: meeting)
+        return library
+    }
+
     static func state(
         selected: SessionSummary? = planning, filter: String = "", transcript: TranscriptState? = nil, player: PlayerAvailability = .ready,
-        rows: [SessionSummary] = sessions, matches: [Int64: TranscriptMatch] = [:], segments: [Segment] = segments, currentMatch: Int = 0
+        rows: [SessionSummary] = sessions, matches: [Int64: TranscriptMatch] = [:], segments: [Segment] = segments, currentMatch: Int = 0,
+        tab: DetailTab = .transcript, notes: NotesState = .none
     ) -> LibraryState {
         let query = SearchQuery(filter)
         let detail = selected.map { session in
@@ -146,15 +191,16 @@ enum LibraryFixtures {
                     terms: query.indexedTerms, paragraphIDs: TranscriptSearch.matchingIDs(in: paragraphs, terms: query.indexedTerms),
                     currentIndex: currentMatch)
             }
-            return LibraryDetail(session: session, transcript: transcript, player: player, search: search)
+            return LibraryDetail(session: session, transcript: transcript, player: player, search: search, notes: notes)
         }
         return LibraryState(
             sections: LibrarySection.make(rows: rows, query: query, matches: matches, calendar: calendar), hasSessions: !rows.isEmpty,
-            filter: filter, query: query, matches: matches, selectedID: selected?.id, detail: detail, now: now, calendar: calendar)
+            filter: filter, query: query, matches: matches, selectedID: selected?.id, detail: detail, detailTab: tab, now: now, calendar: calendar)
     }
 
     static var noActions: LibraryActions { LibraryActions(
         select: { _ in }, setFilter: { _ in }, rename: { _, _ in }, showInFinder: { _ in }, exportMarkdown: { _ in }, transcribeAgain: { _ in },
         delete: { _ in }, togglePlayback: {}, seek: { _ in }, skip: { _ in }, playFrom: { _ in }, setSpeed: { _ in }, setBalance: { _ in },
-        nextMatch: {}, previousMatch: {}) }
+        nextMatch: {}, previousMatch: {}, setTab: { _ in }, writeNotes: { _ in }, setAIExcluded: { _, _ in }, showAISettings: {},
+        setAskShown: { _ in }, ask: { _, _ in }, cancelAsk: {}, openCitation: { _ in }) }
 }

@@ -151,6 +151,30 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
         }
     }
 
+    /// The Library window with the notes the AI wrote for the selected meeting.
+    @Test func renderNotesImages() throws {
+        // Shorter than the notes of the other pictures, so the footer with the model and the Write Again button fits in the window.
+        var notes = LibraryFixtures.notes
+        notes.content.decisions.removeLast()
+        notes.content.actionItems.removeLast()
+        var state = LibraryFixtures.state(tab: .notes, notes: .ready(notes, .available))
+        // The fixture treats an empty search as one that matches everything; the picture shows no search.
+        state.detail?.search = nil
+        for scheme in [ColorScheme.light, .dark] {
+            let playback = PlaybackState(sessionID: LibraryFixtures.planning.id, position: 0, duration: 2_520, paragraphs: LibraryFixtures.paragraphs)
+            try renderLibrary(state, playback: playback, as: "notes", scheme: scheme)
+        }
+    }
+
+    /// The Library window with a question asked of all meetings and its answer.
+    @Test func renderAskImages() throws {
+        let state = LibraryFixtures.askState(phase: LibraryFixtures.answer, question: "What did we decide about pricing?")
+        for scheme in [ColorScheme.light, .dark] {
+            let playback = PlaybackState(sessionID: LibraryFixtures.planning.id, position: 0, duration: 2_520, paragraphs: LibraryFixtures.paragraphs)
+            try renderLibrary(state, playback: playback, as: "ask", scheme: scheme)
+        }
+    }
+
     private func renderLibrary(_ state: LibraryState, playback: PlaybackState, as name: String, scheme: ColorScheme) throws {
         let titleBar = 44.0
         let library = VStack(spacing: 0) {
@@ -173,7 +197,9 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
                     .frame(width: 280)
                     .background(Color.primary.opacity(0.05))
                 Divider()
-                if let detail = state.detail {
+                if state.isAskShown {
+                    AskView(ask: state.ask, actions: LibraryFixtures.noActions)
+                } else if let detail = state.detail {
                     SessionDetail(
                         detail: detail, state: state, actions: LibraryFixtures.noActions, playback: playback, isRenaming: .constant(false),
                         askToDelete: { _ in })

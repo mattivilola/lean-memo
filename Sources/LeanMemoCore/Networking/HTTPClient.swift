@@ -5,10 +5,12 @@ import Foundation
 
 public protocol HTTPClient: Sendable {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
+    /// Sends a request to the AI server the person connected, and to no other host. A model answers slowly, so this waits longer.
+    func send(_ request: URLRequest, to endpoint: AIEndpoint) async throws -> (Data, HTTPURLResponse)
 }
 
 public enum HTTPClientError: Error, Equatable, Sendable {
-    /// The request is not HTTPS or not for a host in `NetworkDestination`.
+    /// The request is not HTTPS or not for a host in `NetworkDestination`, or not for the AI endpoint it was to be sent to.
     case invalidRequest
     case invalidResponse
 }

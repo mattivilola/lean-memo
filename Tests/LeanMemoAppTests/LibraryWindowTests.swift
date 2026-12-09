@@ -39,3 +39,15 @@ extension LibraryWindowTests {
         #expect(items.contains { $0.hasSuffix("toggleSidebar") })
     }
 }
+
+extension LibraryWindowTests {
+    @Test func theEditMenuHasAskWithCommandKAndItOpensTheAskView() throws {
+        let controller = try makeController()
+        let menu = try #require(NSApp.mainMenu)
+        let ask = try #require(menu.items.compactMap(\.submenu).flatMap(\.items).first { $0.title == L10n.string("menu.ask") })
+        #expect(ask.keyEquivalent == "k")
+        #expect(ask.keyEquivalentModifierMask == .command)
+        #expect(ask.target === controller)
+        _ = controller
+    }
+}

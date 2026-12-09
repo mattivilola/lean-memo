@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import Foundation
+import LeanMemoAI
 import LeanMemoCore
 import LeanMemoUI
 import Observation
@@ -14,6 +15,10 @@ protocol LibraryCommands: AnyObject {
     func showInFinder(sessionID: Int64)
     func exportMarkdown(sessionID: Int64)
     func transcribeAgain(sessionID: Int64)
+    /// Writes the notes of a meeting, or writes them again.
+    func writeNotes(sessionID: Int64)
+    /// Keeps a meeting from the AI, or allows it again.
+    func setAIExcluded(_ isExcluded: Bool, for sessionID: Int64)
     func showSettings(_ pane: SettingsPane?)
     func showAbout()
     /// False in a build without an updater.
@@ -45,11 +50,28 @@ final class LibraryModel {
         didSet { if transcriptionProgress != oldValue { refreshDetail() } }
     }
 
+    /// Which view of the selected meeting is shown.
+    private(set) var detailTab = DetailTab.transcript
+    private(set) var isAskShown = false
+    /// Whether an AI is connected, for whoever owns the connection to set.
+    var isAIConnected = false {
+        didSet { if isAIConnected != oldValue { refreshDetail() } }
+    }
+    /// What is going on with the notes of each meeting, for whoever writes them to set.
+    var notesActivity: [Int64: NotesActivity] = [:] {
+        didSet { if notesActivity != oldValue { refreshDetail() } }
+    }
+
     @ObservationIgnored let playback = PlaybackState()
     @ObservationIgnored let player: AudioPlayer
     @ObservationIgnored private let commands: any LibraryCommands
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let ask: AskModel
     @ObservationIgnored private var store: SessionStore?
+    @ObservationIgnored private var notes: SessionNotes?
+    @ObservationIgnored private var notesTask: Task<Void, Never>?
+    /// A time to play from once the audio of the meeting a citation opened is loaded.
+    @ObservationIgnored private var pendingPlay: (sessionID: Int64, seconds: TimeInterval)?
     @ObservationIgnored private var rows: [SessionSummary] = []
     @ObservationIgnored private var segments: [Segment] = []
     @ObservationIgnored private var isOpen = false
@@ -64,10 +86,15 @@ final class LibraryModel {
     /// The paragraphs that matched, kept while neither they nor the terms change.
     @ObservationIgnored private var paragraphMatches: (paragraphs: [TranscriptParagraph], terms: [String], ids: [Int64])?
 
-    init(store: SessionStore?, commands: any LibraryCommands, defaults: UserDefaults = .standard) {
+    init(
+        store: SessionStore?, commands: any LibraryCommands, defaults: UserDefaults = .standard,
+        ai: @escaping @MainActor () -> ConnectedAI? = { nil }
+    ) {
         self.store = store
         self.commands = commands
         self.defaults = defaults
+        ask = AskModel(ai: ai)
+        ask.setStore(store)
         player = AudioPlayer(state: playback)
         let speed = defaults.double(forKey: Self.speedKey)
         player.setSpeed(PlaybackState.speeds.contains(speed) ? speed : 1)
@@ -76,7 +103,16 @@ final class LibraryModel {
     var state: LibraryState {
         LibraryState(
             sections: sections, hasSessions: hasSessions, filter: filter, query: query, matches: matches, selectedID: selectedID,
-            detail: detail, filterFocusRequest: filterFocusRequest)
+            detail: detail, detailTab: detailTab, isAskShown: isAskShown, ask: askState, filterFocusRequest: filterFocusRequest)
+    }
+
+    private var askState: AskState {
+        // Only a meeting whose transcript is ready and that is not kept from the AI can be asked about alone.
+        var meeting = selectedSession.flatMap { $0.transcriptStatus == .done && !$0.aiExcluded ? $0 : nil }
+        if !isAIConnected { meeting = nil }
+        return AskState(
+            isConnected: isAIConnected, phase: ask.phase, question: ask.question, scope: ask.scope, meeting: meeting,
+            focusRequest: ask.focusRequest)
     }
 
     var selectedSession: SessionSummary? { rows.first { $0.id == selectedID } }
@@ -88,6 +124,7 @@ final class LibraryModel {
         let wasOpen = isOpen
         close()
         self.store = store
+        ask.setStore(store)
         rows = []
         sections = []
         hasSessions = false
@@ -120,12 +157,19 @@ final class LibraryModel {
         sessionsTask = nil
         segmentsTask?.cancel()
         segmentsTask = nil
+        notesTask?.cancel()
+        notesTask = nil
+        notes = nil
+        pendingPlay = nil
         searchTask?.cancel()
         searchTask = nil
         segments = []
         loadedAudioID = nil
         selectedID = nil
         detail = nil
+        detailTab = .transcript
+        isAskShown = false
+        ask.reset()
         filter = ""
         query = SearchQuery("")
         matches = [:]
@@ -218,6 +262,10 @@ final class LibraryModel {
         selectedID = id
         segmentsTask?.cancel()
         segmentsTask = nil
+        notesTask?.cancel()
+        notesTask = nil
+        notes = nil
+        if id != pendingPlay?.sessionID { pendingPlay = nil }
         segments = []
         playback.setParagraphs([])
         audioFailed = false
@@ -228,6 +276,18 @@ final class LibraryModel {
             return
         }
         segments = (try? store.segments(for: id)) ?? []
+        notes = try? store.notes(for: id)
+        notesTask = Task { [weak self] in
+            do {
+                for try await notes in store.observeNotes(for: id) {
+                    guard let self, self.selectedID == id, notes != self.notes else { continue }
+                    self.notes = notes
+                    self.refreshDetail()
+                }
+            } catch {
+                AppLog.app.error("observing notes failed: \(String(describing: error), privacy: .public)")
+            }
+        }
         refreshDetail()
         loadAudioIfNeeded()
         segmentsTask = Task { [weak self] in
@@ -262,6 +322,9 @@ final class LibraryModel {
         }
         let progress = session.transcriptStatus == .running ? transcriptionProgress : nil
         var detail = LibraryDetail(session: session, segments: segments, transcriptionProgress: progress, player: availability)
+        detail.notes = NotesState.make(
+            session: session, hasTranscript: session.transcriptStatus == .done, notes: notes, activity: notesActivity[session.id],
+            isConnected: isAIConnected)
         if case .ready(let paragraphs) = detail.transcript {
             detail.search = TranscriptSearch(
                 terms: query.indexedTerms, paragraphIDs: matchingParagraphIDs(in: paragraphs, terms: query.indexedTerms), currentIndex: matchIndex)
@@ -310,12 +373,20 @@ final class LibraryModel {
         Task { [weak self, player] in
             do {
                 try await player.load(url: url, sessionID: session.id)
+                self?.applyPendingPlay(for: session.id)
             } catch {
                 guard let self, self.selectedID == session.id else { return }
                 self.audioFailed = true
                 self.refreshDetail()
             }
         }
+    }
+
+    /// Plays from the time a citation pointed to, now that the audio of its meeting is loaded.
+    private func applyPendingPlay(for sessionID: Int64) {
+        guard let pending = pendingPlay, pending.sessionID == sessionID, selectedID == sessionID else { return }
+        pendingPlay = nil
+        play(from: pending.seconds)
     }
 
     private var canPlay: Bool {
@@ -344,6 +415,37 @@ final class LibraryModel {
         defaults.set(speed, forKey: Self.speedKey)
     }
 
+    // MARK: Notes and Ask
+
+    func setDetailTab(_ tab: DetailTab) {
+        guard tab != detailTab else { return }
+        detailTab = tab
+    }
+
+    func setAskShown(_ isShown: Bool) {
+        guard isShown != isAskShown else { return }
+        isAskShown = isShown
+        if isShown { ask.requestFocus() }
+    }
+
+    func askQuestion(_ question: String, in scope: AskScope) {
+        ask.ask(question, in: scope)
+    }
+
+    /// Opens the meeting a citation points to at its Transcript tab and plays from the cited time.
+    func openCitation(_ citation: AskCitation) {
+        if filter != "" { setFilter("") }
+        isAskShown = false
+        detailTab = .transcript
+        let seconds = TimeInterval(citation.startMs) / 1000
+        if selectedID == citation.sessionID, canPlay {
+            play(from: seconds)
+        } else {
+            pendingPlay = (citation.sessionID, seconds)
+            select(citation.sessionID)
+        }
+    }
+
     // MARK: Actions
 
     func delete(_ id: Int64) {
@@ -366,6 +468,11 @@ final class LibraryModel {
             delete: { [self] in delete($0) }, togglePlayback: { [self] in togglePlayback() },
             seek: { [self] in seek(to: $0) }, skip: { [self] in skip(by: $0) }, playFrom: { [self] in play(from: $0) },
             setSpeed: { [self] in setSpeed($0) }, setBalance: { [player] in player.setBalance($0) },
-            nextMatch: { [self] in stepMatch(by: 1) }, previousMatch: { [self] in stepMatch(by: -1) })
+            nextMatch: { [self] in stepMatch(by: 1) }, previousMatch: { [self] in stepMatch(by: -1) },
+            setTab: { [self] in setDetailTab($0) }, writeNotes: { [commands] in commands.writeNotes(sessionID: $0) },
+            setAIExcluded: { [commands] in commands.setAIExcluded($1, for: $0) },
+            showAISettings: { [commands] in commands.showSettings(.ai) }, setAskShown: { [self] in setAskShown($0) },
+            ask: { [self] in askQuestion($0, in: $1) }, cancelAsk: { [ask] in ask.cancel() },
+            openCitation: { [self] in openCitation($0) })
     }
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import AppKit
+import LeanMemoAI
 import LeanMemoCapture
 import LeanMemoCore
 import LeanMemoUI
@@ -12,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()
     private var coordinator: CaptureCoordinator?
     private var transcription: TranscriptionService?
+    private var notes: NotesService?
     private var library: Library?
     private var hotkeys: GlobalHotKeys?
     private var license: LicenseManager?
@@ -80,6 +82,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings: settings, installer: SpeechModelInstaller(store: modelStore), modelStore: modelStore, coordinator: coordinator,
             workerURL: Bundle.main.url(forAuxiliaryExecutable: "LeanMemoWorker"))
         self.transcription = transcription
+        let ai = AIConnection(settings: settings, keys: KeychainAIKeyStore(), http: AllowListedHTTPClient())
+        let notes = NotesService(settings: settings, ai: { [unowned ai] in ai.connectedAI })
+        notes.setStore(library.store)
+        self.notes = notes
 
         let screenshots = ScreenshotService(
             store: library.store, capturer: ScreenCaptureKitCapturer(), recognizer: VisionTextRecognizer(),
@@ -91,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let updates = Updates(isCapturing: { [unowned coordinator] in coordinator.phase.isCapturing })
         self.updates = updates
         let commands = AppCommands(
-            coordinator: coordinator, library: library, settings: settings, screenshots: screenshots, transcription: transcription,
+            coordinator: coordinator, library: library, settings: settings, screenshots: screenshots, transcription: transcription, notes: notes,
             updates: updates, presentSettings: { [weak self] in self?.showSettings($0) },
             presentLibrary: { [weak self] in self?.showLibrary($0) }, presentWhatsNew: { [weak self] in self?.showWhatsNew() },
             presentWelcomeGuide: { [weak self] in self?.showWelcomeGuide() })
@@ -107,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let model = SettingsModel(
             settings: settings, coordinator: coordinator, library: library, commands: commands, hotkeys: hotkeys,
             openAtLogin: OpenAtLogin(item: SystemLoginItem()), folderChange: folderChange, license: license, flavor: BuildFlavor.current,
-            transcription: transcription, updates: updates)
+            transcription: transcription, updates: updates, ai: ai)
         let meterDriver = MeterDriver(recorder: recorder)
         let artwork = MenuBarArtwork.image(named: "idle", isTemplate: true).map {
             BrandArtwork(appIcon: Image(nsImage: NSApp.applicationIconImage), symbol: Image(nsImage: $0), menuBar: MenuBarArtwork.guideIcons)
@@ -138,17 +144,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController = statusItem
         overlayController = overlay
         let libraryWindow = LibraryWindowController(
-            model: LibraryModel(store: library.store, commands: commands), commands: commands, artwork: artwork)
+            model: LibraryModel(store: library.store, commands: commands, ai: { [unowned ai] in ai.connectedAI }), commands: commands,
+            artwork: artwork)
         self.libraryWindow = libraryWindow
+        observeChanges(of: { [ai] in ai.isConnected }, apply: { [weak libraryWindow] in libraryWindow?.setAIConnected($0) })
+        observeChanges(of: { [notes] in notes.activity }, apply: { [weak libraryWindow] in libraryWindow?.setNotesActivity($0) })
         observeChanges(
             of: { [transcription] in transcription.state.running?.fraction },
             apply: { [weak libraryWindow] in libraryWindow?.setTranscriptionProgress($0) })
-        library.onChange = { [weak coordinator, weak popover, weak screenshots, weak transcription, weak libraryWindow] store in
+        library.onChange = { [weak coordinator, weak popover, weak screenshots, weak transcription, weak libraryWindow, weak notes] store in
             coordinator?.setStore(store)
             popover?.setStore(store)
             screenshots?.setStore(store)
             transcription?.libraryChanged(store)
             libraryWindow?.setStore(store)
+            notes?.setStore(store)
         }
         observeChanges(of: { [coordinator] in coordinator.phase.isCapturing }, apply: { [weak libraryWindow] in libraryWindow?.setCapturing($0) })
         settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: UserDefaults.standard, queue: .main) { [weak self] _ in

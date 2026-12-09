@@ -151,6 +151,64 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         #expect(String(decoding: data, as: UTF8.self) == "home")
     }
 
+    // MARK: AI endpoint
+
+    private func endpoint(_ address: String) throws -> AIEndpoint {
+        try #require(AIEndpoint(address: address))
+    }
+
+    @Test func sendsAnAIRequestToItsEndpointWithALongTimeout() async throws {
+        let seen = Mutex<[(timeout: TimeInterval, authorization: String?)]>([])
+        StubURLProtocol.register(path: "/stub-ai/v1/models") { stub in
+            seen.withLock { $0.append((stub.request.timeoutInterval, stub.request.value(forHTTPHeaderField: "Authorization"))) }
+            stub.respond(status: 200, body: "{}")
+        }
+        var request = try request("https://llm.example.com/stub-ai/v1/models")
+        request.setValue("Bearer sk-test", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await client.send(request, to: endpoint("https://llm.example.com/stub-ai/v1"))
+        #expect(response.statusCode == 200)
+        #expect(String(decoding: data, as: UTF8.self) == "{}")
+        #expect(seen.withLock { $0.map(\.timeout) } == [600])
+        #expect(seen.withLock { $0.map(\.authorization) } == ["Bearer sk-test"])
+        #expect(AllowListedHTTPClient.timeout == 15)
+    }
+
+    @Test func sendsToALoopbackEndpointOverHTTP() async throws {
+        StubURLProtocol.register(path: "/stub-ai/local/models") { $0.respond(status: 200, body: "local") }
+        let (data, _) = try await client.send(request("http://localhost:11434/stub-ai/local/models"), to: endpoint("http://localhost:11434/stub-ai/local"))
+        #expect(String(decoding: data, as: UTF8.self) == "local")
+    }
+
+    @Test func refusesAnAIRequestForAnotherHostSchemeOrPort() async throws {
+        StubURLProtocol.register(path: "/stub-ai/refused") { $0.respond(status: 200, body: "no") }
+        let endpoint = try endpoint("https://refusing-ai.example.com/stub-ai")
+        for refused in ["https://other-ai.example.com/stub-ai/refused", "http://refusing-ai.example.com/stub-ai/refused", "https://refusing-ai.example.com:8443/stub-ai/refused"] {
+            await #expect(throws: HTTPClientError.invalidRequest) { try await client.send(request(refused), to: endpoint) }
+        }
+        #expect(!StubURLProtocol.requested(host: "other-ai.example.com"))
+        #expect(!StubURLProtocol.requested(host: "refusing-ai.example.com"))
+    }
+
+    @Test func refusesAnAIRedirectToAnotherHost() async throws {
+        StubURLProtocol.register(path: "/stub-ai/redirect-away") { $0.redirect(to: "https://ai-redirect-target.example/stub-ai/landing") }
+        StubURLProtocol.register(path: "/stub-ai/landing") { $0.respond(status: 200, body: "landed") }
+        let (_, response) = try await client.send(request("https://llm.example.com/stub-ai/redirect-away"), to: endpoint("https://llm.example.com/stub-ai"))
+        #expect(response.statusCode == 302)
+        #expect(!StubURLProtocol.requested(host: "ai-redirect-target.example"))
+    }
+
+    @Test func followsAnAIRedirectWithinItsEndpoint() async throws {
+        StubURLProtocol.register(path: "/stub-ai/redirect-home") { $0.redirect(to: "https://llm.example.com/stub-ai/home") }
+        StubURLProtocol.register(path: "/stub-ai/home") { $0.respond(status: 200, body: "home") }
+        let (data, response) = try await client.send(request("https://llm.example.com/stub-ai/redirect-home"), to: endpoint("https://llm.example.com/stub-ai"))
+        #expect(response.statusCode == 200)
+        #expect(String(decoding: data, as: UTF8.self) == "home")
+    }
+
+    @Test func theFixedHostsStillRefuseAnAIEndpointsHost() async throws {
+        await #expect(throws: HTTPClientError.invalidRequest) { try await client.send(request("https://llm.example.com/stub-ai/x")) }
+    }
+
     /// The allow-list promise: no other file opens connections.
     @Test func noURLSessionOutsideTheNetworkingFolder() throws {
         let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

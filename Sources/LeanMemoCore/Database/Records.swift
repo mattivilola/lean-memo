@@ -25,6 +25,8 @@ public struct Session: Codable, FetchableRecord, MutablePersistableRecord, Senda
     public var transcriptStatus: TranscriptStatus = .none
     public var transcriptLanguage: String?
     public var transcriptModel: String?
+    /// True when the meeting is kept from the AI: no notes are written for it and it is not part of an answer.
+    public var aiExcluded: Bool = false
 
     public mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID

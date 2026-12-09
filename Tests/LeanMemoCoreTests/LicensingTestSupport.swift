@@ -34,6 +34,10 @@ final class FakeHTTPClient: HTTPClient {
         }
         return (body, response)
     }
+
+    func send(_ request: URLRequest, to endpoint: AIEndpoint) async throws -> (Data, HTTPURLResponse) {
+        try await send(request)
+    }
 }
 
 final class InMemoryLicenseStore: LicenseStore {

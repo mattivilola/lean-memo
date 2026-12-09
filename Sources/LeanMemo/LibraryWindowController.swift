@@ -81,6 +81,14 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         model.setStore(store)
     }
 
+    func setAIConnected(_ isConnected: Bool) {
+        model.isAIConnected = isConnected
+    }
+
+    func setNotesActivity(_ activity: [Int64: NotesActivity]) {
+        model.notesActivity = activity
+    }
+
     private func updateVisibility() {
         model.setVisible(window.isVisible && window.occlusionState.contains(.visible))
     }
@@ -103,6 +111,10 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
 
     @objc private func focusFilter(_ sender: Any?) {
         model.focusFilter()
+    }
+
+    @objc private func showAsk(_ sender: Any?) {
+        model.setAskShown(true)
     }
 
     @objc private func findNext(_ sender: Any?) {
@@ -150,6 +162,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         switch item.action {
         case #selector(exportMarkdown(_:)), #selector(showInFinder(_:)):
             return model.selectedSession != nil && (item.action == #selector(showInFinder(_:)) || model.selectedSession?.status != .recording)
+        case #selector(showAsk(_:)):
+            return true
         case #selector(findNext(_:)), #selector(findPrevious(_:)):
             return model.canStepMatch
         case #selector(togglePlayback(_:)), #selector(skipBack(_:)), #selector(skipForward(_:)):
@@ -208,6 +222,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
             item("menu.find", #selector(focusFilter(_:)), "f", target: self),
             item("menu.findNext", #selector(findNext(_:)), "g", target: self),
             item("menu.findPrevious", #selector(findPrevious(_:)), "g", [.command, .shift], target: self),
+            .separator(),
+            item("menu.ask", #selector(showAsk(_:)), "k", target: self),
         ])
         add(L10n.string("menu.control"), [
             item("menu.playPause", #selector(togglePlayback(_:)), " ", [], target: self),

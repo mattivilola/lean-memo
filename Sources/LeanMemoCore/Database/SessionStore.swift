@@ -238,7 +238,7 @@ public final class SessionStore: Sendable {
         }
     }
 
-    private static func segmentRequest(_ sessionID: Int64) -> QueryInterfaceRequest<Segment> {
+    static func segmentRequest(_ sessionID: Int64) -> QueryInterfaceRequest<Segment> {
         Segment.filter(Column("sessionID") == sessionID).order(Column("startMs"), Column("id"))
     }
 

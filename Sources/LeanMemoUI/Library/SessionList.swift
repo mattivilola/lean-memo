@@ -15,6 +15,9 @@ struct SessionMenuItems: View {
     var body: some View {
         Button(t("row.rename"), systemImage: "pencil") { rename(session.id) }
         Button(t("row.showInFinder"), systemImage: "folder") { actions.showInFinder(session.id) }
+        Button(session.aiExcluded ? t("ai.allow") : t("ai.keep"), systemImage: session.aiExcluded ? "sparkles" : "eye.slash") {
+            actions.setAIExcluded(session.id, !session.aiExcluded)
+        }
         if session.status != .recording {
             Button(t("library.export"), systemImage: "square.and.arrow.up") { actions.exportMarkdown(session.id) }
             Button(t("library.transcribeAgain"), systemImage: "arrow.clockwise") { actions.transcribeAgain(session.id) }
