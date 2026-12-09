@@ -5,6 +5,13 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-09
+
+- **Copy Notes** and **Copy Transcript**: a button on the Notes and Transcript tabs of a meeting copies what the tab shows. Pasted into Mail, Notes, Word or Teams it keeps its headings and lists; anywhere else it is plain text. The arrow next to the button copies it as Markdown.
+- **Export as Plain Text…** saves the notes and the transcript as a text file, next to Export as Markdown… in a meeting's menu and the File menu.
+- A recording now stops 10 seconds after its call ends instead of 30, and the menu-bar popover says **Call ended · stopping shortly** while it waits.
+- In the menu-bar popover, a recording's row is highlighted under the pointer and shows that a click opens it in the Library. Open in Library is also in the row's menu.
+
 ## 1.0.0 - 2026-12-09
 
 - **AI notes, screenshot descriptions and Ask**, off until you connect an AI in Settings → AI. Use your ChatGPT or Google subscription, an OpenAI API key, or any server that speaks the same protocol, such as Ollama or LM Studio on your Mac.
