@@ -206,12 +206,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSettings(_ pane: SettingsPane?) {
         guard let settingsModel else { return }
+        popoverController?.close()
         let controller = settingsWindow ?? SettingsWindowController(model: settingsModel, artwork: brandArtwork)
         settingsWindow = controller
         controller.show(pane)
     }
 
     private func showWhatsNew() {
+        popoverController?.close()
         let controller = whatsNewWindow ?? WhatsNewWindowController(
             changelog: ReleaseNotes.changelog, current: ReleaseNotes.currentVersion, artwork: brandArtwork)
         whatsNewWindow = controller
@@ -221,6 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opens the welcome guide on the step it was on when the app last quit, or at its first step, or brings it to the front
     /// when it is open.
     private func showWelcomeGuide() {
+        popoverController?.close()
         if let welcomeGuide {
             welcomeGuide.show()
             return
