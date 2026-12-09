@@ -5,6 +5,8 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-09
+
 - Audio can now be kept for 6 months or 1 year, next to 7, 30 and 90 days and forever.
 - The Privacy pane now says exactly what each licence action sends: activating sends the licence key and this Mac's name, and Check Licence sends the licence key and the activation ID.
 
