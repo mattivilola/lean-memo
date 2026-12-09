@@ -9,6 +9,7 @@ under **What's New** and is the text of its GitHub release.
 - The **Notes** tab of a meeting has a summary, decisions, action items and open questions, each with a time that plays the audio from there. Notes are written after each transcript, or when you click Write Again, and say which model wrote them.
 - **Ask** answers a question about one meeting or all of them, and shows the moments in the transcripts it rests on. Click one to play it.
 - Only the text of the transcripts involved, the meetings' titles and dates, and your question are sent, and only to the server you chose, with your agreement. Audio and screenshots are never sent. Keep a meeting from the AI in its menu in the Library. Settings → Privacy lists the server.
+- Calls in **WhatsApp, Signal, Telegram, Discord and Viber** are now noticed and recorded like other meetings, and so are **iPhone calls** answered on the Mac. Each app can be switched off in Settings → Meetings.
 - Opening Settings, What's New or the welcome guide from the menu bar now closes the menu, so the window is not hidden behind it.
 - Storage now tells its two settings apart: **Deleted automatically** is the daily rule for audio, and **Clean up now** deletes older recordings once, by hand.
 

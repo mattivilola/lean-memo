@@ -26,7 +26,18 @@ import Testing
 
     @Test func catalogMatching() throws {
         let catalog = MeetingAppCatalog.standard
-        #expect(catalog.apps.map(\.id) == ["zoom", "teams", "slack", "webex", "facetime", "safari", "chrome", "edge", "firefox", "arc", "brave"])
+        #expect(catalog.apps.map(\.id) == [
+            "zoom", "teams", "slack", "webex", "facetime", "whatsapp", "signal", "telegram", "discord", "viber", "safari", "chrome", "edge",
+            "firefox", "arc", "brave",
+        ])
+        // FaceTime and iPhone calls hold the microphone through a system process, not through their apps.
+        #expect(catalog.app(forBundleID: "com.apple.avconferenced")?.id == "facetime")
+        #expect(catalog.app(forBundleID: "com.apple.mobilephone")?.id == "facetime")
+        #expect(catalog.app(forBundleID: "net.whatsapp.WhatsApp")?.id == "whatsapp")
+        #expect(catalog.app(forBundleID: "org.whispersystems.signal-desktop.helper")?.id == "signal")
+        #expect(catalog.app(forBundleID: "com.tdesktop.Telegram")?.id == "telegram")
+        #expect(catalog.app(forBundleID: "com.hnc.Discord.helper.Renderer")?.id == "discord")
+        #expect(catalog.app(forBundleID: "com.viber.osx")?.id == "viber")
         #expect(catalog.app(forBundleID: "com.google.Chrome.helper")?.id == "chrome")
         #expect(catalog.app(forBundleID: "COM.GOOGLE.CHROME")?.id == "chrome")
         #expect(catalog.app(forBundleID: "com.google.ChromeX") == nil)

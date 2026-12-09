@@ -39,7 +39,16 @@ public struct MeetingAppCatalog: Sendable {
         MeetingApp(id: "teams", displayName: "Microsoft Teams", kind: .native, bundleIDPrefixes: ["com.microsoft.teams2", "com.microsoft.teams"]),
         MeetingApp(id: "slack", displayName: "Slack", kind: .native, bundleIDPrefixes: ["com.tinyspeck.slackmacgap"]),
         MeetingApp(id: "webex", displayName: "Webex", kind: .native, bundleIDPrefixes: ["Cisco-Systems.Spark", "com.webex.meetingmanager"]),
-        MeetingApp(id: "facetime", displayName: "FaceTime", kind: .native, bundleIDPrefixes: ["com.apple.FaceTime"]),
+        // FaceTime calls and iPhone calls answered on the Mac are both carried by the system's `avconferenced`, which is the
+        // process that holds the microphone, so the two cannot be told apart.
+        MeetingApp(
+            id: "facetime", displayName: "FaceTime & iPhone", kind: .native,
+            bundleIDPrefixes: ["com.apple.FaceTime", "com.apple.mobilephone", "com.apple.avconferenced"]),
+        MeetingApp(id: "whatsapp", displayName: "WhatsApp", kind: .native, bundleIDPrefixes: ["net.whatsapp.WhatsApp"]),
+        MeetingApp(id: "signal", displayName: "Signal", kind: .native, bundleIDPrefixes: ["org.whispersystems.signal-desktop"]),
+        MeetingApp(id: "telegram", displayName: "Telegram", kind: .native, bundleIDPrefixes: ["ru.keepcoder.Telegram", "com.tdesktop.Telegram"]),
+        MeetingApp(id: "discord", displayName: "Discord", kind: .native, bundleIDPrefixes: ["com.hnc.Discord"]),
+        MeetingApp(id: "viber", displayName: "Viber", kind: .native, bundleIDPrefixes: ["com.viber.osx"]),
         MeetingApp(id: "safari", displayName: "Safari", kind: .browser, bundleIDPrefixes: ["com.apple.Safari", "com.apple.WebKit.GPU"]),
         MeetingApp(id: "chrome", displayName: "Google Chrome", kind: .browser, bundleIDPrefixes: ["com.google.Chrome"]),
         MeetingApp(id: "edge", displayName: "Microsoft Edge", kind: .browser, bundleIDPrefixes: ["com.microsoft.edgemac"]),
