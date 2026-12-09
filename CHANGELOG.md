@@ -6,8 +6,8 @@ under **What's New** and is the text of its GitHub release.
 ## Unreleased
 
 - **AI notes and Ask**, off until you connect an AI in Settings → AI. Use OpenAI or any server that speaks the same protocol, such as Ollama or LM Studio on your Mac. Your API key is kept in the Keychain.
-- The **Notes** tab of a meeting has a summary, decisions, action items and open questions, each with a time that plays the audio from there. Notes are written after each transcript, or when you click Write Again, and say which model wrote them.
-- **Ask** answers a question about one meeting or all of them, and shows the moments in the transcripts it rests on. Click one to play it.
+- The **Notes** tab of a meeting has a summary, decisions, action items and open questions, each with a time that shows that place in the transcript and plays the audio from there. Notes are written after each transcript, or when you click Write Again, and say which model wrote them.
+- **Ask** answers a question about one meeting or all of them, and shows the moments in the transcripts it rests on. Click one to see it in the transcript and play it.
 - Only the text of the transcripts involved, the meetings' titles and dates, and your question are sent, and only to the server you chose, with your agreement. Audio and screenshots are never sent. Keep a meeting from the AI in its menu in the Library. Settings → Privacy lists the server.
 - Calls in **WhatsApp, Signal, Telegram, Discord and Viber** are now noticed and recorded like other meetings, and so are **iPhone calls** answered on the Mac. Each app can be switched off in Settings → Meetings.
 - Opening Settings, What's New or the welcome guide from the menu bar now closes the menu, so the window is not hidden behind it.
@@ -16,6 +16,7 @@ under **What's New** and is the text of its GitHub release.
 - **Place** (Settings → Recording, off by default): save where the Mac is when a recording starts and the name of the place, shown in the Library. macOS sends nearby Wi-Fi networks and the coordinates to Apple to find the place.
 - **Calendar** (Settings → Meetings, off by default): a recording that starts at the time of a calendar event takes its title, place and the people invited, shown in the Library. A title you wrote yourself is never replaced.
 - Settings → Privacy now shows the Location and Calendar permissions and the Apple Location Services connection.
+- The **Settings** window is wider, so every tab shows and none hides at the end of the toolbar.
 
 ## 0.2.0 - 2026-12-09
 

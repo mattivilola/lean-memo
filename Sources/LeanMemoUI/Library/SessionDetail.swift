@@ -42,12 +42,14 @@ struct SessionDetail: View {
     }
 
     private var tabs: some View {
-        Picker(t("detail.tab.label"), selection: Binding(get: { state.detailTab }, set: { actions.setTab($0) })) {
+        // The picker has no label, not a hidden one: a hidden label still takes room and moves the control off the content's edge.
+        Picker(selection: Binding(get: { state.detailTab }, set: { actions.setTab($0) })) {
             Text(t("detail.tab.transcript")).tag(DetailTab.transcript)
             Text(t("detail.tab.notes")).tag(DetailTab.notes)
+        } label: {
+            EmptyView()
         }
         .pickerStyle(.segmented)
-        .labelsHidden()
         .accessibilityLabel(t("detail.tab.label"))
         .fixedSize()
         .padding(.horizontal, 20)
@@ -66,7 +68,7 @@ struct SessionDetail: View {
     @ViewBuilder private var transcript: some View {
         switch detail.transcript {
         case .ready(let paragraphs):
-            TranscriptView(paragraphs: paragraphs, search: detail.search, playback: playback, actions: actions)
+            TranscriptView(paragraphs: paragraphs, search: detail.search, reveal: state.reveal, playback: playback, actions: actions)
         case .recording:
             Placeholder(symbol: "record.circle", title: t("transcript.recording"))
         case .waiting:

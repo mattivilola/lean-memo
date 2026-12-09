@@ -677,6 +677,45 @@ final class FakeCommands: LibraryCommands {
         }
     }
 
+    @Test func disconnectingTheAICancelsTheQuestionThatIsBeingAnswered() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try fixture.transcribe(id, "Pricing")
+            let provider = ScriptedProvider(delay: .milliseconds(300)) { schema in
+                schema == "search_terms" ? #"{"terms":["pricing"]}"# : #"{"found":true,"statements":[{"text":"S","sources":[1]}]}"#
+            }
+            let model = fixture.model(ai: connectedAI(provider))
+            model.isAIConnected = true
+            model.open(selecting: id)
+            model.actions.ask("Pricing?", .allMeetings)
+            #expect(model.state.ask.phase == .asking)
+            model.isAIConnected = false
+            #expect(model.state.ask.phase == .empty)
+            #expect(model.state.ask.question == "Pricing?")
+            try? await Task.sleep(for: .milliseconds(800))
+            #expect(model.state.ask.phase == .empty)
+            model.close()
+        }
+    }
+
+    @Test func anAnswerThatWasShownStaysWhenTheAIIsDisconnected() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try fixture.transcribe(id, "Pricing is settled")
+            let provider = ScriptedProvider { schema in
+                schema == "search_terms" ? #"{"terms":["pricing"]}"# : #"{"found":true,"statements":[{"text":"Pricing is settled.","sources":[1]}]}"#
+            }
+            let model = fixture.model(ai: connectedAI(provider))
+            model.isAIConnected = true
+            model.open(selecting: id)
+            model.actions.ask("Pricing?", .allMeetings)
+            #expect(await eventually { model.state.ask.phase != .asking })
+            model.isAIConnected = false
+            if case .answered = model.state.ask.phase {} else { Issue.record("the answer should stay, got \(model.state.ask.phase)") }
+            model.close()
+        }
+    }
+
     @Test func aCitationOpensItsMeetingAtTheTranscriptAndLeavesAsk() async throws {
         try await withFixture { fixture in
             let first = try fixture.session("First", at: 0)
@@ -691,6 +730,128 @@ final class FakeCommands: LibraryCommands {
             #expect(model.selectedID == first)
             #expect(!model.state.isAskShown)
             #expect(model.state.detailTab == .transcript)
+            model.close()
+        }
+    }
+
+    // MARK: Showing a moment in the transcript
+
+    @Test func aCitationIntoAMeetingWithoutAudioStillShowsItsParagraph() async throws {
+        try await withFixture { fixture in
+            let first = try fixture.session("First", at: 0)
+            let gone = try fixture.session("Gone", at: 10_000, audio: false)
+            try fixture.transcribe(gone, "Opening words", "Pricing is settled", "Closing words")
+            let model = fixture.model()
+            model.open(selecting: first)
+            model.actions.setTab(.notes)
+            model.actions.openCitation(AskCitation(sessionID: gone, title: "Gone", date: .now, startMs: 10_000))
+            #expect(model.selectedID == gone)
+            #expect(model.state.detailTab == .transcript)
+            #expect(model.detail?.player == .deleted)
+            let reveal = try #require(model.state.reveal)
+            #expect(reveal.startMs == 10_000)
+            guard case .ready(let paragraphs) = model.detail?.transcript else {
+                Issue.record("expected the transcript, got \(String(describing: model.detail?.transcript))")
+                return
+            }
+            #expect(reveal.paragraph(in: paragraphs)?.text == "Pricing is settled")
+            #expect(!model.playback.isPlaying)
+            model.close()
+        }
+    }
+
+    @Test func aTimeInTheNotesShowsItsParagraphAndPlaysFromThereWhenTheAudioIsReady() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try fixture.transcribe(id, "Opening words", "Pricing is settled")
+            let model = fixture.model()
+            // The audio plays into the test, not the speakers.
+            let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2))
+            try model.player.engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4_096)
+            model.isAIConnected = true
+            model.open(selecting: id)
+            #expect(await eventually { model.playback.sessionID == id })
+            model.actions.setTab(.notes)
+            model.actions.revealInTranscript(500)
+            #expect(model.state.detailTab == .transcript)
+            #expect(model.state.reveal?.startMs == 500)
+            #expect(model.playback.isPlaying)
+            #expect(abs(model.playback.position - 0.5) < 0.05)
+            model.close()
+        }
+    }
+
+    @Test func aTimeInTheNotesOfAMeetingWithoutAudioStillShowsItsParagraph() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Gone", at: 0, audio: false)
+            try fixture.transcribe(id, "Opening words", "Pricing is settled")
+            let model = fixture.model()
+            model.open(selecting: id)
+            model.actions.setTab(.notes)
+            model.actions.revealInTranscript(10_000)
+            #expect(model.state.detailTab == .transcript)
+            #expect(model.state.reveal?.startMs == 10_000)
+            #expect(!model.playback.isPlaying)
+            model.close()
+        }
+    }
+
+    @Test func askingForTheSameMomentAgainIsANewRequest() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0, audio: false)
+            try fixture.transcribe(id, "Opening words", "Pricing is settled")
+            let model = fixture.model()
+            model.open(selecting: id)
+            #expect(model.state.reveal == nil)
+            model.actions.revealInTranscript(10_000)
+            let first = try #require(model.state.reveal)
+            model.actions.revealInTranscript(10_000)
+            let second = try #require(model.state.reveal)
+            #expect(second.startMs == first.startMs)
+            #expect(second != first)
+            #expect(second.number != first.number)
+            model.actions.openCitation(AskCitation(sessionID: id, title: "Call", date: .now, startMs: 10_000))
+            let third = try #require(model.state.reveal)
+            #expect(third.number != second.number)
+            model.close()
+        }
+    }
+
+    @Test func theRequestEndsWhenThePersonMovesElsewhere() async throws {
+        try await withFixture { fixture in
+            let first = try fixture.session("First", at: 0, audio: false)
+            let second = try fixture.session("Second", at: 10_000, audio: false)
+            try fixture.transcribe(first, "One", "Two")
+            try fixture.transcribe(second, "Three", "Four")
+            let model = fixture.model()
+            model.open(selecting: first)
+            model.actions.revealInTranscript(10_000)
+            model.actions.setTab(.notes)
+            #expect(model.state.reveal == nil)
+            model.actions.revealInTranscript(10_000)
+            model.actions.setAskShown(true)
+            #expect(model.state.reveal == nil)
+            model.actions.setAskShown(false)
+            model.actions.revealInTranscript(10_000)
+            model.select(second)
+            #expect(model.state.reveal == nil)
+            model.actions.revealInTranscript(10_000)
+            model.close()
+            #expect(model.state.reveal == nil)
+        }
+    }
+
+    @Test func aCitationIntoTheMeetingThatIsOpenWithAudioStillLoadingPlaysOnceItIsLoaded() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try fixture.transcribe(id, "Opening words", "Pricing is settled")
+            let model = fixture.model()
+            let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2))
+            try model.player.engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4_096)
+            model.open(selecting: id)
+            model.actions.openCitation(AskCitation(sessionID: id, title: "Call", date: .now, startMs: 500))
+            #expect(model.state.reveal?.startMs == 500)
+            #expect(await eventually { model.playback.isPlaying })
             model.close()
         }
     }

@@ -16,7 +16,7 @@ final class AIConnection {
     private(set) var isConnected: Bool
     private(set) var status = AIPaneState.Status.notConnected
     private(set) var hasSavedKey = false
-    /// The model ids the server listed when the person last connected.
+    /// The model ids the server listed when the person last connected or the settings last asked for them again.
     private(set) var models: [String] = []
     /// The host that waits for the person's consent.
     private(set) var consentHost: String?
@@ -33,6 +33,7 @@ final class AIConnection {
     @ObservationIgnored private let http: any HTTPClient
     @ObservationIgnored private var awaitingConsent: Attempt?
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var refresh: Task<Void, Never>?
 
     init(settings: AppSettings, keys: any AIKeyStore, http: any HTTPClient) {
         self.settings = settings
@@ -96,10 +97,30 @@ final class AIConnection {
         consentHost = nil
     }
 
+    /// Asks the connected server for its models again, because the list is not kept when the app quits. The saved key is used, and a failure
+    /// leaves the list and the status as they are. Does nothing while nothing is connected, a connection is being made or this is under way.
+    func refreshModels() {
+        guard let endpoint, status != .connecting, refresh == nil else { return }
+        let client = OpenAICompatibleClient(http: http, endpoint: endpoint, apiKey: (try? keys.load()) ?? "", model: settings.aiModel)
+        refresh = Task { [weak self] in
+            do {
+                let listed = try await client.models()
+                guard !Task.isCancelled else { return }
+                self?.models = listed
+            } catch {
+                guard !Task.isCancelled else { return }
+                AppLog.app.error("listing the models failed: \(String(describing: error), privacy: .public)")
+            }
+            self?.refresh = nil
+        }
+    }
+
     /// Stops sending anything and removes the API key. Notes that were written stay.
     func disconnect() {
         task?.cancel()
         task = nil
+        refresh?.cancel()
+        refresh = nil
         awaitingConsent = nil
         consentHost = nil
         do {
@@ -128,6 +149,9 @@ final class AIConnection {
     }
 
     private func start(_ attempt: Attempt) {
+        // The list that is asked for now replaces whatever an earlier question about the models is still waiting for.
+        refresh?.cancel()
+        refresh = nil
         status = .connecting
         task = Task { [weak self, http] in
             let client = OpenAICompatibleClient(http: http, endpoint: attempt.endpoint, apiKey: attempt.apiKey, model: attempt.model)

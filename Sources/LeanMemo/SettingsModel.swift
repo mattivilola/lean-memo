@@ -212,7 +212,7 @@ final class SettingsModel {
         AIPaneActions(
             connect: { [ai] in ai.connect(address: $0, apiKey: $1, model: $2) }, confirmConsent: { [ai] in ai.confirmConsent() },
             cancelConsent: { [ai] in ai.cancelConsent() }, disconnect: { [ai] in ai.disconnect() },
-            setNotesAutomatic: { [settings] in settings.aiNotesAutomatic = $0 })
+            setNotesAutomatic: { [settings] in settings.aiNotesAutomatic = $0 }, appeared: { [ai] in ai.refreshModels() })
     }
 
     var storageState: StoragePaneState {

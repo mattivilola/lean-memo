@@ -265,6 +265,41 @@ import Testing
         }
     }
 
+    @Test func cancellingEverythingDropsTheWriteInProgressAndTheOnesThatWait() async throws {
+        try await withFixture(provider: ScriptedProvider(notesJSON, delay: .milliseconds(200))) { fixture in
+            let first = try fixture.session("First", at: 0)
+            let second = try fixture.session("Second", at: 100)
+            let third = try fixture.session("Third", at: 200)
+            for id in [first, second, third] { try fixture.transcribe(id) }
+            #expect(await fixture.follow())
+            for id in [first, second, third] { fixture.service.write(sessionID: id) }
+            #expect(await eventually { fixture.provider.calls.count == 1 })
+            #expect(fixture.service.activity.count == 3)
+            fixture.isConnected = false
+            fixture.service.cancelAll()
+            #expect(fixture.service.activity.isEmpty)
+            try? await Task.sleep(for: .milliseconds(600))
+            for id in [first, second, third] { #expect(try fixture.store.notes(for: id) == nil) }
+            #expect(fixture.provider.calls.count == 1)
+            #expect(fixture.service.activity.isEmpty)
+        }
+    }
+
+    @Test func notesCanBeWrittenAgainAfterEverythingWasCancelled() async throws {
+        try await withFixture(provider: ScriptedProvider(notesJSON, delay: .milliseconds(100))) { fixture in
+            let id = try fixture.session("A")
+            try fixture.transcribe(id)
+            #expect(await fixture.follow())
+            fixture.service.write(sessionID: id)
+            #expect(await eventually { fixture.provider.calls.count == 1 })
+            fixture.service.cancelAll()
+            try? await Task.sleep(for: .milliseconds(400))
+            fixture.service.write(sessionID: id)
+            #expect(await eventually { (try? fixture.store.notes(for: id)) != nil })
+            #expect(await eventually { fixture.service.activity.isEmpty })
+        }
+    }
+
     private func eventually(_ condition: () -> Bool) async -> Bool {
         await Self.eventually(condition)
     }

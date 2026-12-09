@@ -6,21 +6,23 @@ import Foundation
 import LeanMemoCore
 import Synchronization
 
-/// Answers every request to the AI endpoint from a closure and records it. Nothing here opens a connection.
+/// Answers every request to the AI endpoint from a closure, after an optional delay, and records it. Nothing here opens a connection.
 final class StubHTTP: HTTPClient {
     typealias Responder = @Sendable (URLRequest) -> (status: Int, body: String)
 
     private let responder: Responder
+    private let delay: Duration
     private let recorded = Mutex<[URLRequest]>([])
 
-    init(_ responder: @escaping Responder) {
+    init(delay: Duration = .zero, _ responder: @escaping Responder) {
+        self.delay = delay
         self.responder = responder
     }
 
     /// A server that lists `models`.
-    convenience init(models: [String]) {
+    convenience init(models: [String], delay: Duration = .zero) {
         let list = models.map { #"{"id":"\#($0)"}"# }.joined(separator: ",")
-        self.init { _ in (200, #"{"data":[\#(list)]}"#) }
+        self.init(delay: delay) { _ in (200, #"{"data":[\#(list)]}"#) }
     }
 
     var requests: [URLRequest] { recorded.withLock { $0 } }
@@ -31,6 +33,7 @@ final class StubHTTP: HTTPClient {
 
     func send(_ request: URLRequest, to endpoint: AIEndpoint) async throws -> (Data, HTTPURLResponse) {
         recorded.withLock { $0.append(request) }
+        if delay > .zero { try await Task.sleep(for: delay) }
         let (status, body) = responder(request)
         guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) else {
             throw HTTPClientError.invalidResponse

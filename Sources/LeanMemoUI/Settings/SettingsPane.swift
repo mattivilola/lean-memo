@@ -28,9 +28,12 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// The width of every pane; the height follows the content.
 public enum SettingsLayout {
+    /// The width of every pane; the height follows the content.
     public static let paneWidth: CGFloat = 520
+    /// The width of the Settings window, in every language: wide enough for the tabs of all the panes, so none hides behind the
+    /// toolbar's overflow chevron. The widest set of tabs measured, the Spanish one, needs 693. The panes are centred in the window.
+    public static let windowWidth: CGFloat = 740
 }
 
 struct SettingsForm<Content: View>: View {

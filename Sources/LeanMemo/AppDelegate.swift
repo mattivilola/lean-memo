@@ -168,7 +168,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model: LibraryModel(store: library.store, commands: commands, ai: { [unowned ai] in ai.connectedAI }), commands: commands,
             artwork: artwork)
         self.libraryWindow = libraryWindow
-        observeChanges(of: { [ai] in ai.isConnected }, apply: { [weak libraryWindow] in libraryWindow?.setAIConnected($0) })
+        observeChanges(
+            of: { [ai] in ai.isConnected },
+            apply: { [weak libraryWindow, weak notes] isConnected in
+                libraryWindow?.setAIConnected(isConnected)
+                // Without a connection nothing may be written: the notes under way and those that wait are dropped.
+                if !isConnected { notes?.cancelAll() }
+            })
         observeChanges(of: { [notes] in notes.activity }, apply: { [weak libraryWindow] in libraryWindow?.setNotesActivity($0) })
         observeChanges(
             of: { [transcription] in transcription.state.running?.fraction },

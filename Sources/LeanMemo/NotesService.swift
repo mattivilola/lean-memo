@@ -71,6 +71,14 @@ final class NotesService {
         activity[sessionID] = nil
     }
 
+    /// Drops every write, the one that runs and the ones that wait, for example because the AI was disconnected. Nothing they were
+    /// writing is saved.
+    func cancelAll() {
+        queue = []
+        running?.task.cancel()
+        activity = [:]
+    }
+
     // MARK: Automatic notes
 
     /// Looks for transcripts that finished since the last look. The first look only learns the library, so older meetings are left alone.

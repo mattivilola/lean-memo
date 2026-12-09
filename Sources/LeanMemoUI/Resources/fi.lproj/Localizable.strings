@@ -461,7 +461,7 @@
 "notes.actionItems" = "Tehtävät";
 "notes.openQuestions" = "Avoimet kysymykset";
 "notes.owner" = "Vastuussa: %@";
-"notes.playFrom" = "Toista kohdasta %@";
+"notes.showInTranscript" = "Näytä litteraatissa kohdassa %@";
 "notes.writeAgain" = "Kirjoita uudelleen";
 "ask.title" = "Kysy";
 "ask.help" = "Kysy palavereistasi";

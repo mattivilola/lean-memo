@@ -157,5 +157,21 @@ private let measuresSpeed = ProcessInfo.processInfo.environment["CI"] == nil
         #expect(changes.withLock { $0 } == 1)
     }
 
+    @Test func aRevealedMomentIsInTheParagraphThatStartsThereOrTheLastOneBeforeIt() {
+        func paragraph(_ id: Int64, _ track: Segment.Track, _ start: Int, _ end: Int) -> TranscriptParagraph {
+            TranscriptParagraph(id: id, track: track, startMs: start, endMs: end, text: "Text \(id)")
+        }
+        // The two sides talk over each other, so the paragraph that starts last before a moment is not always the one it is in.
+        let paragraphs = [paragraph(1, .microphone, 10_000, 16_000), paragraph(2, .system, 12_000, 20_000), paragraph(3, .microphone, 30_000, 33_000)]
+        func found(_ ms: Int) -> Int64? { TranscriptReveal(startMs: ms, number: 1).paragraph(in: paragraphs)?.id }
+        #expect(found(10_000) == 1)
+        #expect(found(12_000) == 2)
+        #expect(found(30_000) == 3)
+        #expect(found(25_000) == 2)
+        #expect(found(500) == 1)
+        #expect(found(99_000) == 3)
+        #expect(TranscriptReveal(startMs: 1_000, number: 1).paragraph(in: []) == nil)
+    }
+
     private struct TestFailure: Error {}
 }

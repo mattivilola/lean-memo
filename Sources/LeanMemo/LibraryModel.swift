@@ -53,9 +53,15 @@ final class LibraryModel {
     /// Which view of the selected meeting is shown.
     private(set) var detailTab = DetailTab.transcript
     private(set) var isAskShown = false
-    /// Whether an AI is connected, for whoever owns the connection to set.
+    /// The moment of the open transcript the person was sent to by a citation or a time in the notes, until they move elsewhere.
+    private(set) var reveal: TranscriptReveal?
+    /// Whether an AI is connected, for whoever owns the connection to set. A question that is being answered is cancelled when it ends.
     var isAIConnected = false {
-        didSet { if isAIConnected != oldValue { refreshDetail() } }
+        didSet {
+            guard isAIConnected != oldValue else { return }
+            if !isAIConnected { ask.cancel() }
+            refreshDetail()
+        }
     }
     /// What is going on with the notes of each meeting, for whoever writes them to set.
     var notesActivity: [Int64: NotesActivity] = [:] {
@@ -72,6 +78,7 @@ final class LibraryModel {
     @ObservationIgnored private var notesTask: Task<Void, Never>?
     /// A time to play from once the audio of the meeting a citation opened is loaded.
     @ObservationIgnored private var pendingPlay: (sessionID: Int64, seconds: TimeInterval)?
+    @ObservationIgnored private var revealCount = 0
     @ObservationIgnored private var rows: [SessionSummary] = []
     @ObservationIgnored private var segments: [Segment] = []
     @ObservationIgnored private var attendees: [String] = []
@@ -105,7 +112,8 @@ final class LibraryModel {
     var state: LibraryState {
         LibraryState(
             sections: sections, hasSessions: hasSessions, filter: filter, query: query, matches: matches, selectedID: selectedID,
-            detail: detail, detailTab: detailTab, isAskShown: isAskShown, ask: askState, filterFocusRequest: filterFocusRequest)
+            detail: detail, detailTab: detailTab, isAskShown: isAskShown, ask: askState, filterFocusRequest: filterFocusRequest,
+            reveal: reveal)
     }
 
     private var askState: AskState {
@@ -174,6 +182,7 @@ final class LibraryModel {
         detail = nil
         detailTab = .transcript
         isAskShown = false
+        reveal = nil
         ask.reset()
         filter = ""
         query = SearchQuery("")
@@ -264,6 +273,7 @@ final class LibraryModel {
     func select(_ id: Int64?) {
         guard id != selectedID || segmentsTask == nil else { return }
         if id != selectedID { matchIndex = 0 }
+        reveal = nil
         selectedID = id
         segmentsTask?.cancel()
         segmentsTask = nil
@@ -442,11 +452,13 @@ final class LibraryModel {
     func setDetailTab(_ tab: DetailTab) {
         guard tab != detailTab else { return }
         detailTab = tab
+        reveal = nil
     }
 
     func setAskShown(_ isShown: Bool) {
         guard isShown != isAskShown else { return }
         isAskShown = isShown
+        reveal = nil
         if isShown { ask.requestFocus() }
     }
 
@@ -454,7 +466,8 @@ final class LibraryModel {
         ask.ask(question, in: scope)
     }
 
-    /// Opens the meeting a citation points to at its Transcript tab and plays from the cited time.
+    /// Opens the meeting a citation points to at its Transcript tab and shows the cited paragraph. The audio plays from there when it can,
+    /// now or once it is loaded.
     func openCitation(_ citation: AskCitation) {
         if filter != "" { setFilter("") }
         isAskShown = false
@@ -466,6 +479,20 @@ final class LibraryModel {
             pendingPlay = (citation.sessionID, seconds)
             select(citation.sessionID)
         }
+        requestReveal(atMs: citation.startMs)
+    }
+
+    /// Switches to the Transcript tab and shows the paragraph that holds a time from the notes. The audio plays from there when it can.
+    func revealInTranscript(_ startMs: Int) {
+        detailTab = .transcript
+        requestReveal(atMs: startMs)
+        play(from: TimeInterval(startMs) / 1000)
+    }
+
+    /// Asks the transcript to show a moment. It is a new request even when the moment is the one that was asked for last.
+    private func requestReveal(atMs startMs: Int) {
+        revealCount += 1
+        reveal = TranscriptReveal(startMs: startMs, number: revealCount)
     }
 
     // MARK: Actions
@@ -495,6 +522,6 @@ final class LibraryModel {
             setAIExcluded: { [commands] in commands.setAIExcluded($1, for: $0) },
             showAISettings: { [commands] in commands.showSettings(.ai) }, setAskShown: { [self] in setAskShown($0) },
             ask: { [self] in askQuestion($0, in: $1) }, cancelAsk: { [ask] in ask.cancel() },
-            openCitation: { [self] in openCitation($0) })
+            openCitation: { [self] in openCitation($0) }, revealInTranscript: { [self] in revealInTranscript($0) })
     }
 }

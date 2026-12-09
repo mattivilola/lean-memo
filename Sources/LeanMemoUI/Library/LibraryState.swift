@@ -107,6 +107,25 @@ public struct TranscriptSearch: Equatable, Sendable {
     public func contains(_ paragraphID: Int64) -> Bool { paragraphIDSet.contains(paragraphID) }
 }
 
+/// A request to show the paragraph of the open transcript that holds a moment, such as the one a citation or a time in the notes points to.
+public struct TranscriptReveal: Equatable, Sendable {
+    /// The moment, in milliseconds from the start of the meeting.
+    public var startMs: Int
+    /// Changes with every request, so asking for the same moment again is a new request.
+    public var number: Int
+
+    public init(startMs: Int, number: Int) {
+        self.startMs = startMs
+        self.number = number
+    }
+
+    /// The paragraph the moment is in: the one that starts at it, or else the last one that starts before it. A moment before the
+    /// first paragraph is in the first. Nil when there are no paragraphs.
+    public func paragraph(in paragraphs: [TranscriptParagraph]) -> TranscriptParagraph? {
+        paragraphs.first { $0.startMs == startMs } ?? paragraphs.last { $0.startMs <= startMs } ?? paragraphs.first
+    }
+}
+
 public struct LibraryDetail: Equatable, Sendable {
     public var session: SessionSummary
     public var transcript: TranscriptState
@@ -158,6 +177,8 @@ public struct LibraryState: Sendable {
     public var ask: AskState
     /// Changes whenever the filter field should take the keyboard focus.
     public var filterFocusRequest: Int
+    /// The moment of the open transcript to show, or nil when nobody asked for one. It ends when the person moves elsewhere.
+    public var reveal: TranscriptReveal?
     /// The moment the day headings ("Today", "Yesterday") are judged against.
     public var now: Date
     public var calendar: Calendar
@@ -165,7 +186,8 @@ public struct LibraryState: Sendable {
     public init(
         sections: [LibrarySection], hasSessions: Bool, filter: String = "", query: SearchQuery = SearchQuery(""),
         matches: [Int64: TranscriptMatch] = [:], selectedID: Int64? = nil, detail: LibraryDetail? = nil, detailTab: DetailTab = .transcript,
-        isAskShown: Bool = false, ask: AskState = AskState(), filterFocusRequest: Int = 0, now: Date = .now, calendar: Calendar = .current
+        isAskShown: Bool = false, ask: AskState = AskState(), filterFocusRequest: Int = 0, reveal: TranscriptReveal? = nil, now: Date = .now,
+        calendar: Calendar = .current
     ) {
         self.sections = sections
         self.hasSessions = hasSessions
@@ -178,6 +200,7 @@ public struct LibraryState: Sendable {
         self.isAskShown = isAskShown
         self.ask = ask
         self.filterFocusRequest = filterFocusRequest
+        self.reveal = reveal
         self.now = now
         self.calendar = calendar
     }
@@ -213,8 +236,10 @@ public struct LibraryActions {
     public var setAskShown: (Bool) -> Void
     public var ask: (String, AskScope) -> Void
     public var cancelAsk: () -> Void
-    /// Opens the meeting a citation points to at its Transcript tab, and plays from the cited time.
+    /// Opens the meeting a citation points to at its Transcript tab, shows the cited paragraph and plays from it when the audio can play.
     public var openCitation: (AskCitation) -> Void
+    /// Switches to the Transcript tab, shows the paragraph that holds a time in milliseconds and plays from it when the audio can play.
+    public var revealInTranscript: (Int) -> Void
 
     public init(
         select: @escaping (Int64?) -> Void, setFilter: @escaping (String) -> Void, rename: @escaping (Int64, String) -> Void,
@@ -224,7 +249,7 @@ public struct LibraryActions {
         setBalance: @escaping (PlaybackState.Balance) -> Void, nextMatch: @escaping () -> Void, previousMatch: @escaping () -> Void,
         setTab: @escaping (DetailTab) -> Void, writeNotes: @escaping (Int64) -> Void, setAIExcluded: @escaping (Int64, Bool) -> Void,
         showAISettings: @escaping () -> Void, setAskShown: @escaping (Bool) -> Void, ask: @escaping (String, AskScope) -> Void,
-        cancelAsk: @escaping () -> Void, openCitation: @escaping (AskCitation) -> Void
+        cancelAsk: @escaping () -> Void, openCitation: @escaping (AskCitation) -> Void, revealInTranscript: @escaping (Int) -> Void
     ) {
         self.select = select
         self.setFilter = setFilter
@@ -249,5 +274,6 @@ public struct LibraryActions {
         self.ask = ask
         self.cancelAsk = cancelAsk
         self.openCitation = openCitation
+        self.revealInTranscript = revealInTranscript
     }
 }

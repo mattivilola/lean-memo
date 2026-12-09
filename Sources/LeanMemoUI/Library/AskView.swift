@@ -46,12 +46,14 @@ struct AskView: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Picker(t("ask.scope"), selection: Binding(get: { effectiveScope }, set: { scope = $0 })) {
+            // The picker has no label, not a hidden one: a hidden label still takes room and moves the control off the content's edge.
+            Picker(selection: Binding(get: { effectiveScope }, set: { scope = $0 })) {
                 Text(t("ask.scope.meeting")).tag(Scope.meeting)
                 Text(t("ask.scope.all")).tag(Scope.all)
+            } label: {
+                EmptyView()
             }
             .pickerStyle(.segmented)
-            .labelsHidden()
             .disabled(ask.meeting == nil)
             .accessibilityLabel(t("ask.scope"))
             .fixedSize()

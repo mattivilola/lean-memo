@@ -102,9 +102,8 @@ private struct ReadyNotes: View {
                             Spacer(minLength: 8)
                             if let startMs = item.startMs {
                                 let time = ClockTime.string(milliseconds: startMs)
-                                SourceChip(title: time, accessibilityLabel: t("notes.playFrom", time)) {
-                                    actions.setTab(.transcript)
-                                    actions.playFrom(TimeInterval(startMs) / 1000)
+                                SourceChip(title: time, accessibilityLabel: t("notes.showInTranscript", time)) {
+                                    actions.revealInTranscript(startMs)
                                 }
                             }
                         }

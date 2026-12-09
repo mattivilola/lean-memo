@@ -461,7 +461,7 @@
 "notes.actionItems" = "Action items";
 "notes.openQuestions" = "Open questions";
 "notes.owner" = "Owner: %@";
-"notes.playFrom" = "Play from %@";
+"notes.showInTranscript" = "Show in the transcript at %@";
 "notes.writeAgain" = "Write Again";
 "ask.title" = "Ask";
 "ask.help" = "Ask a question about your meetings";

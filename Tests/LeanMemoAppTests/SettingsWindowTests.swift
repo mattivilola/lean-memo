@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import AppKit
+import LeanMemoUI
 import SwiftUI
 import Testing
 @testable import LeanMemo
@@ -117,5 +118,29 @@ import Testing
         #expect(scrollView.contentView.isFlipped)
         #expect(scrollView.contentView.bounds.minY == 0)
         #expect(pane.frame.minY == 0)
+    }
+}
+
+private let toolbarLanguages = ["en", "fi", "es"]
+
+@MainActor
+@Suite(.serialized) struct SettingsToolbarTests {
+    /// How many tabs a Settings window of `width` shows before the toolbar's overflow chevron. The window is on screen but invisible while
+    /// the toolbar lays itself out; it reports what it shows, so nothing here is computed from the size of the labels.
+    private func visibleTabs(in language: String, width: CGFloat) -> Int {
+        let tabs = SettingsToolbar(locale: Locale(identifier: language))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 300), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        tabs.install(in: window)
+        tabs.select(.general)
+        window.alphaValue = 0
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        for _ in 0..<5 { RunLoop.current.run(until: .now.addingTimeInterval(0.05)) }
+        return tabs.toolbar.visibleItems?.count ?? 0
+    }
+
+    @Test(arguments: toolbarLanguages) func everyTabIsVisibleInTheSettingsWindow(language: String) {
+        #expect(visibleTabs(in: language, width: SettingsLayout.windowWidth) == SettingsPane.allCases.count)
     }
 }

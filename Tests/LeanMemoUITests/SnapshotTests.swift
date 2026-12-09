@@ -322,7 +322,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
 
     private func aiCases() -> [(name: String, languages: [String], view: AnyView)] {
         let actions = AIPaneActions(
-            connect: { _, _, _ in }, confirmConsent: {}, cancelConsent: {}, disconnect: {}, setNotesAutomatic: { _ in })
+            connect: { _, _, _ in }, confirmConsent: {}, cancelConsent: {}, disconnect: {}, setNotesAutomatic: { _ in }, appeared: {})
         func pane(_ state: AIPaneState) -> AnyView { AnyView(AIPane(state: state, actions: actions)) }
         let models = ["gpt-6-luna", "gpt-6-luna-mini", "gpt-6-terra"]
         let connected = AIPaneState(isConnected: true, hasSavedKey: true, models: models, status: .connected(host: "api.openai.com"))

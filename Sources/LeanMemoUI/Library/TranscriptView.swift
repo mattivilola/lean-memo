@@ -9,13 +9,24 @@ import SwiftUI
 struct TranscriptView: View {
     /// After the person scrolls by hand, the list leaves the scroll position alone this long.
     private static let manualScrollPause: Duration = .seconds(5)
+    /// How long the paragraph a citation or a time in the notes pointed to stays marked.
+    private static let markDuration: Duration = .seconds(2)
+
+    /// The paragraph that was asked for, marked like the current match of a search; `number` is the request it was marked for.
+    private struct Marked: Equatable {
+        var paragraphID: Int64
+        var number: Int
+    }
 
     let paragraphs: [TranscriptParagraph]
     /// The paragraphs that match the search, or nil when there is no search.
     let search: TranscriptSearch?
+    /// The moment to show, when a citation or a time in the notes asked for one.
+    let reveal: TranscriptReveal?
     let playback: PlaybackState
     let actions: LibraryActions
     @State private var scrolledByHand = false
+    @State private var marked: Marked?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let t = Strings()
 
@@ -24,7 +35,8 @@ struct TranscriptView: View {
             List(paragraphs) { paragraph in
                 TranscriptRow(
                     paragraph: paragraph, isCurrent: paragraph.id == playback.currentParagraphID,
-                    terms: search?.contains(paragraph.id) == true ? search?.terms ?? [] : [], isCurrentMatch: paragraph.id == search?.currentID,
+                    terms: search?.contains(paragraph.id) == true ? search?.terms ?? [] : [],
+                    isCurrentMatch: paragraph.id == search?.currentID || paragraph.id == marked?.paragraphID,
                     play: { actions.playFrom(TimeInterval(paragraph.startMs) / 1000) })
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 1, leading: 14, bottom: 1, trailing: 14))
@@ -45,19 +57,29 @@ struct TranscriptView: View {
                 if !scrolledByHand { follow(proxy) }
             }
             .task {
-                // The list has not laid out its rows when the transcript appears, so the first match is scrolled to a moment later.
+                // The list has not laid out its rows when the transcript appears, so the paragraph asked for, or else the first match,
+                // is scrolled to a moment later.
                 await Task.yield()
-                if let id = search?.currentID { proxy.scrollTo(id, anchor: .center) }
+                if let reveal {
+                    show(reveal, proxy, animated: false)
+                } else if let id = search?.currentID {
+                    scroll(proxy, to: id, animated: false)
+                }
             }
             .onChange(of: search?.currentID) { _, id in
                 guard let id else { return }
                 // A match the person stepped to is where they are reading, so the playhead does not take the list away for a while.
                 scrolledByHand = true
-                if reduceMotion {
-                    proxy.scrollTo(id, anchor: .center)
-                } else {
-                    withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(id, anchor: .center) }
-                }
+                scroll(proxy, to: id)
+            }
+            .onChange(of: reveal) { _, reveal in
+                if let reveal { show(reveal, proxy) }
+            }
+            .task(id: marked) {
+                guard marked != nil else { return }
+                try? await Task.sleep(for: Self.markDuration)
+                guard !Task.isCancelled else { return }
+                marked = nil
             }
             .overlay(alignment: .bottom) {
                 if scrolledByHand, playback.isPlaying {
@@ -75,7 +97,18 @@ struct TranscriptView: View {
 
     private func follow(_ proxy: ScrollViewProxy) {
         guard let id = playback.currentParagraphID, playback.isPlaying else { return }
-        if reduceMotion {
+        scroll(proxy, to: id)
+    }
+
+    /// Scrolls the paragraph the request is for to the middle and marks it for a moment.
+    private func show(_ reveal: TranscriptReveal, _ proxy: ScrollViewProxy, animated: Bool = true) {
+        guard let paragraph = reveal.paragraph(in: paragraphs) else { return }
+        marked = Marked(paragraphID: paragraph.id, number: reveal.number)
+        scroll(proxy, to: paragraph.id, animated: animated)
+    }
+
+    private func scroll(_ proxy: ScrollViewProxy, to id: Int64, animated: Bool = true) {
+        if reduceMotion || !animated {
             proxy.scrollTo(id, anchor: .center)
         } else {
             withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(id, anchor: .center) }

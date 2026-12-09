@@ -70,9 +70,10 @@ final class SettingsScrollView: NSScrollView {
 
 /// The one Settings window: toolbar tabs, one pane at a time, and a height that follows the pane up to the height of the screen.
 @MainActor
-final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDelegate {
+final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let window: NSWindow
     private let scrollView = SettingsScrollView()
+    private let tabs = SettingsToolbar()
     private let model: SettingsModel
     private let artwork: BrandArtwork?
     private var hosts: [SettingsPane: NSHostingController<SettingsPaneHost>] = [:]
@@ -83,18 +84,16 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
     init(model: SettingsModel, artwork: BrandArtwork?) {
         self.model = model
         self.artwork = artwork
-        window = AppWindow(contentRect: NSRect(x: 0, y: 0, width: SettingsLayout.paneWidth, height: 300), styleMask: [.titled, .closable], backing: .buffered, defer: true)
+        window = AppWindow(contentRect: NSRect(x: 0, y: 0, width: SettingsLayout.windowWidth, height: 300), styleMask: [.titled, .closable], backing: .buffered, defer: true)
         super.init()
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.contentView = scrollView
-        let toolbar = NSToolbar(identifier: "LeanMemoSettings")
-        toolbar.delegate = self
-        toolbar.displayMode = .iconAndLabel
-        toolbar.allowsUserCustomization = false
-        window.toolbar = toolbar
-        window.toolbarStyle = .preference
+        tabs.onSelect = { [weak self] pane in self?.paneSelected(pane) }
+        tabs.install(in: window)
         if !window.setFrameUsingName("LeanMemoSettings") { window.center() }
+        // A frame saved by a version whose window was narrower must not bring that width back.
+        window.setContentSize(NSSize(width: SettingsLayout.windowWidth, height: 300))
         window.setFrameAutosaveName("LeanMemoSettings")
         activation = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -124,7 +123,7 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
         let host = hosts[pane] ?? makeHost(for: pane)
         current = pane
         window.title = pane.title()
-        window.toolbar?.selectedItemIdentifier = NSToolbarItem.Identifier(pane.rawValue)
+        tabs.select(pane)
         host.view.alphaValue = animate ? 0 : 1
         resize(to: host, animate: animate)
         if animate {
@@ -153,39 +152,14 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
         let chromeHeight = window.frameRect(forContentRect: NSRect(origin: .zero, size: size)).height - size.height
         let frame = SettingsWindowFrame.frame(
             paneHeight: size.height, chromeHeight: chromeHeight, current: window.frame, visible: (window.screen ?? NSScreen.main)?.visibleFrame)
-        host.view.frame = NSRect(origin: .zero, size: size)
+        // The pane keeps its own width and the window is wider, so the pane is centred in a view as wide as the window.
+        host.view.frame = NSRect(origin: .zero, size: CGSize(width: SettingsLayout.windowWidth, height: size.height))
         scrollView.show(host.view)
         window.setFrame(frame, display: true, animate: animate)
     }
 
-    // MARK: Toolbar
-
-    nonisolated func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        SettingsPane.allCases.map { NSToolbarItem.Identifier($0.rawValue) }
-    }
-
-    nonisolated func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        toolbarAllowedItemIdentifiers(toolbar)
-    }
-
-    nonisolated func toolbarSelectableItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        toolbarAllowedItemIdentifiers(toolbar)
-    }
-
-    nonisolated func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        MainActor.assumeIsolated {
-            guard let pane = SettingsPane(rawValue: identifier.rawValue) else { return nil }
-            let item = NSToolbarItem(itemIdentifier: identifier)
-            item.label = pane.title()
-            item.image = NSImage(systemSymbolName: pane.symbol, accessibilityDescription: pane.title())
-            item.target = self
-            item.action = #selector(paneSelected(_:))
-            return item
-        }
-    }
-
-    @objc private func paneSelected(_ sender: NSToolbarItem) {
-        guard let pane = SettingsPane(rawValue: sender.itemIdentifier.rawValue), pane != current else { return }
+    private func paneSelected(_ pane: SettingsPane) {
+        guard pane != current else { return }
         select(pane, animate: true)
     }
 }

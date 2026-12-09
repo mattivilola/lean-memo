@@ -19,7 +19,7 @@ public struct AIPaneState: Equatable, Sendable {
     public var isConnected: Bool
     /// True when an API key is saved in the Keychain. The key itself is never shown again.
     public var hasSavedKey: Bool
-    /// The model ids the server listed when the person last connected.
+    /// The model ids the server listed when the person last connected or the pane last appeared.
     public var models: [String]
     public var notesAutomatic: Bool
     public var status: Status
@@ -50,16 +50,19 @@ public struct AIPaneActions {
     public var cancelConsent: () -> Void
     public var disconnect: () -> Void
     public var setNotesAutomatic: (Bool) -> Void
+    /// The pane was shown: the model list may be asked for again.
+    public var appeared: () -> Void
 
     public init(
         connect: @escaping (String, String, String) -> Void, confirmConsent: @escaping () -> Void, cancelConsent: @escaping () -> Void,
-        disconnect: @escaping () -> Void, setNotesAutomatic: @escaping (Bool) -> Void
+        disconnect: @escaping () -> Void, setNotesAutomatic: @escaping (Bool) -> Void, appeared: @escaping () -> Void
     ) {
         self.connect = connect
         self.confirmConsent = confirmConsent
         self.cancelConsent = cancelConsent
         self.disconnect = disconnect
         self.setNotesAutomatic = setNotesAutomatic
+        self.appeared = appeared
     }
 }
 
@@ -84,8 +87,23 @@ public struct AIPane: View {
                 TextField(t("ai.address"), text: $address, prompt: Text(verbatim: AIEndpoint.defaultAddress).foregroundStyle(.tertiary))
                     .autocorrectionDisabled()
                     .disabled(isBusy)
-                SecureField(t("ai.key"), text: $apiKey, prompt: Text(keyPrompt).foregroundStyle(.tertiary))
-                    .disabled(isBusy)
+                LabeledContent(t("ai.key")) {
+                    // A field's own placeholder starts at the leading edge, next to the label, whatever the alignment, so it is drawn here
+                    // to sit where the typed key does and where the Address is.
+                    ZStack(alignment: .trailing) {
+                        SecureField(t("ai.key"), text: $apiKey)
+                            .labelsHidden()
+                            .multilineTextAlignment(.trailing)
+                            .accessibilityHint(keyPrompt)
+                            .disabled(isBusy)
+                        if apiKey.isEmpty {
+                            Text(keyPrompt)
+                                .foregroundStyle(.tertiary)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                }
                 LabeledContent(t("ai.model")) {
                     HStack(spacing: 4) {
                         TextField(t("ai.model"), text: $model, prompt: Text(verbatim: AppSettings.defaultAIModel).foregroundStyle(.tertiary))
@@ -111,6 +129,7 @@ public struct AIPane: View {
                 Text(t("ai.notes.automatic.detail"))
             }
         }
+        .onAppear(perform: actions.appeared)
         .sheet(isPresented: Binding(get: { state.consentHost != nil }, set: { if !$0 { actions.cancelConsent() } })) {
             AIConsentSheet(host: state.consentHost ?? "", cancel: actions.cancelConsent, confirm: actions.confirmConsent)
         }

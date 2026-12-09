@@ -461,7 +461,7 @@
 "notes.actionItems" = "Tareas";
 "notes.openQuestions" = "Preguntas abiertas";
 "notes.owner" = "Responsable: %@";
-"notes.playFrom" = "Reproducir desde %@";
+"notes.showInTranscript" = "Mostrar en la transcripción en %@";
 "notes.writeAgain" = "Escribir de nuevo";
 "ask.title" = "Preguntar";
 "ask.help" = "Haz una pregunta sobre tus reuniones";
