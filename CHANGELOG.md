@@ -5,22 +5,24 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
-- **AI notes and Ask**, off until you connect an AI in Settings → AI. Use OpenAI or any server that speaks the same protocol, such as Ollama or LM Studio on your Mac. Your API key is kept in the Keychain.
-- **Use your ChatGPT or Google subscription** as the AI instead of an API key (Settings → AI → Use). Lean Memo starts OpenAI's Codex or Google's Antigravity command-line tool on your Mac, which you install and sign in to yourself; each request counts against your plan. Lean Memo never reads their sign-in, and disconnecting never signs them out.
-- The **Notes** tab of a meeting has a summary, decisions, action items and open questions, each with a time that shows that place in the transcript and plays the audio from there. Notes are written after each transcript, or when you click Write Again, and say which model wrote them.
-- **Ask** answers a question about one meeting or all of them, and shows the moments in the transcripts it rests on. Click one to see it in the transcript and play it.
-- The notes now follow a full **meeting template**: a title, a summary, the participants, the topics, decisions, action items with an owner and a due date, open questions, the companies and the place that were mentioned. A title you wrote yourself is never replaced, and the notes are part of the Markdown export.
-- **Screenshot descriptions**: each screenshot of a recording is described by the AI, with what it shows, its kind, and the people and companies on it. They are written by themselves after each screenshot when automatic notes are on, or by hand with Describe in the Library, and the notes use them.
+## 1.0.0 - 2026-12-09
+
+- **AI notes, screenshot descriptions and Ask**, off until you connect an AI in Settings → AI. Use your ChatGPT or Google subscription, an OpenAI API key, or any server that speaks the same protocol, such as Ollama or LM Studio on your Mac.
+- **Use your ChatGPT or Google subscription** instead of an API key (Settings → AI → Use). Lean Memo starts OpenAI's Codex or Google's Antigravity command-line tool on your Mac, which you install and sign in to yourself; each request counts against your plan. Lean Memo never reads their sign-in, and disconnecting never signs them out. An API key is kept in the Keychain.
+- The **Notes** tab of a meeting follows a full meeting template: a title, a summary, the participants, the topics, decisions, action items with an owner and a due date, open questions, and the companies and the place that were mentioned. Each point has a time that shows that place in the transcript and plays the audio from there.
+- Notes are written by themselves after each transcript, and for an older recording when you click **Write Notes**. They say which model wrote them, they are part of the Markdown export, and a title you wrote yourself is never replaced.
+- **Screenshot descriptions**: the AI describes each screenshot of a recording, with what it shows, its kind, and the people and companies on it. They are written by themselves after each screenshot when automatic notes are on, or by hand with Describe in the Library, and the notes use them.
 - The **Screenshots** tab of a meeting shows each screenshot with its time, description and the text recognised on it. Open it, show it in Finder or copy its description from the card's menu.
-- **Search** also finds words in the text and the descriptions of screenshots, and the list says when a match is in a screenshot. **Ask** uses the screenshots too, and a statement that rests on one links to it.
-- Only the text of the transcripts involved, the screenshots of the recordings, the meetings' titles, dates and places, the people invited to them, and your question are sent, and only to the server you chose, with your agreement. Audio is never sent. Keep a meeting from the AI in its menu in the Library. Settings → Privacy lists the server.
-- Calls in **WhatsApp, Signal, Telegram, Discord and Viber** are now noticed and recorded like other meetings, and so are **iPhone calls** answered on the Mac. Each app can be switched off in Settings → Meetings.
-- Opening Settings, What's New or the welcome guide from the menu bar now closes the menu, so the window is not hidden behind it.
-- Storage now tells its two settings apart: **Deleted automatically** is the daily rule for audio, and **Clean up now** deletes older recordings once, by hand.
+- **Ask** answers a question about one meeting or all of them, from the transcripts and the screenshots, and shows the moments and the screenshots it rests on. Click one to see it and play the audio from there.
+- **Search** also finds words in the text and the descriptions of screenshots, and the list says when a match is in a screenshot.
+- Only the text of the transcripts involved, the screenshots of the recordings, the meetings' titles, dates and places, the people invited to them, and your question are sent, and only to the AI you connected, with your agreement. Audio is never sent. Keep a meeting from the AI in its menu in the Library. Settings → Privacy lists where it goes.
 - **Automatic screenshots** (Settings → Recording, off by default): take one when a recording starts, every 2, 5 or 10 minutes, and when the screen changes a lot. They are silent, at least 20 seconds apart and at most 240 per recording. A camera symbol in the menu-bar popover and the recording indicator tells you they are on.
 - **Place** (Settings → Recording, off by default): save where the Mac is when a recording starts and the name of the place, shown in the Library. macOS sends nearby Wi-Fi networks and the coordinates to Apple to find the place.
-- **Calendar** (Settings → Meetings, off by default): a recording that starts at the time of a calendar event takes its title, place and the people invited, shown in the Library. A title you wrote yourself is never replaced.
+- **Calendar** (Settings → Meetings, off by default): a recording that starts at the time of a calendar event takes its title, place and the people invited, shown in the Library.
+- Calls in **WhatsApp, Signal, Telegram, Discord and Viber** are now noticed and recorded like other meetings, and so are **iPhone calls** answered on the Mac. Each app can be switched off in Settings → Meetings.
 - Settings → Privacy now shows the Location and Calendar permissions and the Apple Location Services connection.
+- Storage now tells its two settings apart: **Deleted automatically** is the daily rule for audio, and **Clean up now** deletes older recordings once, by hand.
+- Opening Settings, What's New or the welcome guide from the menu bar now closes the menu, so the window is not hidden behind it.
 - The **Settings** window is wider, so every tab shows and none hides at the end of the toolbar.
 
 ## 0.2.0 - 2026-12-09
