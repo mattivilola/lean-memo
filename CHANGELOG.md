@@ -9,6 +9,8 @@ under **What's New** and is the text of its GitHub release.
 
 - Audio can now be kept for 6 months or 1 year, next to 7, 30 and 90 days and forever.
 - The Privacy pane now says exactly what each licence action sends: activating sends the licence key and this Mac's name, and Check Licence sends the licence key and the activation ID.
+- A Settings pane that is taller than the screen now scrolls, so the end of the Privacy pane can be read on a small screen.
+- **Keep audio for** is now set under Storage only; it is no longer repeated in the Recording pane.
 
 ## 0.1.0 - 2026-12-08
 

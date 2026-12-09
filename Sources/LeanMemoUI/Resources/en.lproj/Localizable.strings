@@ -92,8 +92,6 @@
 "recording.folder.moving" = "Moving recordings…";
 "recording.folder.privacy" = "Recordings, transcripts and notes are ordinary files in this folder. Lean Memo does not encrypt them. Anyone who can open this folder can play them, so keep your Mac protected with FileVault and a password.";
 "recording.folder.cloud" = "This folder is synced to a cloud service. Your recordings leave this Mac.";
-"recording.retention" = "Keep audio for";
-"recording.retention.detail" = "Older audio files are deleted automatically. The list of meetings is kept.";
 "retention.sevenDays" = "7 days";
 "retention.thirtyDays" = "30 days";
 "retention.ninetyDays" = "90 days";
@@ -201,9 +199,8 @@
 "storage.other" = "Other";
 "storage.none" = "None";
 "storage.disk" = "%1$@ free of %2$@ on %3$@";
-"storage.rule.days" = "Audio older than %d days is deleted automatically.";
-"storage.rule.forever" = "Audio is kept until you delete it.";
-"storage.rule.change" = "Change…";
+"storage.retention" = "Keep audio for";
+"storage.retention.detail" = "Older audio files are deleted automatically. The list of meetings is kept.";
 "storage.cleanup" = "Clean up";
 "storage.cleanup.age" = "Recordings older than";
 "storage.age.all" = "All recordings";

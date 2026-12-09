@@ -9,20 +9,18 @@ public struct RecordingPaneState: Equatable, Sendable {
     public var isCloudSynced: Bool
     public var canChangeFolder: Bool
     public var isMoving: Bool
-    public var retention: AudioRetention
     public var consentLanguage: ConsentLanguage
     public var customConsentLine: String
     public var effectiveConsentLine: String
 
     public init(
-        folderPath: String, isCloudSynced: Bool, canChangeFolder: Bool, isMoving: Bool, retention: AudioRetention,
+        folderPath: String, isCloudSynced: Bool, canChangeFolder: Bool, isMoving: Bool,
         consentLanguage: ConsentLanguage, customConsentLine: String, effectiveConsentLine: String
     ) {
         self.folderPath = folderPath
         self.isCloudSynced = isCloudSynced
         self.canChangeFolder = canChangeFolder
         self.isMoving = isMoving
-        self.retention = retention
         self.consentLanguage = consentLanguage
         self.customConsentLine = customConsentLine
         self.effectiveConsentLine = effectiveConsentLine
@@ -32,19 +30,16 @@ public struct RecordingPaneState: Equatable, Sendable {
 public struct RecordingPaneActions {
     public var changeFolder: () -> Void
     public var showFolderInFinder: () -> Void
-    public var setRetention: (AudioRetention) -> Void
     public var setConsentLanguage: (ConsentLanguage) -> Void
     public var setCustomConsentLine: (String) -> Void
     public var copyConsentLine: () -> Void
 
     public init(
-        changeFolder: @escaping () -> Void, showFolderInFinder: @escaping () -> Void,
-        setRetention: @escaping (AudioRetention) -> Void, setConsentLanguage: @escaping (ConsentLanguage) -> Void,
+        changeFolder: @escaping () -> Void, showFolderInFinder: @escaping () -> Void, setConsentLanguage: @escaping (ConsentLanguage) -> Void,
         setCustomConsentLine: @escaping (String) -> Void, copyConsentLine: @escaping () -> Void
     ) {
         self.changeFolder = changeFolder
         self.showFolderInFinder = showFolderInFinder
-        self.setRetention = setRetention
         self.setConsentLanguage = setConsentLanguage
         self.setCustomConsentLine = setCustomConsentLine
         self.copyConsentLine = copyConsentLine
@@ -68,18 +63,6 @@ public struct RecordingPane: View {
             FolderSection(
                 folderPath: state.folderPath, isCloudSynced: state.isCloudSynced, canChange: state.canChangeFolder, isMoving: state.isMoving,
                 change: actions.changeFolder, showInFinder: actions.showFolderInFinder)
-            Section {
-                Picker(t("recording.retention"), selection: Binding(get: { state.retention }, set: { actions.setRetention($0) })) {
-                    Text(t("retention.sevenDays")).tag(AudioRetention.days7)
-                    Text(t("retention.thirtyDays")).tag(AudioRetention.days30)
-                    Text(t("retention.ninetyDays")).tag(AudioRetention.days90)
-                    Text(t("retention.sixMonths")).tag(AudioRetention.days180)
-                    Text(t("retention.oneYear")).tag(AudioRetention.days365)
-                    Text(t("retention.forever")).tag(AudioRetention.forever)
-                }
-            } footer: {
-                Text(t("recording.retention.detail"))
-            }
             consentSection
         }
     }

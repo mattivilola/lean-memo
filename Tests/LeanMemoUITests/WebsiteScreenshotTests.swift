@@ -53,7 +53,7 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
                         volumeFreeBytes: 187_400_000_000, volumeTotalBytes: 494_400_000_000, volumeName: "Macintosh HD"),
                     isMeasuring: false, retention: .days90, age: .days90,
                     preview: CleanUp.Preview(count: 12, audioBytes: 986_000_000, screenshotBytes: 210_000_000)),
-                actions: StoragePaneActions(appeared: {}, disappeared: {}, setAge: { _ in }, cleanUp: { _ in }, changeRetention: {}))
+                actions: StoragePaneActions(appeared: {}, disappeared: {}, setAge: { _ in }, cleanUp: { _ in }, setRetention: { _ in }))
                 .background(Color(nsColor: .windowBackgroundColor))
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.primary.opacity(0.12), lineWidth: 1))

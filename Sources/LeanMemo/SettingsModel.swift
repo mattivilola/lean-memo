@@ -135,15 +135,13 @@ final class SettingsModel {
         return RecordingPaneState(
             folderPath: root.path, isCloudSynced: StorageLocation.isCloudSynced(root),
             canChangeFolder: !coordinator.phase.isCapturing && !folderChange.isBusy, isMoving: folderChange.isMoving,
-            retention: settings.audioRetention, consentLanguage: settings.consentLineLanguage,
-            customConsentLine: settings.customConsentLine ?? "", effectiveConsentLine: settings.effectiveConsentLine)
+            consentLanguage: settings.consentLineLanguage, customConsentLine: settings.customConsentLine ?? "", effectiveConsentLine: settings.effectiveConsentLine)
     }
 
     var recordingActions: RecordingPaneActions {
         RecordingPaneActions(
             changeFolder: { [folderChange] in Task { await folderChange.run() } },
             showFolderInFinder: { [commands] in commands.openRecordingsFolder() },
-            setRetention: { [settings] in settings.audioRetention = $0 },
             setConsentLanguage: { [settings] in settings.consentLineLanguage = $0 },
             setCustomConsentLine: { [settings] in settings.customConsentLine = $0.isEmpty ? nil : $0 },
             copyConsentLine: { [commands] in commands.copyConsentLine() })
@@ -177,7 +175,7 @@ final class SettingsModel {
             disappeared: { [storage] in storage.disappeared() },
             setAge: { [storage] in storage.setAge($0) },
             cleanUp: { [storage] in storage.cleanUp($0) },
-            changeRetention: { [commands] in commands.showSettings(.recording) })
+            setRetention: { [settings] in settings.audioRetention = $0 })
     }
 
     var shortcutsState: ShortcutsPaneState {

@@ -36,17 +36,17 @@ public struct StoragePaneActions {
     public var disappeared: () -> Void
     public var setAge: (CleanUp.Age) -> Void
     public var cleanUp: (CleanUp.Scope) -> Void
-    public var changeRetention: () -> Void
+    public var setRetention: (AudioRetention) -> Void
 
     public init(
         appeared: @escaping () -> Void, disappeared: @escaping () -> Void, setAge: @escaping (CleanUp.Age) -> Void,
-        cleanUp: @escaping (CleanUp.Scope) -> Void, changeRetention: @escaping () -> Void
+        cleanUp: @escaping (CleanUp.Scope) -> Void, setRetention: @escaping (AudioRetention) -> Void
     ) {
         self.appeared = appeared
         self.disappeared = disappeared
         self.setAge = setAge
         self.cleanUp = cleanUp
-        self.changeRetention = changeRetention
+        self.setRetention = setRetention
     }
 }
 
@@ -134,11 +134,15 @@ public struct StoragePane: View {
             }
             StorageBreakdown(usage: state.usage)
             diskRow
-            HStack(alignment: .firstTextBaseline) {
-                Text(retentionRule).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                Button(t("storage.rule.change"), action: actions.changeRetention).buttonStyle(.borderless)
+            Picker(t("storage.retention"), selection: Binding(get: { state.retention }, set: { actions.setRetention($0) })) {
+                Text(t("retention.sevenDays")).tag(AudioRetention.days7)
+                Text(t("retention.thirtyDays")).tag(AudioRetention.days30)
+                Text(t("retention.ninetyDays")).tag(AudioRetention.days90)
+                Text(t("retention.sixMonths")).tag(AudioRetention.days180)
+                Text(t("retention.oneYear")).tag(AudioRetention.days365)
+                Text(t("retention.forever")).tag(AudioRetention.forever)
             }
+            Text(t("storage.retention.detail")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -155,10 +159,6 @@ public struct StoragePane: View {
         t(
             "storage.disk", usage.volumeFreeBytes.fileSize(locale: locale), usage.volumeTotalBytes.fileSize(locale: locale),
             usage.volumeName)
-    }
-
-    private var retentionRule: String {
-        state.retention.days.map { t("storage.rule.days", $0) } ?? t("storage.rule.forever")
     }
 
     // MARK: Clean up

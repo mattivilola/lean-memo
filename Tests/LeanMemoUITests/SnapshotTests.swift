@@ -171,14 +171,14 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             MeetingAppState(id: name, name: name, icon: genericIcon, isEnabled: index != 2 && index != 8)
         }
         let recordingActions = RecordingPaneActions(
-            changeFolder: {}, showFolderInFinder: {}, setRetention: { _ in }, setConsentLanguage: { _ in }, setCustomConsentLine: { _ in },
+            changeFolder: {}, showFolderInFinder: {}, setConsentLanguage: { _ in }, setCustomConsentLine: { _ in },
             copyConsentLine: {})
         func recording(cloud: Bool, moving: Bool = false) -> RecordingPaneState {
             RecordingPaneState(
                 folderPath: "/Users/anna/Library/Application Support/Lean Memo", isCloudSynced: cloud, canChangeFolder: !moving, isMoving: moving,
-                retention: .days90, consentLanguage: .english, customConsentLine: "", effectiveConsentLine: ConsentLine.text(for: .english))
+                consentLanguage: .english, customConsentLine: "", effectiveConsentLine: ConsentLine.text(for: .english))
         }
-        let storageActions = StoragePaneActions(appeared: {}, disappeared: {}, setAge: { _ in }, cleanUp: { _ in }, changeRetention: {})
+        let storageActions = StoragePaneActions(appeared: {}, disappeared: {}, setAge: { _ in }, cleanUp: { _ in }, setRetention: { _ in })
         let typical = StoragePaneState(
             usage: StorageSample.usage(), isMeasuring: false, retention: .days90, age: .days90, preview: StorageSample.preview)
         let transcriptionActions = TranscriptionPaneActions(

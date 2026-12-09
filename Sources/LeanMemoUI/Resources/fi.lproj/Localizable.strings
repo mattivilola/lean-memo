@@ -92,8 +92,6 @@
 "recording.folder.moving" = "Siirretään tallenteita…";
 "recording.folder.privacy" = "Tallenteet, litteraatit ja muistiinpanot ovat tavallisia tiedostoja tässä kansiossa. Lean Memo ei salaa niitä. Jokainen, joka pääsee avaamaan kansion, voi toistaa ne, joten suojaa Macisi FileVaultilla ja salasanalla.";
 "recording.folder.cloud" = "Tämä kansio synkronoidaan pilvipalveluun. Tallenteesi siirtyvät tämän Macin ulkopuolelle.";
-"recording.retention" = "Säilytä äänet";
-"recording.retention.detail" = "Vanhemmat äänitiedostot poistetaan automaattisesti. Kokousluettelo säilyy.";
 "retention.sevenDays" = "7 päivää";
 "retention.thirtyDays" = "30 päivää";
 "retention.ninetyDays" = "90 päivää";
@@ -201,9 +199,8 @@
 "storage.other" = "Muut";
 "storage.none" = "Ei mitään";
 "storage.disk" = "%1$@ vapaana, yhteensä %2$@ (%3$@)";
-"storage.rule.days" = "Yli %d päivää vanhat äänet poistetaan automaattisesti.";
-"storage.rule.forever" = "Äänet säilytetään, kunnes poistat ne.";
-"storage.rule.change" = "Muuta…";
+"storage.retention" = "Säilytä äänet";
+"storage.retention.detail" = "Vanhemmat äänitiedostot poistetaan automaattisesti. Kokousluettelo säilyy.";
 "storage.cleanup" = "Siivous";
 "storage.cleanup.age" = "Tallenteen ikä vähintään";
 "storage.age.all" = "Kaikki tallenteet";
