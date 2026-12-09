@@ -5,6 +5,8 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
+## 1.3.0 - 2026-12-09
+
 - **Click a screenshot to see it large**: a picture on the Screenshots tab opens in Quick Look, where you can zoom, go full screen and step through the meeting's screenshots with the arrow keys.
 
 ## 1.2.0 - 2026-12-09
