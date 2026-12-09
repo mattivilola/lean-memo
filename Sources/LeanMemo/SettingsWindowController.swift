@@ -112,6 +112,7 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
     /// Shows the window, on `pane` when given and otherwise on the pane it last showed.
     func show(_ pane: SettingsPane? = nil) {
         let wasVisible = window.isVisible
+        model.refreshPermissions()
         select(pane ?? current, animate: wasVisible)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)

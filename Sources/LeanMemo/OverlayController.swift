@@ -65,12 +65,13 @@ private struct NoticeHost: View {
 
 private struct IndicatorHost: View {
     let coordinator: CaptureCoordinator
+    let model: SettingsModel
     let meter: LiveMeter
     let actions: RecordingIndicatorActions
     let artwork: BrandArtwork?
 
     var body: some View {
-        RecordingIndicatorView(state: state, meter: meter, actions: actions)
+        RecordingIndicatorView(state: state, meter: meter, actions: actions, showsAutomaticScreenshots: model.automaticScreenshotsAreOn)
             .environment(\.brandArtwork, artwork)
     }
 
@@ -106,7 +107,7 @@ final class OverlayController {
     private var lastSizes: [ObjectIdentifier: NSSize] = [:]
 
     init(
-        coordinator: CaptureCoordinator, settings: AppSettings, commands: AppCommands, meterDriver: MeterDriver,
+        coordinator: CaptureCoordinator, settings: AppSettings, model: SettingsModel, commands: AppCommands, meterDriver: MeterDriver,
         artwork: BrandArtwork?, isStatusItemOnScreen: @escaping () -> Bool
     ) {
         self.coordinator = coordinator
@@ -116,7 +117,8 @@ final class OverlayController {
         self.artwork = artwork
         bannerPanel = FloatingPanel(rootView: BannerHost(coordinator: coordinator, actions: commands.bannerActions, artwork: artwork))
         indicatorPanel = FloatingPanel(
-            rootView: IndicatorHost(coordinator: coordinator, meter: meterDriver.meter, actions: commands.indicatorActions, artwork: artwork))
+            rootView: IndicatorHost(
+                coordinator: coordinator, model: model, meter: meterDriver.meter, actions: commands.indicatorActions, artwork: artwork))
         for panel in [bannerPanel, indicatorPanel] {
             resizeObservers.append(NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self, weak panel] _ in
                 MainActor.assumeIsolated {

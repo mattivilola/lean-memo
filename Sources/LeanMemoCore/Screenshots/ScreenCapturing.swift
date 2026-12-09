@@ -26,6 +26,9 @@ public protocol ScreenCapturing: Sendable {
     /// The display that contains `point`, in Core Graphics global coordinates (origin at the top left of the main
     /// display), at native resolution, without the pointer and without Lean Memo's own windows.
     func capture(displayAt point: CGPoint) async throws -> CapturedScreen
+    /// A small greyscale picture of the same display, to tell whether the screen has changed. It is made at thumbnail size,
+    /// never by taking a full picture and scaling it down.
+    func sample(displayAt point: CGPoint) async throws -> ScreenThumbnail
 }
 
 /// Reads the text in a picture.

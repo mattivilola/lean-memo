@@ -121,7 +121,8 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
             state: PrivacyPaneState(
                 microphone: .allowed, systemAudio: .unknown, folderPath: "/Users/anna/Library/Application Support/Lean Memo",
                 flavor: .official),
-            actions: PrivacyPaneActions(openMicrophoneSettings: {}, openSystemAudioSettings: {}, appeared: {}))
+            actions: PrivacyPaneActions(
+                openMicrophoneSettings: {}, openSystemAudioSettings: {}, openLocationSettings: {}, openCalendarSettings: {}, appeared: {}))
         for scheme in [ColorScheme.light, .dark] {
             let framed = pane
                 .background(Color(nsColor: .windowBackgroundColor))

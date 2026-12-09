@@ -16,7 +16,8 @@ struct SessionDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SessionHeader(
-                session: detail.session, search: detail.search, actions: actions, isRenaming: $isRenaming, askToDelete: askToDelete)
+                session: detail.session, attendees: detail.attendees, search: detail.search, actions: actions, isRenaming: $isRenaming,
+                askToDelete: askToDelete)
             player
             tabs
             content
@@ -102,6 +103,7 @@ private struct Note: View {
 
 private struct SessionHeader: View {
     let session: SessionSummary
+    let attendees: [String]
     let search: TranscriptSearch?
     let actions: LibraryActions
     @Binding var isRenaming: Bool
@@ -119,6 +121,13 @@ private struct SessionHeader: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                     .textSelection(.enabled)
+                if let line = AttendeeLine.text(for: attendees, locale: locale) {
+                    Text(line)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .textSelection(.enabled)
+                }
             }
             Spacer(minLength: 8)
             if let search {
@@ -155,6 +164,7 @@ private struct SessionHeader: View {
         case .note: parts.append(t("note.title"))
         case .meeting: if let app = session.appName { parts.append(app) }
         }
+        if let place = session.place { parts.append(place) }
         if session.status == .interrupted { parts.append(t("today.interrupted")) }
         return parts.joined(separator: " · ")
     }

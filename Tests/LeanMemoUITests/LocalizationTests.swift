@@ -42,7 +42,7 @@ import Testing
 
     @Test(arguments: languages) func pluralStringsResolveForEveryCount(language: String) {
         let locale = Locale(identifier: language)
-        for key in ["storage.cleanup.count", "storage.cleanup.title", "storage.cleanup.failed", "transcription.status.noModel", "library.matches"] {
+        for key in ["storage.cleanup.count", "storage.cleanup.title", "storage.cleanup.failed", "transcription.status.noModel", "library.matches", "library.attendees.others"] {
             for count in [0, 1, 2, 5, 21] {
                 let text = L10n.plural(key, count: count, locale: locale)
                 #expect(text.contains(String(count)), "\(language): \(key) \(count): \(text)")

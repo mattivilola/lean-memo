@@ -43,13 +43,14 @@ final class SettingsModel {
     @ObservationIgnored private let transcription: TranscriptionService
     @ObservationIgnored private let updates: Updates
     @ObservationIgnored private let ai: AIConnection
+    @ObservationIgnored private let contextAccess: ContextAccess
     @ObservationIgnored private var isRecordingShortcut = false
     @ObservationIgnored private let catalog = MeetingAppCatalog.standard
 
     init(
         settings: AppSettings, coordinator: CaptureCoordinator, library: Library, commands: AppCommands, hotkeys: GlobalHotKeys,
         openAtLogin: OpenAtLogin, folderChange: FolderChange, license: LicenseManager, flavor: BuildFlavor,
-        transcription: TranscriptionService, updates: Updates, ai: AIConnection
+        transcription: TranscriptionService, updates: Updates, ai: AIConnection, contextAccess: ContextAccess
     ) {
         self.settings = settings
         self.coordinator = coordinator
@@ -64,6 +65,7 @@ final class SettingsModel {
         self.transcription = transcription
         self.updates = updates
         self.ai = ai
+        self.contextAccess = contextAccess
     }
 
     /// Call after any change to the settings: the shortcuts are registered again and the views update.
@@ -87,6 +89,12 @@ final class SettingsModel {
     var autoRecordMeetings: Bool {
         _ = revision
         return settings.autoRecordMeetings
+    }
+
+    /// Lean Memo takes screenshots by itself while a recording runs.
+    var automaticScreenshotsAreOn: Bool {
+        _ = revision
+        return settings.automaticScreenshotsAreOn
     }
 
     // MARK: Panes
@@ -118,7 +126,16 @@ final class SettingsModel {
         let disabled = settings.disabledMeetingAppIDs
         return MeetingsPaneState(
             autoRecord: settings.autoRecordMeetings,
-            apps: catalog.apps.map { MeetingAppState(id: $0.id, name: $0.displayName, icon: Self.icon(for: $0), isEnabled: !disabled.contains($0.id)) })
+            apps: catalog.apps.map { MeetingAppState(id: $0.id, name: $0.displayName, icon: Self.icon(for: $0), isEnabled: !disabled.contains($0.id)) },
+            useCalendar: calendarState)
+    }
+
+    private var calendarState: PermissionSwitchState {
+        PermissionSwitchState(isOn: settings.useCalendar, permission: contextAccess.calendar)
+    }
+
+    private var locationState: PermissionSwitchState {
+        PermissionSwitchState(isOn: settings.saveLocation, permission: contextAccess.location)
     }
 
     var meetingsActions: MeetingsPaneActions {
@@ -128,7 +145,9 @@ final class SettingsModel {
                 var disabled = settings.disabledMeetingAppIDs
                 if isEnabled { disabled.remove(id) } else { disabled.insert(id) }
                 settings.disabledMeetingAppIDs = disabled
-            })
+            },
+            setUseCalendar: { [contextAccess] isOn in Task { await contextAccess.setUseCalendar(isOn) } },
+            openCalendarSettings: { [commands] in commands.openCalendarSettings() })
     }
 
     var recordingState: RecordingPaneState {
@@ -137,7 +156,9 @@ final class SettingsModel {
         return RecordingPaneState(
             folderPath: root.path, isCloudSynced: StorageLocation.isCloudSynced(root),
             canChangeFolder: !coordinator.phase.isCapturing && !folderChange.isBusy, isMoving: folderChange.isMoving,
-            consentLanguage: settings.consentLineLanguage, customConsentLine: settings.customConsentLine ?? "", effectiveConsentLine: settings.effectiveConsentLine)
+            consentLanguage: settings.consentLineLanguage, customConsentLine: settings.customConsentLine ?? "", effectiveConsentLine: settings.effectiveConsentLine,
+            screenshotAtStart: settings.screenshotAtStart, screenshotInterval: settings.screenshotInterval,
+            screenshotOnChange: settings.screenshotOnChange, saveLocation: locationState)
     }
 
     var recordingActions: RecordingPaneActions {
@@ -146,7 +167,21 @@ final class SettingsModel {
             showFolderInFinder: { [commands] in commands.openRecordingsFolder() },
             setConsentLanguage: { [settings] in settings.consentLineLanguage = $0 },
             setCustomConsentLine: { [settings] in settings.customConsentLine = $0.isEmpty ? nil : $0 },
-            copyConsentLine: { [commands] in commands.copyConsentLine() })
+            copyConsentLine: { [commands] in commands.copyConsentLine() },
+            setScreenshotAtStart: { [settings, commands] in
+                settings.screenshotAtStart = $0
+                if $0 { commands.allowAutomaticScreenshots() }
+            },
+            setScreenshotInterval: { [settings, commands] in
+                settings.screenshotInterval = $0
+                if $0 != .off { commands.allowAutomaticScreenshots() }
+            },
+            setScreenshotOnChange: { [settings, commands] in
+                settings.screenshotOnChange = $0
+                if $0 { commands.allowAutomaticScreenshots() }
+            },
+            setSaveLocation: { [contextAccess] isOn in Task { await contextAccess.setSaveLocation(isOn) } },
+            openLocationSettings: { [commands] in commands.openLocationSettings() })
     }
 
     var transcriptionState: TranscriptionPaneState {
@@ -230,19 +265,22 @@ final class SettingsModel {
         _ = revision
         return PrivacyPaneState(
             microphone: microphone, systemAudio: .unknown, folderPath: library.storage.root.path,
-            flavor: flavor, aiEndpoint: ai.endpoint)
+            flavor: flavor, aiEndpoint: ai.endpoint, location: locationState, calendar: calendarState)
     }
 
     var privacyActions: PrivacyPaneActions {
         PrivacyPaneActions(
             openMicrophoneSettings: { [commands] in commands.openPrivacySettings(for: .microphonePermission) },
             openSystemAudioSettings: { [commands] in commands.openPrivacySettings(for: .systemAudioSilent) },
+            openLocationSettings: { [commands] in commands.openLocationSettings() },
+            openCalendarSettings: { [commands] in commands.openCalendarSettings() },
             appeared: { [self] in refreshPermissions() })
     }
 
     /// The person may have changed a permission in System Settings.
     func refreshPermissions() {
         microphone = .microphone
+        contextAccess.refresh()
     }
 
     // MARK: Licence

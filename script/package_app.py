@@ -84,19 +84,30 @@ with lock_path.open('rb') as lock:
     if '@executable_path/../Frameworks' not in subprocess.check_output(['otool', '-l', str(executable)], text=True):
         subprocess.run(['install_name_tool', '-add_rpath', '@executable_path/../Frameworks', str(executable)], check=True)
     languages = {
-        'en': ('Lean Memo records your microphone during meetings and notes you start, and keeps the recording on this Mac.',
-               'Lean Memo records the audio of your calls so both sides are in the recording. It stays on this Mac.'),
-        'fi': ('Lean Memo tallentaa mikrofonisi äänen kokousten ja aloittamiesi muistiinpanojen aikana ja säilyttää tallenteen tällä Macilla.',
-               'Lean Memo tallentaa puheluidesi äänen, jotta molemmat osapuolet ovat tallenteessa. Tallenne pysyy tällä Macilla.'),
-        'es': ('Lean Memo graba tu micrófono durante las reuniones y las notas que inicias, y guarda la grabación en este Mac.',
-               'Lean Memo graba el audio de tus llamadas para que ambas partes queden en la grabación. Se queda en este Mac.'),
+        'en': {
+            'NSMicrophoneUsageDescription': 'Lean Memo records your microphone during meetings and notes you start, and keeps the recording on this Mac.',
+            'NSAudioCaptureUsageDescription': 'Lean Memo records the audio of your calls so both sides are in the recording. It stays on this Mac.',
+            'NSLocationWhenInUseUsageDescription': 'If you turn it on, Lean Memo saves where you are when a recording starts and names the place. It stays on this Mac.',
+            'NSCalendarsFullAccessUsageDescription': 'If you turn it on, Lean Memo reads your calendar to give a meeting its name and the people invited. It stays on this Mac.',
+        },
+        'fi': {
+            'NSMicrophoneUsageDescription': 'Lean Memo tallentaa mikrofonisi äänen kokousten ja aloittamiesi muistiinpanojen aikana ja säilyttää tallenteen tällä Macilla.',
+            'NSAudioCaptureUsageDescription': 'Lean Memo tallentaa puheluidesi äänen, jotta molemmat osapuolet ovat tallenteessa. Tallenne pysyy tällä Macilla.',
+            'NSLocationWhenInUseUsageDescription': 'Jos otat tämän käyttöön, Lean Memo tallentaa sijaintisi tallenteen alkaessa ja nimeää paikan. Tieto pysyy tällä Macilla.',
+            'NSCalendarsFullAccessUsageDescription': 'Jos otat tämän käyttöön, Lean Memo lukee kalenterisi antaakseen kokoukselle nimen ja kutsutut henkilöt. Tieto pysyy tällä Macilla.',
+        },
+        'es': {
+            'NSMicrophoneUsageDescription': 'Lean Memo graba tu micrófono durante las reuniones y las notas que inicias, y guarda la grabación en este Mac.',
+            'NSAudioCaptureUsageDescription': 'Lean Memo graba el audio de tus llamadas para que ambas partes queden en la grabación. Se queda en este Mac.',
+            'NSLocationWhenInUseUsageDescription': 'Si lo activas, Lean Memo guarda dónde estás cuando empieza una grabación y nombra el lugar. Se queda en este Mac.',
+            'NSCalendarsFullAccessUsageDescription': 'Si lo activas, Lean Memo lee tu calendario para dar nombre a una reunión y mostrar a los invitados. Se queda en este Mac.',
+        },
     }
-    for language, (microphone, audio_capture) in languages.items():
+    for language, descriptions in languages.items():
         folder = resources / f'{language}.lproj'
         folder.mkdir(exist_ok=True)
         (folder / 'InfoPlist.strings').write_text(
-            f'"NSMicrophoneUsageDescription" = "{microphone}";\n"NSAudioCaptureUsageDescription" = "{audio_capture}";\n',
-            encoding='utf-8')
+            ''.join(f'"{key}" = "{text}";\n' for key, text in descriptions.items()), encoding='utf-8')
     info = {
         'CFBundleExecutable': product, 'CFBundleIdentifier': identifier,
         'CFBundleName': name, 'CFBundleDisplayName': name,
@@ -107,8 +118,7 @@ with lock_path.open('rb') as lock:
         'LSApplicationCategoryType': 'public.app-category.productivity',
         'NSHumanReadableCopyright': 'Copyright © 2026 ILO Applications S.L. Licensed under AGPL-3.0-or-later.',
         'CFBundleDevelopmentRegion': 'en', 'CFBundleLocalizations': list(languages),
-        'NSMicrophoneUsageDescription': languages['en'][0],
-        'NSAudioCaptureUsageDescription': languages['en'][1],
+        **languages['en'],
     }
     icon = root / 'branding/approved/crt-family/lean-memo/LeanMemo.icns'
     if icon.exists():

@@ -33,6 +33,12 @@ import Testing
             #expect(settings.aiModel == "gpt-6-luna")
             #expect(!settings.aiConnected)
             #expect(settings.aiNotesAutomatic)
+            #expect(!settings.screenshotAtStart)
+            #expect(settings.screenshotInterval == .off)
+            #expect(!settings.screenshotOnChange)
+            #expect(!settings.automaticScreenshotsAreOn)
+            #expect(!settings.saveLocation)
+            #expect(!settings.useCalendar)
         }
     }
 
@@ -48,6 +54,39 @@ import Testing
             #expect(reread.aiConnected)
             #expect(!reread.aiNotesAutomatic)
         }
+    }
+
+    @Test func contextSettingsAreStored() throws {
+        try withSettings { settings, defaults in
+            settings.saveLocation = true
+            settings.useCalendar = true
+            settings.screenshotAtStart = true
+            settings.screenshotInterval = .minutes5
+            settings.screenshotOnChange = true
+            #expect(settings.saveLocation && settings.useCalendar && settings.screenshotAtStart && settings.screenshotOnChange)
+            #expect(settings.screenshotInterval == .minutes5)
+            #expect(defaults.string(forKey: "screenshotInterval") == "minutes5")
+            #expect(AppSettings(defaults: defaults).screenshotInterval == .minutes5)
+        }
+    }
+
+    @Test func automaticScreenshotsAreOnWhenAnyOptionIsOn() throws {
+        try withSettings { settings, _ in
+            settings.screenshotAtStart = true
+            #expect(settings.automaticScreenshotsAreOn)
+            settings.screenshotAtStart = false
+            settings.screenshotInterval = .minutes10
+            #expect(settings.automaticScreenshotsAreOn)
+            settings.screenshotInterval = .off
+            settings.screenshotOnChange = true
+            #expect(settings.automaticScreenshotsAreOn)
+            settings.screenshotOnChange = false
+            #expect(!settings.automaticScreenshotsAreOn)
+        }
+    }
+
+    @Test func eachScreenshotIntervalHasItsDuration() {
+        #expect(ScreenshotInterval.allCases.map(\.duration) == [nil, 120, 300, 600])
     }
 
     @Test func welcomeGuideStepIsRememberedAndCleared() throws {

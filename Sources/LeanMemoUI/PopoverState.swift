@@ -40,10 +40,13 @@ public struct PopoverState: Equatable, Sendable {
     /// Recordings wait for transcripts and the speech model is not downloaded.
     public var needsSpeechModel: Bool
     public var updates: UpdateStatus
+    /// Lean Memo takes screenshots by itself during the recording that is running.
+    public var automaticScreenshots: Bool
 
     public init(
         status: Status, liveCall: String? = nil, attention: [AttentionItem] = [], sessions: [SessionRowState] = [],
-        shortcuts: Shortcuts = Shortcuts(), needsSpeechModel: Bool = false, updates: UpdateStatus = UpdateStatus(canCheck: false)
+        shortcuts: Shortcuts = Shortcuts(), needsSpeechModel: Bool = false, updates: UpdateStatus = UpdateStatus(canCheck: false),
+        automaticScreenshots: Bool = false
     ) {
         self.status = status
         self.liveCall = liveCall
@@ -52,6 +55,7 @@ public struct PopoverState: Equatable, Sendable {
         self.shortcuts = shortcuts
         self.needsSpeechModel = needsSpeechModel
         self.updates = updates
+        self.automaticScreenshots = automaticScreenshots
     }
 }
 

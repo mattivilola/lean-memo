@@ -119,6 +119,27 @@ public final class AppDatabase: Sendable {
                 t.column("createdAt", .datetime).notNull()
             }
         }
+        // Where and with whom a recording was made, and why a screenshot was taken.
+        migrator.registerMigration("v6") { db in
+            try db.alter(table: "session") { t in
+                t.add(column: "latitude", .double)
+                t.add(column: "longitude", .double)
+                t.add(column: "placeName", .text)
+                t.add(column: "eventTitle", .text)
+                t.add(column: "eventLocation", .text)
+            }
+            try db.create(table: "session_attendee") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("sessionID", .integer).notNull().references("session", onDelete: .cascade)
+                t.column("name", .text).notNull()
+                t.column("email", .text)
+                t.column("isOrganizer", .boolean).notNull().defaults(to: false)
+            }
+            try db.create(index: "session_attendee_on_sessionID", on: "session_attendee", columns: ["sessionID"])
+            try db.alter(table: "screenshot") { t in
+                t.add(column: "origin", .text).notNull().defaults(to: Screenshot.Origin.manual.rawValue)
+            }
+        }
         return migrator
     }
 }

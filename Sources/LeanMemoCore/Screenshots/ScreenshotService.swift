@@ -79,35 +79,53 @@ public final class ScreenshotService {
 
     /// Takes a screenshot of the display that contains `point` (Core Graphics global coordinates).
     public func take(at point: CGPoint) async {
-        guard !isPaused() else { return onEvent(.paused) }
-        guard store != nil else { return onEvent(.failed) }
-        guard capturer.isPermitted else { return onEvent(.permissionNeeded) }
+        await take(at: point, origin: .manual, requiring: nil) { [self] in onEvent($0) }
+    }
+
+    /// Takes a screenshot of the display that contains `point` for the recording `sessionID`, as Lean Memo's own doing: nothing is
+    /// flashed or shown. Returns nil when nothing was saved, for example because the recording is paused or has ended, or the
+    /// capture failed; the reason is logged.
+    public func takeAutomatically(at point: CGPoint, origin: Screenshot.Origin, forSession sessionID: Int64) async -> Screenshot? {
+        var saved: Screenshot?
+        await take(at: point, origin: origin, requiring: sessionID) { event in
+            if case .saved(let screenshot, _, _) = event { saved = screenshot }
+        }
+        return saved
+    }
+
+    /// `report` is given everything the person would be told. A screenshot that `requiring` names a recording for is not taken
+    /// when another recording, or none, is running by the time the picture is ready.
+    private func take(at point: CGPoint, origin: Screenshot.Origin, requiring sessionID: Int64?, report: (ScreenshotEvent) -> Void) async {
+        guard !isPaused() else { return report(.paused) }
+        guard store != nil else { return report(.failed) }
+        guard capturer.isPermitted else { return report(.permissionNeeded) }
         let screen: CapturedScreen
         do {
             screen = try await capturer.capture(displayAt: point)
         } catch {
             AppLog.app.error("could not capture the screen: \(String(describing: error), privacy: .public)")
-            return onEvent(.failed)
+            return report(.failed)
         }
         // The recording may have been paused, or the library closed, while the picture was taken.
-        guard !isPaused() else { return onEvent(.paused) }
-        guard let store else { return onEvent(.failed) }
+        guard !isPaused() else { return report(.paused) }
+        guard let store else { return report(.failed) }
         let takenAt = now()
         let session = activeSession()
-        onEvent(.flash(displayID: screen.displayID))
+        guard sessionID == nil || session?.id == sessionID else { return report(.failed) }
+        report(.flash(displayID: screen.displayID))
         do {
             let data = try await ScreenshotEncoding.heicData(for: screen.image)
-            let screenshot = try save(data, of: screen, takenAt: takenAt, session: session, in: store)
-            onEvent(.saved(screenshot, sessionTitle: session?.title, image: screen.image))
+            let screenshot = try save(data, of: screen, origin: origin, takenAt: takenAt, session: session, in: store)
+            report(.saved(screenshot, sessionTitle: session?.title, image: screen.image))
             recognizeText(of: screenshot, image: screen.image, in: store)
         } catch {
             AppLog.app.error("could not save the screenshot: \(String(describing: error), privacy: .public)")
-            onEvent(.failed)
+            report(.failed)
         }
     }
 
     /// Writes the file and its row, or neither.
-    private func save(_ data: Data, of screen: CapturedScreen, takenAt: Date, session: Session?, in store: SessionStore) throws -> Screenshot {
+    private func save(_ data: Data, of screen: CapturedScreen, origin: Screenshot.Origin, takenAt: Date, session: Session?, in store: SessionStore) throws -> Screenshot {
         let active = session.flatMap { session in
             session.id.map { ScreenshotPlan.ActiveSession(id: $0, folderPath: session.folderPath, startedAt: session.startedAt) }
         }
@@ -123,7 +141,7 @@ public final class ScreenshotService {
                 Screenshot(
                     sessionID: plan.sessionID, takenAt: takenAt, offsetMs: plan.offsetMs, relativePath: plan.relativePath,
                     width: screen.image.width, height: screen.image.height, displayName: screen.displayName, text: nil,
-                    textStatus: .pending))
+                    textStatus: .pending, origin: origin))
         } catch {
             try? fileManager.removeItem(at: file)
             throw error

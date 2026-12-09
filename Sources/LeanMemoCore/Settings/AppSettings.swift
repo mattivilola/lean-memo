@@ -31,6 +31,21 @@ public enum TranscriptionLanguage: String, CaseIterable, Sendable {
     case spanish = "es"
 }
 
+/// How often a screenshot is taken during a recording when the screen has changed since the last one.
+public enum ScreenshotInterval: String, CaseIterable, Sendable {
+    case off, minutes2, minutes5, minutes10
+
+    /// Nil when screenshots are not taken at intervals.
+    public var duration: TimeInterval? {
+        switch self {
+        case .off: nil
+        case .minutes2: 120
+        case .minutes5: 300
+        case .minutes10: 600
+        }
+    }
+}
+
 public struct AppSettings: Sendable {
     private enum Key {
         static let isEnabled = "isEnabled"
@@ -52,6 +67,11 @@ public struct AppSettings: Sendable {
         static let aiModel = "aiModel"
         static let aiConnected = "aiConnected"
         static let aiNotesAutomatic = "aiNotesAutomatic"
+        static let screenshotAtStart = "screenshotAtStart"
+        static let screenshotInterval = "screenshotInterval"
+        static let screenshotOnChange = "screenshotOnChange"
+        static let saveLocation = "saveLocation"
+        static let useCalendar = "useCalendar"
     }
 
     public static let defaultAIModel = "gpt-6-luna"
@@ -183,6 +203,41 @@ public struct AppSettings: Sendable {
     public var aiNotesAutomatic: Bool {
         get { bool(Key.aiNotesAutomatic, default: true) }
         nonmutating set { defaults.set(newValue, forKey: Key.aiNotesAutomatic) }
+    }
+
+    /// One screenshot when a recording starts.
+    public var screenshotAtStart: Bool {
+        get { bool(Key.screenshotAtStart, default: false) }
+        nonmutating set { defaults.set(newValue, forKey: Key.screenshotAtStart) }
+    }
+
+    /// A screenshot every so often during a recording, skipped when the screen looks the same as in the last one.
+    public var screenshotInterval: ScreenshotInterval {
+        get { raw(Key.screenshotInterval, default: .off) }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: Key.screenshotInterval) }
+    }
+
+    /// A screenshot during a recording when the screen has changed and then stays still.
+    public var screenshotOnChange: Bool {
+        get { bool(Key.screenshotOnChange, default: false) }
+        nonmutating set { defaults.set(newValue, forKey: Key.screenshotOnChange) }
+    }
+
+    /// Whether any screenshot is taken by the app itself while a recording runs.
+    public var automaticScreenshotsAreOn: Bool {
+        screenshotAtStart || screenshotInterval != .off || screenshotOnChange
+    }
+
+    /// Saves where a recording was made, from the Mac's location.
+    public var saveLocation: Bool {
+        get { bool(Key.saveLocation, default: false) }
+        nonmutating set { defaults.set(newValue, forKey: Key.saveLocation) }
+    }
+
+    /// Takes a recording's title and participants from the calendar event at that time.
+    public var useCalendar: Bool {
+        get { bool(Key.useCalendar, default: false) }
+        nonmutating set { defaults.set(newValue, forKey: Key.useCalendar) }
     }
 
     private func bool(_ key: String, default fallback: Bool) -> Bool {

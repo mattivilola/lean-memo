@@ -27,6 +27,13 @@ public struct Session: Codable, FetchableRecord, MutablePersistableRecord, Senda
     public var transcriptModel: String?
     /// True when the meeting is kept from the AI: no notes are written for it and it is not part of an answer.
     public var aiExcluded: Bool = false
+    /// Where the Mac was when the recording started, when the person has asked for it to be saved.
+    public var latitude: Double?
+    public var longitude: Double?
+    public var placeName: String?
+    /// The calendar event the recording was matched to, when the person has asked for it to be used.
+    public var eventTitle: String?
+    public var eventLocation: String?
 
     public mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID
@@ -35,6 +42,29 @@ public struct Session: Codable, FetchableRecord, MutablePersistableRecord, Senda
     /// Queues the transcript when there is audio to transcribe.
     mutating func awaitTranscription() {
         if audioFile != nil { transcriptStatus = .pending }
+    }
+}
+
+/// A person invited to the calendar event a recording was matched to. The person using the Mac is not listed.
+public struct SessionAttendee: Codable, FetchableRecord, MutablePersistableRecord, Sendable, Equatable, Identifiable {
+    public static let databaseTableName = "session_attendee"
+
+    public var id: Int64?
+    public var sessionID: Int64
+    public var name: String
+    public var email: String?
+    public var isOrganizer: Bool
+
+    public init(id: Int64? = nil, sessionID: Int64 = 0, name: String, email: String?, isOrganizer: Bool) {
+        self.id = id
+        self.sessionID = sessionID
+        self.name = name
+        self.email = email
+        self.isOrganizer = isOrganizer
+    }
+
+    public mutating func didInsert(_ inserted: InsertionSuccess) {
+        id = inserted.rowID
     }
 }
 
@@ -101,6 +131,9 @@ public struct Exclusion: Codable, FetchableRecord, MutablePersistableRecord, Sen
 /// A picture of a screen, saved as a file in the library. `relativePath` is relative to the storage root.
 public struct Screenshot: Codable, FetchableRecord, MutablePersistableRecord, Sendable, Equatable, Identifiable {
     public enum TextStatus: String, Codable, Sendable { case pending, done, failed }
+    /// Why the picture was taken: the person asked (`manual`), or Lean Memo took it when the recording started, at an
+    /// interval or when the screen changed.
+    public enum Origin: String, Codable, Sendable { case manual, start, timed, change }
 
     public static let databaseTableName = "screenshot"
 
@@ -117,6 +150,7 @@ public struct Screenshot: Codable, FetchableRecord, MutablePersistableRecord, Se
     /// The text recognised in the picture; nil until `textStatus` is done.
     public var text: String?
     public var textStatus: TextStatus
+    public var origin: Origin = .manual
 
     public mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID

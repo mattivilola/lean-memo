@@ -34,6 +34,21 @@ enum LibraryFixtures {
 
     static let planning = session(7, "Weekly planning", app: "Microsoft Teams", day(0, 10, 0), minutes: 42)
 
+    /// `planning` as it is when the Mac's location was saved with it.
+    static let planningInValencia: SessionSummary = {
+        var summary = planning
+        summary.placeName = "Valencia, Spain"
+        summary.eventLocation = "Room 4"
+        return summary
+    }()
+
+    /// `planning` as it is when a calendar event with a place was found and the location was not saved.
+    static let planningInARoom: SessionSummary = {
+        var summary = planning
+        summary.eventLocation = "Room 4, Madrid office"
+        return summary
+    }()
+
     static let sessions: [SessionSummary] = [
         session(9, "Design review", app: "Microsoft Teams", day(0, 16, 5), minutes: nil, status: .recording, transcript: .none),
         session(8, "Supplier call", app: "Zoom", day(0, 14, 0), minutes: 41, transcript: .failed),
@@ -180,7 +195,7 @@ enum LibraryFixtures {
     static func state(
         selected: SessionSummary? = planning, filter: String = "", transcript: TranscriptState? = nil, player: PlayerAvailability = .ready,
         rows: [SessionSummary] = sessions, matches: [Int64: TranscriptMatch] = [:], segments: [Segment] = segments, currentMatch: Int = 0,
-        tab: DetailTab = .transcript, notes: NotesState = .none
+        tab: DetailTab = .transcript, notes: NotesState = .none, attendees: [String] = []
     ) -> LibraryState {
         let query = SearchQuery(filter)
         let detail = selected.map { session in
@@ -191,7 +206,8 @@ enum LibraryFixtures {
                     terms: query.indexedTerms, paragraphIDs: TranscriptSearch.matchingIDs(in: paragraphs, terms: query.indexedTerms),
                     currentIndex: currentMatch)
             }
-            return LibraryDetail(session: session, transcript: transcript, player: player, search: search, notes: notes)
+            return LibraryDetail(
+                session: session, transcript: transcript, player: player, search: search, notes: notes, attendees: attendees)
         }
         return LibraryState(
             sections: LibrarySection.make(rows: rows, query: query, matches: matches, calendar: calendar), hasSessions: !rows.isEmpty,

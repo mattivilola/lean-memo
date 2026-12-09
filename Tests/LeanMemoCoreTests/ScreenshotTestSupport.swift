@@ -29,6 +29,8 @@ final class FakeScreenCapturer: ScreenCapturing {
         var fails = false
         var points: [CGPoint] = []
         var permissionRequests = 0
+        var samples: [ScreenThumbnail] = []
+        var samplePoints: [CGPoint] = []
     }
 
     private let state = Mutex(State())
@@ -44,6 +46,14 @@ final class FakeScreenCapturer: ScreenCapturing {
     }
 
     var points: [CGPoint] { state.withLock { $0.points } }
+
+    /// The thumbnails the next samples return, one each. A sample with none left fails.
+    var samples: [ScreenThumbnail] {
+        get { state.withLock { $0.samples } }
+        set { state.withLock { $0.samples = newValue } }
+    }
+
+    var samplePoints: [CGPoint] { state.withLock { $0.samplePoints } }
     var permissionRequests: Int { state.withLock { $0.permissionRequests } }
 
     func requestPermission() {
@@ -57,6 +67,15 @@ final class FakeScreenCapturer: ScreenCapturing {
         }
         if shouldFail { throw FakeCaptureError() }
         return CapturedScreen(image: makeImage(), displayName: "Studio Display", displayID: 7)
+    }
+
+    func sample(displayAt point: CGPoint) async throws -> ScreenThumbnail {
+        let next = state.withLock { state -> ScreenThumbnail? in
+            state.samplePoints.append(point)
+            return state.samples.isEmpty ? nil : state.samples.removeFirst()
+        }
+        guard let next else { throw FakeCaptureError() }
+        return next
     }
 }
 
@@ -83,4 +102,12 @@ final class FakeTextRecognizer: TextRecognizing {
         if result.1 { throw FakeCaptureError() }
         return result.0
     }
+}
+
+/// A thumbnail whose cells are all `level`, except the first `differing`, which are brighter.
+func thumbnail(_ level: UInt8 = 100, differing: Int = 0) -> ScreenThumbnail {
+    var cells = [UInt8](repeating: level, count: ScreenThumbnail.width * ScreenThumbnail.height)
+    for index in 0..<differing { cells[index] = level &+ 100 }
+    guard let thumbnail = ScreenThumbnail(brightness: cells) else { fatalError("the test thumbnail has the wrong size") }
+    return thumbnail
 }

@@ -37,6 +37,10 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("not-transcribed", Fixtures.state(transcript: .notTranscribed), none, ["en"]),
             ("recording", Fixtures.state(selected: Fixtures.sessions[0], player: .recording), none, ["en", "fi"]),
             ("interrupted", Fixtures.state(selected: Fixtures.sessions[3]), none, ["en"]),
+            ("context", Fixtures.state(
+                selected: Fixtures.planningInValencia,
+                attendees: ["Anna Virtanen", "Jorge Ruiz", "Mia Lindqvist", "Sam Okafor", "Lee Chen"]), idle(), ["en", "fi", "es"]),
+            ("context-event-place", Fixtures.state(selected: Fixtures.planningInARoom, attendees: ["Anna Virtanen", "Jorge Ruiz"]), idle(), ["en"]),
             ("audio-deleted", Fixtures.state(selected: Fixtures.sessions[6], player: .deleted), none, ["en", "fi", "es"]),
             ("playback-blocked", Fixtures.state(player: .blocked), none, ["en"]),
             ("nothing-selected", Fixtures.state(selected: nil), none, ["en"]),

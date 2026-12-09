@@ -74,12 +74,14 @@ final class LibraryModel {
     @ObservationIgnored private var pendingPlay: (sessionID: Int64, seconds: TimeInterval)?
     @ObservationIgnored private var rows: [SessionSummary] = []
     @ObservationIgnored private var segments: [Segment] = []
+    @ObservationIgnored private var attendees: [String] = []
     @ObservationIgnored private var isOpen = false
     @ObservationIgnored private var isCapturing = false
     @ObservationIgnored private var audioFailed = false
     @ObservationIgnored private var loadedAudioID: Int64?
     @ObservationIgnored private var sessionsTask: Task<Void, Never>?
     @ObservationIgnored private var segmentsTask: Task<Void, Never>?
+    @ObservationIgnored private var attendeesTask: Task<Void, Never>?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     /// Which of the selected transcript's matching paragraphs the person has stepped to.
     @ObservationIgnored private var matchIndex = 0
@@ -161,9 +163,12 @@ final class LibraryModel {
         notesTask = nil
         notes = nil
         pendingPlay = nil
+        attendeesTask?.cancel()
+        attendeesTask = nil
         searchTask?.cancel()
         searchTask = nil
         segments = []
+        attendees = []
         loadedAudioID = nil
         selectedID = nil
         detail = nil
@@ -266,7 +271,10 @@ final class LibraryModel {
         notesTask = nil
         notes = nil
         if id != pendingPlay?.sessionID { pendingPlay = nil }
+        attendeesTask?.cancel()
+        attendeesTask = nil
         segments = []
+        attendees = []
         playback.setParagraphs([])
         audioFailed = false
         loadedAudioID = nil
@@ -288,8 +296,21 @@ final class LibraryModel {
                 AppLog.app.error("observing notes failed: \(String(describing: error), privacy: .public)")
             }
         }
+        attendees = ((try? store.attendees(for: id)) ?? []).map(\.name)
         refreshDetail()
         loadAudioIfNeeded()
+        attendeesTask = Task { [weak self] in
+            do {
+                for try await attendees in store.observeAttendees(for: id) {
+                    let names = attendees.map(\.name)
+                    guard let self, self.selectedID == id, names != self.attendees else { continue }
+                    self.attendees = names
+                    self.refreshDetail()
+                }
+            } catch {
+                AppLog.app.error("observing the attendees failed: \(String(describing: error), privacy: .public)")
+            }
+        }
         segmentsTask = Task { [weak self] in
             do {
                 for try await segments in store.observeSegments(for: id) {
@@ -321,7 +342,8 @@ final class LibraryModel {
             availability = .ready
         }
         let progress = session.transcriptStatus == .running ? transcriptionProgress : nil
-        var detail = LibraryDetail(session: session, segments: segments, transcriptionProgress: progress, player: availability)
+        var detail = LibraryDetail(
+            session: session, segments: segments, transcriptionProgress: progress, player: availability, attendees: attendees)
         detail.notes = NotesState.make(
             session: session, hasTranscript: session.transcriptStatus == .done, notes: notes, activity: notesActivity[session.id],
             isConnected: isAIConnected)

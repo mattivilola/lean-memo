@@ -22,7 +22,7 @@ public struct PopoverView: View {
         VStack(spacing: 0) {
             VStack(spacing: 12) {
                 if let version = state.updates.availableVersion { UpdateRow(version: version, actions: actions) }
-                StatusHeader(status: state.status, meter: meter)
+                StatusHeader(status: state.status, meter: meter, showsAutomaticScreenshots: state.automaticScreenshots)
                 HStack(spacing: 8) {
                     primaryAction
                     if state.status != .unlicensed { screenshotButton }
@@ -220,6 +220,7 @@ private struct UpdateRow: View {
 private struct StatusHeader: View {
     let status: PopoverState.Status
     let meter: LiveMeter
+    let showsAutomaticScreenshots: Bool
     private let t = Strings()
 
     var body: some View {
@@ -229,6 +230,13 @@ private struct StatusHeader: View {
                 .font(.headline)
                 .lineLimit(2)
             Spacer(minLength: 8)
+            if showsAutomaticScreenshots, case .recording = status {
+                Image(systemName: "camera.fill")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(t("indicator.autoScreenshots"))
+                    .help(t("indicator.autoScreenshots"))
+            }
             if showsElapsed {
                 Text(ElapsedTime.string(meter.elapsed))
                     .font(.headline)

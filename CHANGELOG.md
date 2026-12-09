@@ -12,6 +12,10 @@ under **What's New** and is the text of its GitHub release.
 - Calls in **WhatsApp, Signal, Telegram, Discord and Viber** are now noticed and recorded like other meetings, and so are **iPhone calls** answered on the Mac. Each app can be switched off in Settings → Meetings.
 - Opening Settings, What's New or the welcome guide from the menu bar now closes the menu, so the window is not hidden behind it.
 - Storage now tells its two settings apart: **Deleted automatically** is the daily rule for audio, and **Clean up now** deletes older recordings once, by hand.
+- **Automatic screenshots** (Settings → Recording, off by default): take one when a recording starts, every 2, 5 or 10 minutes, and when the screen changes a lot. They are silent, at least 20 seconds apart and at most 240 per recording. A camera symbol in the menu-bar popover and the recording indicator tells you they are on.
+- **Place** (Settings → Recording, off by default): save where the Mac is when a recording starts and the name of the place, shown in the Library. macOS sends nearby Wi-Fi networks and the coordinates to Apple to find the place.
+- **Calendar** (Settings → Meetings, off by default): a recording that starts at the time of a calendar event takes its title, place and the people invited, shown in the Library. A title you wrote yourself is never replaced.
+- Settings → Privacy now shows the Location and Calendar permissions and the Apple Location Services connection.
 
 ## 0.2.0 - 2026-12-09
 

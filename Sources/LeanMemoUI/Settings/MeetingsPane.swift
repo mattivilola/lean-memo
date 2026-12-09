@@ -21,20 +21,31 @@ public struct MeetingAppState: Identifiable {
 public struct MeetingsPaneState {
     public var autoRecord: Bool
     public var apps: [MeetingAppState]
+    public var useCalendar: PermissionSwitchState
 
-    public init(autoRecord: Bool, apps: [MeetingAppState]) {
+    public init(
+        autoRecord: Bool, apps: [MeetingAppState], useCalendar: PermissionSwitchState = PermissionSwitchState(isOn: false, permission: .notAsked)
+    ) {
         self.autoRecord = autoRecord
         self.apps = apps
+        self.useCalendar = useCalendar
     }
 }
 
 public struct MeetingsPaneActions {
     public var setAutoRecord: (Bool) -> Void
     public var setAppEnabled: (String, Bool) -> Void
+    public var setUseCalendar: (Bool) -> Void
+    public var openCalendarSettings: () -> Void
 
-    public init(setAutoRecord: @escaping (Bool) -> Void, setAppEnabled: @escaping (String, Bool) -> Void) {
+    public init(
+        setAutoRecord: @escaping (Bool) -> Void, setAppEnabled: @escaping (String, Bool) -> Void, setUseCalendar: @escaping (Bool) -> Void,
+        openCalendarSettings: @escaping () -> Void
+    ) {
         self.setAutoRecord = setAutoRecord
         self.setAppEnabled = setAppEnabled
+        self.setUseCalendar = setUseCalendar
+        self.openCalendarSettings = openCalendarSettings
     }
 }
 
@@ -54,6 +65,13 @@ public struct MeetingsPane: View {
                 Toggle(t("meetings.auto"), isOn: Binding(get: { state.autoRecord }, set: { actions.setAutoRecord($0) }))
             } footer: {
                 Text(t("meetings.auto.detail"))
+            }
+            Section {
+                PermissionSwitch(
+                    title: t("meetings.calendar"), refusedMessage: t("meetings.calendar.refused"), state: state.useCalendar,
+                    set: actions.setUseCalendar, openSettings: actions.openCalendarSettings)
+            } footer: {
+                Text(t("meetings.calendar.detail"))
             }
             Section {
                 ForEach(state.apps) { app in

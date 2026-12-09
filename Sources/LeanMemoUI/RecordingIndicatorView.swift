@@ -29,13 +29,16 @@ public struct RecordingIndicatorView: View {
     private let state: RecordingIndicatorState
     private let meter: LiveMeter
     private let actions: RecordingIndicatorActions
+    private let showsAutomaticScreenshots: Bool
     @Environment(\.brandArtwork) private var artwork
     private let t = Strings()
 
-    public init(state: RecordingIndicatorState, meter: LiveMeter, actions: RecordingIndicatorActions) {
+    /// `showsAutomaticScreenshots` adds a small camera: Lean Memo takes screenshots by itself during this recording.
+    public init(state: RecordingIndicatorState, meter: LiveMeter, actions: RecordingIndicatorActions, showsAutomaticScreenshots: Bool = false) {
         self.state = state
         self.meter = meter
         self.actions = actions
+        self.showsAutomaticScreenshots = showsAutomaticScreenshots && state != .paused
     }
 
     public var body: some View {
@@ -61,6 +64,12 @@ public struct RecordingIndicatorView: View {
                     .font(.callout.weight(.medium))
                     .monospacedDigit()
                     .foregroundStyle(BrandColor.Screen.ink)
+                if showsAutomaticScreenshots {
+                    Image(systemName: "camera.fill")
+                        .font(.caption)
+                        .foregroundStyle(BrandColor.Screen.muted)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 6)
@@ -72,7 +81,7 @@ public struct RecordingIndicatorView: View {
         .screenSurface(cornerRadius: 11)
         .padding(ScreenSurface.margin)
         .accessibilityLabel(t("indicator.label"))
-        .accessibilityValue(stateDescription)
+        .accessibilityValue(showsAutomaticScreenshots ? "\(stateDescription). \(t("indicator.autoScreenshots"))" : stateDescription)
     }
 
     @ViewBuilder private var dot: some View {

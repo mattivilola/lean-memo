@@ -88,7 +88,8 @@ private struct PopoverHost: View {
         return PopoverState(
             status: status, liveCall: liveCall, attention: AttentionItem.allCases.filter(coordinator.attention.contains),
             sessions: today.rows, shortcuts: model.popoverShortcuts, needsSpeechModel: transcription.needsSpeechModel,
-            updates: UpdateStatus(canCheck: updates.isAvailable, availableVersion: updates.availableVersion))
+            updates: UpdateStatus(canCheck: updates.isAvailable, availableVersion: updates.availableVersion),
+            automaticScreenshots: model.automaticScreenshotsAreOn)
     }
 }
 

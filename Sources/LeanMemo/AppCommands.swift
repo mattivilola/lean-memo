@@ -6,6 +6,11 @@ import LeanMemoCore
 import LeanMemoUI
 import UniformTypeIdentifiers
 
+extension CGPoint {
+    /// Where the pointer is, in Core Graphics global coordinates: the display under it is the one that is captured.
+    static var pointer: CGPoint { CGEvent(source: nil)?.location ?? .zero }
+}
+
 /// Everything a person can ask the app to do, shared by the status item, the popover and the panels.
 @MainActor
 final class AppCommands {
@@ -115,9 +120,18 @@ final class AppCommands {
     /// Takes a picture of the display under the pointer.
     func takeScreenshot() {
         guard coordinator.recordingAllowed else { return }
-        let pointer = CGEvent(source: nil)?.location ?? .zero
+        let pointer = CGPoint.pointer
         Task { await screenshots.take(at: pointer) }
     }
+
+    /// Asks for the Screen Recording permission when an option that takes screenshots by itself is switched on and it is missing,
+    /// the way the screenshot button does.
+    func allowAutomaticScreenshots() {
+        if !screenshots.isPermitted { openScreenRecordingSettings() }
+    }
+
+    func openLocationSettings() { openPrivacyPane("Privacy_LocationServices") }
+    func openCalendarSettings() { openPrivacyPane("Privacy_Calendars") }
 
     func showInFinder(screenshot: Screenshot) {
         guard let store else { return }

@@ -87,12 +87,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notes.setStore(library.store)
         self.notes = notes
 
+        let capturer = ScreenCaptureKitCapturer()
         let screenshots = ScreenshotService(
-            store: library.store, capturer: ScreenCaptureKitCapturer(), recognizer: VisionTextRecognizer(),
+            store: library.store, capturer: capturer, recognizer: VisionTextRecognizer(),
             activeSession: { [unowned coordinator] in coordinator.activeSession },
             isPaused: { [unowned coordinator] in if case .paused = coordinator.phase { true } else { false } }, now: { .now },
             calendar: .current)
         self.screenshots = screenshots
+        let automaticScreenshots = AutomaticScreenshots(
+            settings: settings, screenshots: screenshots, capturer: capturer, pointer: { .pointer }, now: { .now },
+            setPermissionMissing: { [weak coordinator] in coordinator?.setAttention(.screenRecordingPermission, isRaised: $0) })
+        let location = SystemLocation()
+        let calendar = SystemCalendar()
+        let sessionContext = SessionContext(store: library.store, settings: settings, location: location, calendar: calendar, now: { .now })
+        coordinator.onRecordingChange = { [automaticScreenshots, sessionContext] change in
+            switch change {
+            case .started(let session):
+                automaticScreenshots.recordingStarted(session)
+                sessionContext.begin(for: session)
+            case .paused: automaticScreenshots.recordingPaused()
+            case .resumed: automaticScreenshots.recordingResumed()
+            case .ended: automaticScreenshots.recordingEnded()
+            }
+        }
 
         let updates = Updates(isCapturing: { [unowned coordinator] in coordinator.phase.isCapturing })
         self.updates = updates
@@ -109,11 +126,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settle: { [unowned coordinator] in
                 await coordinator.idle()
                 await screenshots.idle()
+                await sessionContext.idle()
             })
         let model = SettingsModel(
             settings: settings, coordinator: coordinator, library: library, commands: commands, hotkeys: hotkeys,
             openAtLogin: OpenAtLogin(item: SystemLoginItem()), folderChange: folderChange, license: license, flavor: BuildFlavor.current,
-            transcription: transcription, updates: updates, ai: ai)
+            transcription: transcription, updates: updates, ai: ai,
+            contextAccess: ContextAccess(settings: settings, location: location, calendar: calendar))
         let meterDriver = MeterDriver(recorder: recorder)
         let artwork = MenuBarArtwork.image(named: "idle", isTemplate: true).map {
             BrandArtwork(appIcon: Image(nsImage: NSApp.applicationIconImage), symbol: Image(nsImage: $0), menuBar: MenuBarArtwork.guideIcons)
@@ -127,15 +146,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             meterDriver: meterDriver, artwork: artwork, actions: commands.popoverActions)
         let statusItem = StatusItemController(coordinator: coordinator, commands: commands, updates: updates) { popover.toggle(relativeTo: $0) }
         let overlay = OverlayController(
-            coordinator: coordinator, settings: settings, commands: commands, meterDriver: meterDriver,
+            coordinator: coordinator, settings: settings, model: model, commands: commands, meterDriver: meterDriver,
             artwork: artwork, isStatusItemOnScreen: { [weak statusItem] in statusItem?.isOnScreen ?? false })
         statusItem.onVisibilityChange = { [weak overlay] in overlay?.update() }
         let feedback = ScreenshotFeedback(commands: commands, artwork: artwork) { [unowned overlay] in overlay.freeTop(on: $0) }
         screenshotFeedback = feedback
-        screenshots.onEvent = { [weak coordinator, feedback] event in
+        screenshots.onEvent = { [weak coordinator, automaticScreenshots, feedback] event in
             switch event {
             case .permissionNeeded: coordinator?.setAttention(.screenRecordingPermission, isRaised: true)
-            case .saved: coordinator?.setAttention(.screenRecordingPermission, isRaised: false)
+            case .saved(let screenshot, _, _):
+                coordinator?.setAttention(.screenRecordingPermission, isRaised: false)
+                automaticScreenshots.screenshotTaken(screenshot)
             default: break
             }
             feedback.handle(event)
@@ -152,10 +173,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observeChanges(
             of: { [transcription] in transcription.state.running?.fraction },
             apply: { [weak libraryWindow] in libraryWindow?.setTranscriptionProgress($0) })
-        library.onChange = { [weak coordinator, weak popover, weak screenshots, weak transcription, weak libraryWindow, weak notes] store in
+        library.onChange = { [
+            weak coordinator, weak popover, weak screenshots, weak sessionContext, weak transcription, weak libraryWindow, weak notes
+        ] store in
             coordinator?.setStore(store)
             popover?.setStore(store)
             screenshots?.setStore(store)
+            sessionContext?.setStore(store)
             transcription?.libraryChanged(store)
             libraryWindow?.setStore(store)
             notes?.setStore(store)

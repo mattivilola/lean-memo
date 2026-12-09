@@ -26,6 +26,15 @@ public enum BannerState: Equatable, Sendable {
     case recordingStarted(MeetingCandidate)
 }
 
+/// What happens to the recording that is running, for whatever works with it while it runs.
+public enum RecordingLifecycle: Sendable {
+    /// The recorder is running; the session carries the title it was created with.
+    case started(Session)
+    case paused, resumed
+    /// The recording is over, finished or failed.
+    case ended
+}
+
 public enum AttentionItem: Hashable, Sendable, CaseIterable {
     case microphonePermission, systemAudioSilent, recordingFailed, storageUnavailable, diskSpaceLow, screenRecordingPermission
 }
@@ -54,6 +63,9 @@ public final class CaptureCoordinator {
     public private(set) var isProcessing = false
 
     public var activeSession: Session? { run?.session }
+
+    /// Called as the recording starts, pauses, resumes and ends.
+    public var onRecordingChange: @MainActor (RecordingLifecycle) -> Void = { _ in }
 
     private struct Run {
         var session: Session
@@ -353,6 +365,7 @@ public final class CaptureCoordinator {
         }
         run = Run(session: session, generation: generation)
         attention.subtract([.microphonePermission, .storageUnavailable, .diskSpaceLow, .recordingFailed])
+        onRecordingChange(.started(session))
     }
 
     private func failStart(_ item: AttentionItem, generation: Int) {
@@ -380,6 +393,7 @@ public final class CaptureCoordinator {
             AppLog.app.error("stopping the recorder failed: \(String(describing: error), privacy: .public)")
         }
         self.run = nil
+        onRecordingChange(.ended)
         attention.remove(.systemAudioSilent)
         guard let id = run.session.id else { return }
         do {
@@ -393,12 +407,14 @@ public final class CaptureCoordinator {
         guard let run else { return }
         await recorder.pause()
         openMarker(.pause, in: run.session, at: date)
+        onRecordingChange(.paused)
     }
 
     private func resumeRecording(at date: Date) async {
         guard let run else { return }
         await recorder.resume()
         closeMarker(.pause, in: run.session, at: date)
+        onRecordingChange(.resumed)
     }
 
     private func setMicMuted(_ muted: Bool, at date: Date) async {
@@ -414,6 +430,7 @@ public final class CaptureCoordinator {
     private func recordingFailed() {
         guard let run else { return }
         self.run = nil
+        onRecordingChange(.ended)
         attention.remove(.systemAudioSilent)
         attention.insert(.recordingFailed)
         guard let id = run.session.id else { return }

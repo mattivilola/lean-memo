@@ -114,23 +114,28 @@ public struct LibraryDetail: Equatable, Sendable {
     /// Set while a search is active and the transcript has paragraphs that match it.
     public var search: TranscriptSearch?
     public var notes: NotesState
+    /// The names of the people invited to the calendar event the recording belongs to, without the person using the Mac.
+    public var attendees: [String]
 
     public init(
         session: SessionSummary, transcript: TranscriptState, player: PlayerAvailability, search: TranscriptSearch? = nil,
-        notes: NotesState = .none
+        notes: NotesState = .none, attendees: [String] = []
     ) {
         self.session = session
         self.transcript = transcript
         self.player = player
         self.search = search
         self.notes = notes
+        self.attendees = attendees
     }
 
     /// `transcriptionProgress` is the progress of the transcription now running, from 0 to 1, when the app knows it.
-    public init(session: SessionSummary, segments: [Segment], transcriptionProgress: Double?, player: PlayerAvailability) {
+    public init(
+        session: SessionSummary, segments: [Segment], transcriptionProgress: Double?, player: PlayerAvailability, attendees: [String] = []
+    ) {
         self.init(
             session: session, transcript: TranscriptState(session: session, segments: segments, progress: transcriptionProgress),
-            player: player)
+            player: player, attendees: attendees)
     }
 }
 

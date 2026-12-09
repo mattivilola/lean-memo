@@ -48,11 +48,11 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         let shortcuts = PopoverState.Shortcuts(toggleNote: "⌃⌥N", pause: "⌃⌥P", muteMicrophone: "⌃⌥M", screenshot: "⌃⌥S")
         func state(
             _ status: PopoverState.Status, liveCall: String? = nil, attention: [AttentionItem] = [], sessions: [SessionRowState]? = nil,
-            needsSpeechModel: Bool = false, updates: UpdateStatus = UpdateStatus(canCheck: true)
+            needsSpeechModel: Bool = false, updates: UpdateStatus = UpdateStatus(canCheck: true), automaticScreenshots: Bool = false
         ) -> PopoverState {
             PopoverState(
                 status: status, liveCall: liveCall, attention: attention, sessions: sessions ?? finishedSessions, shortcuts: shortcuts,
-                needsSpeechModel: needsSpeechModel, updates: updates)
+                needsSpeechModel: needsSpeechModel, updates: updates, automaticScreenshots: automaticScreenshots)
         }
         var cases: [(String, PopoverState)] = [
             ("idle", state(.idle(autoRecord: true))),
@@ -60,6 +60,9 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("detected", state(.detected(app: "Zoom"))),
             ("recording", state(.recording(app: "Zoom", isMicrophoneMuted: false), sessions: sessions)),
             ("recording-note", state(.recording(app: nil, isMicrophoneMuted: false), sessions: sessions)),
+            ("recording-screenshots", state(.recording(app: "Zoom", isMicrophoneMuted: false), sessions: sessions, automaticScreenshots: true)),
+            ("muted-screenshots", state(.recording(app: "Zoom", isMicrophoneMuted: true), sessions: sessions, automaticScreenshots: true)),
+            ("paused-screenshots", state(.paused, sessions: sessions, automaticScreenshots: true)),
             ("muted", state(.recording(app: "Zoom", isMicrophoneMuted: true), sessions: sessions)),
             ("paused", state(.paused, sessions: sessions)),
             ("disabled", state(.disabled)),
@@ -86,7 +89,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
                 try render(PopoverView(state: state, actions: noActions, meter: meter), as: "popover-\(name)", scheme: scheme, language: "en")
             }
         }
-        for name in ["recording", "muted", "unlicensed", "transcripts", "speech-model", "update"] {
+        for name in ["recording", "muted", "unlicensed", "transcripts", "speech-model", "update", "recording-screenshots"] {
             let translated = try #require(popoverCases().first { $0.name == name })
             for language in ["fi", "es"] {
                 for scheme in [ColorScheme.light, .dark] {
@@ -111,11 +114,16 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
     }
 
     @Test func renderIndicators() throws {
-        for (name, state) in [("recording", RecordingIndicatorState.recording), ("muted", .muted), ("paused", .paused)] {
-            for backdrop in Backdrop.allCases {
-                try render(
-                    RecordingIndicatorView(state: state, meter: meter, actions: indicatorActions), as: "indicator-\(name)", scheme: .dark,
-                    language: "en", backdrop: backdrop)
+        for (name, state, screenshots) in [
+            ("recording", RecordingIndicatorState.recording, false), ("muted", .muted, false), ("paused", .paused, false),
+            ("recording-screenshots", .recording, true), ("muted-screenshots", .muted, true), ("paused-screenshots", .paused, true),
+        ] {
+            for language in name.hasSuffix("screenshots") ? ["en", "fi", "es"] : ["en"] {
+                for backdrop in Backdrop.allCases {
+                    try render(
+                        RecordingIndicatorView(state: state, meter: meter, actions: indicatorActions, showsAutomaticScreenshots: screenshots),
+                        as: "indicator-\(name)", scheme: .dark, language: language, backdrop: backdrop)
+                }
             }
         }
     }
@@ -172,11 +180,21 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
         }
         let recordingActions = RecordingPaneActions(
             changeFolder: {}, showFolderInFinder: {}, setConsentLanguage: { _ in }, setCustomConsentLine: { _ in },
-            copyConsentLine: {})
-        func recording(cloud: Bool, moving: Bool = false) -> RecordingPaneState {
+            copyConsentLine: {}, setScreenshotAtStart: { _ in }, setScreenshotInterval: { _ in }, setScreenshotOnChange: { _ in },
+            setSaveLocation: { _ in }, openLocationSettings: {})
+        func recording(
+            cloud: Bool, moving: Bool = false, screenshots: Bool = false, location: PermissionSwitchState? = nil
+        ) -> RecordingPaneState {
             RecordingPaneState(
                 folderPath: "/Users/anna/Library/Application Support/Lean Memo", isCloudSynced: cloud, canChangeFolder: !moving, isMoving: moving,
-                consentLanguage: .english, customConsentLine: "", effectiveConsentLine: ConsentLine.text(for: .english))
+                consentLanguage: .english, customConsentLine: "", effectiveConsentLine: ConsentLine.text(for: .english),
+                screenshotAtStart: screenshots, screenshotInterval: screenshots ? .minutes5 : .off, screenshotOnChange: screenshots,
+                saveLocation: location ?? PermissionSwitchState(isOn: false, permission: .notAsked))
+        }
+        let meetingsActions = MeetingsPaneActions(
+            setAutoRecord: { _ in }, setAppEnabled: { _, _ in }, setUseCalendar: { _ in }, openCalendarSettings: {})
+        func meetings(_ calendar: PermissionSwitchState) -> AnyView {
+            AnyView(MeetingsPane(state: MeetingsPaneState(autoRecord: true, apps: apps, useCalendar: calendar), actions: meetingsActions))
         }
         let storageActions = StoragePaneActions(appeared: {}, disappeared: {}, setAge: { _ in }, cleanUp: { _ in }, setRetention: { _ in })
         let typical = StoragePaneState(
@@ -209,10 +227,16 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
                 state: GeneralPaneState(
                     isEnabled: true, openAtLogin: login, recordingPill: .automatic, updates: AutomaticUpdatesState(isAvailable: false, isOn: false)),
                 actions: general))),
-            ("meetings", ["en", "fi", "es"], AnyView(MeetingsPane(
-                state: MeetingsPaneState(autoRecord: true, apps: apps), actions: MeetingsPaneActions(setAutoRecord: { _ in }, setAppEnabled: { _, _ in })))),
+            ("meetings", ["en", "fi", "es"], meetings(PermissionSwitchState(isOn: false, permission: .notAsked))),
+            ("meetings-calendar-on", ["en", "fi", "es"], meetings(PermissionSwitchState(isOn: true, permission: .allowed))),
+            ("meetings-calendar-refused", ["en", "fi", "es"], meetings(PermissionSwitchState(isOn: true, permission: .denied))),
             ("recording", ["en", "fi", "es"], AnyView(RecordingPane(state: recording(cloud: false), actions: recordingActions))),
             ("recording-cloud", ["en"], AnyView(RecordingPane(state: recording(cloud: true, moving: true), actions: recordingActions))),
+            ("recording-automatic", ["en", "fi", "es"], AnyView(RecordingPane(
+                state: recording(cloud: false, screenshots: true, location: PermissionSwitchState(isOn: true, permission: .allowed)),
+                actions: recordingActions))),
+            ("recording-location-refused", ["en", "fi", "es"], AnyView(RecordingPane(
+                state: recording(cloud: false, location: PermissionSwitchState(isOn: true, permission: .denied)), actions: recordingActions))),
             ("storage", ["en", "fi", "es"], AnyView(StoragePane(state: typical, actions: storageActions))),
             ("storage-low-disk", ["en"], AnyView(StoragePane(
                 state: StoragePaneState(
@@ -326,14 +350,19 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
     }
 
     private func privacyCases() throws -> [(name: String, languages: [String], view: AnyView)] {
-        let actions = PrivacyPaneActions(openMicrophoneSettings: {}, openSystemAudioSettings: {}, appeared: {})
+        let actions = PrivacyPaneActions(
+            openMicrophoneSettings: {}, openSystemAudioSettings: {}, openLocationSettings: {}, openCalendarSettings: {}, appeared: {})
         let cloud = try #require(AIEndpoint(address: "https://api.openai.com/v1"))
         let local = try #require(AIEndpoint(address: "http://localhost:11434/v1"))
-        func pane(microphone: PermissionStatus, flavor: BuildFlavor, ai: AIEndpoint? = nil) -> AnyView {
+        let off = PermissionSwitchState(isOn: false, permission: .notAsked)
+        func pane(
+            microphone: PermissionStatus, flavor: BuildFlavor, ai: AIEndpoint? = nil, location: PermissionSwitchState = off,
+            calendar: PermissionSwitchState = off
+        ) -> AnyView {
             AnyView(PrivacyPane(
                 state: PrivacyPaneState(
                     microphone: microphone, systemAudio: .unknown, folderPath: "/Users/anna/Library/Application Support/Lean Memo",
-                    flavor: flavor, aiEndpoint: ai),
+                    flavor: flavor, aiEndpoint: ai, location: location, calendar: calendar),
                 actions: actions))
         }
         return [
@@ -343,6 +372,12 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("privacy", ["en", "fi", "es"], pane(microphone: .allowed, flavor: .official)),
             ("privacy-denied", ["en"], pane(microphone: .denied, flavor: .official)),
             ("privacy-not-asked", ["en"], pane(microphone: .notAsked, flavor: .official)),
+            ("privacy-context", ["en", "fi", "es"], pane(
+                microphone: .allowed, flavor: .official, location: PermissionSwitchState(isOn: true, permission: .allowed),
+                calendar: PermissionSwitchState(isOn: true, permission: .allowed))),
+            ("privacy-context-refused", ["en"], pane(
+                microphone: .allowed, flavor: .community, location: PermissionSwitchState(isOn: true, permission: .denied),
+                calendar: PermissionSwitchState(isOn: true, permission: .denied))),
             ("privacy-community", ["en", "fi", "es"], pane(microphone: .allowed, flavor: .community)),
         ]
     }
