@@ -89,6 +89,10 @@ final class LibraryWindowController: NSObject, NSWindowDelegate, NSMenuItemValid
         model.notesActivity = activity
     }
 
+    func setDescriptionActivity(_ activity: [Int64: DescriptionActivity]) {
+        model.descriptionActivity = activity
+    }
+
     private func updateVisibility() {
         model.setVisible(window.isVisible && window.occlusionState.contains(.visible))
     }

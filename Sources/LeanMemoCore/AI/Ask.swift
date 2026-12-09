@@ -29,18 +29,50 @@ public struct TranscriptExcerpt: Equatable, Sendable {
     }
 }
 
-/// A place in a meeting that backs a statement of an answer.
+/// A screenshot of a meeting that goes to the AI with a question: what the AI wrote about it, or the text recognised in it.
+public struct ScreenshotExcerpt: Equatable, Sendable {
+    public var sessionID: Int64
+    public var screenshotID: Int64
+    public var title: String
+    public var startedAt: Date
+    /// Where the picture was taken, in milliseconds from the start of the recording.
+    public var offsetMs: Int
+    /// Nil when the picture has no description.
+    public var kind: ScreenshotKind?
+    public var screenshotTitle: String?
+    public var text: String
+
+    public init(
+        sessionID: Int64, screenshotID: Int64, title: String, startedAt: Date, offsetMs: Int, kind: ScreenshotKind?,
+        screenshotTitle: String?, text: String
+    ) {
+        self.sessionID = sessionID
+        self.screenshotID = screenshotID
+        self.title = title
+        self.startedAt = startedAt
+        self.offsetMs = offsetMs
+        self.kind = kind
+        self.screenshotTitle = screenshotTitle
+        self.text = text
+    }
+}
+
+/// A place in a meeting that backs a statement of an answer: a paragraph of the transcript, or a screenshot.
 public struct AskCitation: Equatable, Sendable, Hashable {
     public var sessionID: Int64
     public var title: String
     public var date: Date
+    /// Where the paragraph starts, or where the screenshot was taken, in milliseconds from the start of the recording.
     public var startMs: Int
+    /// The screenshot the statement rests on; nil when it rests on a paragraph.
+    public var screenshotID: Int64?
 
-    public init(sessionID: Int64, title: String, date: Date, startMs: Int) {
+    public init(sessionID: Int64, title: String, date: Date, startMs: Int, screenshotID: Int64? = nil) {
         self.sessionID = sessionID
         self.title = title
         self.date = date
         self.startMs = startMs
+        self.screenshotID = screenshotID
     }
 }
 

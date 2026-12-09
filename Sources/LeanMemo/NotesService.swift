@@ -7,7 +7,9 @@ import LeanMemoCore
 import LeanMemoUI
 import Observation
 
-/// Writes the notes of meetings through the connected AI, one at a time, in the order they were asked for.
+/// Writes the notes of meetings through the connected AI, one at a time, in the line it shares with the screenshot descriptions.
+///
+/// A meeting's notes job first describes the screenshots of the meeting that have no description, so the notes see every one.
 ///
 /// Notes are written by themselves for a meeting whose transcript finishes while an AI is connected and automatic notes are on,
 /// unless the meeting is kept from the AI. Meetings that were transcribed earlier are never written for by themselves; the person
@@ -19,21 +21,23 @@ final class NotesService {
 
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let ai: @MainActor () -> ConnectedAI?
+    @ObservationIgnored private let queue: AIQueue
+    @ObservationIgnored private let descriptions: DescriptionService
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let now: @MainActor () -> Date
     @ObservationIgnored private var store: SessionStore?
     @ObservationIgnored private var observation: Task<Void, Never>?
     /// The transcript status of each meeting when the library was last looked at; nil before the first look.
     @ObservationIgnored private(set) var statuses: [Int64: Session.TranscriptStatus]?
-    @ObservationIgnored private var queue: [Int64] = []
-    @ObservationIgnored private var running: (id: Int64, task: Task<Void, Never>)?
 
     init(
-        settings: AppSettings, ai: @escaping @MainActor () -> ConnectedAI?, calendar: Calendar = .current,
-        now: @escaping @MainActor () -> Date = { .now }
+        settings: AppSettings, ai: @escaping @MainActor () -> ConnectedAI?, queue: AIQueue, descriptions: DescriptionService,
+        calendar: Calendar = .current, now: @escaping @MainActor () -> Date = { .now }
     ) {
         self.settings = settings
         self.ai = ai
+        self.queue = queue
+        self.descriptions = descriptions
         self.calendar = calendar
         self.now = now
     }
@@ -42,9 +46,7 @@ final class NotesService {
     func setStore(_ store: SessionStore?) {
         observation?.cancel()
         observation = nil
-        queue = []
-        running?.task.cancel()
-        running = nil
+        queue.cancelAll()
         activity = [:]
         statuses = nil
         self.store = store
@@ -64,18 +66,17 @@ final class NotesService {
         enqueue(sessionID)
     }
 
-    /// Drops the write that waits or runs for a meeting, for example because it was kept from the AI.
+    /// Drops the write that waits or runs for a meeting, and the descriptions of its screenshots that wait, for example because it was
+    /// kept from the AI.
     func cancel(sessionID: Int64) {
-        queue.removeAll { $0 == sessionID }
-        if running?.id == sessionID { running?.task.cancel() }
+        descriptions.cancel(sessionID: sessionID)
         activity[sessionID] = nil
     }
 
-    /// Drops every write, the one that runs and the ones that wait, for example because the AI was disconnected. Nothing they were
-    /// writing is saved.
+    /// Drops every write and every description, the ones that run and the ones that wait, for example because the AI was
+    /// disconnected. Nothing they were writing is saved.
     func cancelAll() {
-        queue = []
-        running?.task.cancel()
+        descriptions.cancelAll()
         activity = [:]
     }
 
@@ -97,25 +98,10 @@ final class NotesService {
     // MARK: Queue
 
     private func enqueue(_ sessionID: Int64) {
-        guard running?.id != sessionID, !queue.contains(sessionID) else { return }
-        queue.append(sessionID)
+        let job = AIQueue.Job.notes(sessionID: sessionID)
+        guard !queue.contains(job) else { return }
         activity[sessionID] = .writing
-        pump()
-    }
-
-    private func pump() {
-        guard running == nil, !queue.isEmpty else { return }
-        let id = queue.removeFirst()
-        let task = Task { [weak self] in
-            await self?.perform(id)
-            self?.finished(id)
-        }
-        running = (id, task)
-    }
-
-    private func finished(_ id: Int64) {
-        if running?.id == id { running = nil }
-        pump()
+        queue.enqueue(job) { [weak self] in await self?.perform(sessionID) }
     }
 
     private func perform(_ id: Int64) async {
@@ -133,14 +119,18 @@ final class NotesService {
                 activity[id] = nil
                 return
             }
-            let content = try await NotesWriter(provider: ai.provider, calendar: calendar)
-                .write(title: session.title, startedAt: session.startedAt, paragraphs: paragraphs)
+            await descriptions.describeMissing(sessionID: id)
+            guard !Task.isCancelled else { return }
+            let input = NotesInput(
+                session: session, attendees: try store.attendees(for: id), paragraphs: paragraphs, screenshots: try store.screenshots(for: id))
+            let content = try await NotesWriter(provider: ai.provider, calendar: calendar).write(input)
             // The meeting may have been kept from the AI, or the write cancelled, while the AI was answering.
             guard !Task.isCancelled, try store.session(id: id)?.aiExcluded == false else { return }
             try store.saveNotes(
                 SessionNotes(
                     sessionID: id, content: content, model: ai.source.model, endpointHost: ai.source.host, isLocal: ai.source.isLocal,
                     createdAt: now()))
+            if let title = content.title { try store.saveAITitle(title, for: id) }
             activity[id] = nil
         } catch is CancellationError {
             return

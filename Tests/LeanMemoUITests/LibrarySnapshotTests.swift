@@ -62,6 +62,24 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("notes-failed", Fixtures.state(tab: .notes, notes: .failed(.unauthorized)), idle(), ["en", "fi", "es"]),
             ("notes-excluded", Fixtures.state(tab: .notes, notes: .excluded), idle(), ["en", "fi", "es"]),
             ("notes-no-transcript", Fixtures.state(selected: Fixtures.sessions[1], tab: .notes, notes: .noTranscript), none, ["en"]),
+            ("notes-plain", Fixtures.state(tab: .notes, notes: .ready(Fixtures.plainNotes, .available)), idle(), ["en"]),
+            ("screenshots", Fixtures.state(tab: .screenshots, screenshots: Fixtures.screenshotsState()), idle(), ["en", "fi", "es"]),
+            ("screenshots-states", Fixtures.state(
+                tab: .screenshots,
+                screenshots: Fixtures.screenshotsState(
+                    Array(Fixtures.describedScreenshots.prefix(1)) + Fixtures.undescribedScreenshots, activity: [104: .describing, 105: .failed(.rateLimited)])),
+                idle(), ["en", "fi", "es"]),
+            ("screenshots-not-connected", Fixtures.state(
+                tab: .screenshots, screenshots: Fixtures.screenshotsState(Fixtures.undescribedScreenshots, canDescribe: false)), idle(), ["en", "fi", "es"]),
+            ("screenshots-none", Fixtures.state(tab: .screenshots, screenshots: Fixtures.screenshotsState([])), idle(), ["en", "fi", "es"]),
+            ("screenshots-search", Fixtures.searchState(
+                filter: "pricing", tab: .screenshots, screenshots: Fixtures.screenshotsState(terms: ["pricing"]),
+                screenshotMatches: [7: ScreenshotMatch(count: 2, firstScreenshotID: 101, firstOffsetMs: 3_000, text: "Pricing page: waiting for a final number")]),
+                idle(), ["en", "fi", "es"]),
+            ("search-screenshot-snippet", Fixtures.searchState(
+                filter: "budget",
+                screenshotMatches: [8: ScreenshotMatch(count: 1, firstScreenshotID: 1, firstOffsetMs: 12_000, text: "Budget overview by quarter")]),
+                idle(), ["en", "fi", "es"]),
             ("ask-not-connected", Fixtures.askState(connected: false), none, ["en", "fi", "es"]),
             ("ask-empty", Fixtures.askState(), none, ["en", "fi", "es"]),
             ("ask-asking", Fixtures.askState(phase: .asking, question: "What did we decide about pricing?"), none, ["en", "fi"]),
@@ -73,6 +91,7 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
     }
 
     @Test func renderLibrary() throws {
+        Fixtures.installDemoPictures()
         for (name, state, given, languages) in cases() {
             let playback = given.sessionID == state.selectedID ? given : PlaybackState(sessionID: state.selectedID, duration: state.detail?.session.duration ?? 0)
             for language in languages {

@@ -15,8 +15,9 @@ extension SessionStore {
     }
 
     /// Saves the calendar event the recording was matched to, with the people invited, replacing an earlier one.
-    /// The title of the session becomes the event's title only while it is still `automaticTitle`, so a title that was typed is kept.
-    public func saveEvent(_ event: SessionEvent, for sessionID: Int64, automaticTitle: String) throws {
+    /// The title of the session becomes the event's title only while the session still has its automatic title, so a title that was
+    /// typed is kept.
+    public func saveEvent(_ event: SessionEvent, for sessionID: Int64) throws {
         try database.writer.write { db in
             try db.execute(
                 sql: "UPDATE session SET eventTitle = ?, eventLocation = ? WHERE id = ?",
@@ -28,10 +29,22 @@ extension SessionStore {
                 try attendee.insert(db)
             }
             if let title = event.title {
-                try db.execute(
-                    sql: "UPDATE session SET title = ? WHERE id = ? AND title = ?", arguments: [title, sessionID, automaticTitle])
+                try Self.replaceAutomaticTitle(db, with: title, for: sessionID)
             }
         }
+    }
+
+    /// Gives the session the title the AI wrote for it, unless the session has a title that someone or the calendar set. The AI's
+    /// title is taken once: the session no longer has an automatic title afterwards.
+    public func saveAITitle(_ title: String, for sessionID: Int64) throws {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        try database.writer.write { db in try Self.replaceAutomaticTitle(db, with: title, for: sessionID) }
+    }
+
+    private static func replaceAutomaticTitle(_ db: Database, with title: String, for sessionID: Int64) throws {
+        try db.execute(
+            sql: "UPDATE session SET title = ?, titleIsAutomatic = 0 WHERE id = ? AND titleIsAutomatic", arguments: [title, sessionID])
     }
 
     /// The people invited to the event, in the order the calendar listed them.

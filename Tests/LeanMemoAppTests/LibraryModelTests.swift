@@ -24,6 +24,12 @@ final class FakeCommands: LibraryCommands {
         onDelete(sessionID)
     }
     func showInFinder(sessionID: Int64) { shown.append(sessionID) }
+    private(set) var shownScreenshots: [Int64] = []
+    private(set) var openedScreenshots: [Int64] = []
+    private(set) var described: [Int64] = []
+    func showInFinder(screenshotID: Int64) { shownScreenshots.append(screenshotID) }
+    func open(screenshotID: Int64) { openedScreenshots.append(screenshotID) }
+    func describe(screenshotID: Int64) { described.append(screenshotID) }
     func exportMarkdown(sessionID: Int64) { exported.append(sessionID) }
     func transcribeAgain(sessionID: Int64) { transcribed.append(sessionID) }
     private(set) var notesWritten: [Int64] = []
@@ -868,6 +874,213 @@ final class FakeCommands: LibraryCommands {
             #expect(fixture.commands.excluded.map(\.0) == [id])
             #expect(fixture.commands.excluded.map(\.1) == [true])
             #expect(fixture.commands.settingsShown == [.ai])
+            model.close()
+        }
+    }
+
+    // MARK: Screenshots
+
+    /// Adds a screenshot to a session, with its text read and, when `described` is given, a description.
+    @discardableResult
+    private func addScreenshot(
+        _ fixture: Fixture, to sessionID: Int64, seconds: Int, text: String?, described: String? = nil
+    ) throws -> Int64 {
+        let inserted = try fixture.store.insertScreenshot(
+            Screenshot(
+                sessionID: sessionID, takenAt: Date(timeIntervalSince1970: 1_796_738_400 + TimeInterval(seconds)), offsetMs: seconds * 1_000,
+                relativePath: "shot-\(seconds)-\(UUID().uuidString).heic", width: 100, height: 50, displayName: "D", text: text,
+                textStatus: text == nil ? .pending : .done))
+        let id = try #require(inserted.id)
+        if let described {
+            try fixture.store.saveDescription(
+                ScreenshotDescription(kind: .slide, app: nil, title: "Slide", description: described, people: [], companies: [], keywords: []),
+                source: AISource(model: "m", host: "h", isLocal: false), at: .now, for: id)
+        }
+        return id
+    }
+
+    @Test func theScreenshotsTabListsTheScreenshotsOfTheSelectedMeetingInOrder() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            let other = try fixture.session("Other", at: 10_000)
+            let late = try addScreenshot(fixture, to: id, seconds: 90, text: "Late")
+            let early = try addScreenshot(fixture, to: id, seconds: 5, text: nil)
+            try addScreenshot(fixture, to: other, seconds: 1, text: "Other")
+            let model = fixture.model()
+            model.open(selecting: id)
+            let cards = try #require(model.detail?.screenshots.cards)
+            #expect(cards.map(\.id) == [early, late])
+            #expect(cards.map(\.url) == cards.map { fixture.store.storage.url(forRelativePath: $0.screenshot.relativePath) })
+            #expect(cards.allSatisfy { $0.activity == nil && !$0.isMatch })
+            model.actions.setTab(.screenshots)
+            #expect(model.state.detailTab == .screenshots)
+            model.actions.select(other)
+            #expect(model.detail?.screenshots.cards.count == 1)
+            model.close()
+        }
+    }
+
+    @Test func aScreenshotThatIsStoredWhileTheMeetingIsOpenAppears() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0, finished: false)
+            let model = fixture.model()
+            model.open(selecting: id)
+            #expect(model.detail?.screenshots.cards.isEmpty == true)
+            let shot = try addScreenshot(fixture, to: id, seconds: 5, text: nil)
+            #expect(await eventually { model.detail?.screenshots.cards.map(\.id) == [shot] })
+            try fixture.store.saveDescription(
+                ScreenshotDescription(kind: .chat, app: nil, title: nil, description: "A chat.", people: [], companies: [], keywords: []),
+                source: AISource(model: "m", host: "h", isLocal: false), at: .now, for: shot)
+            #expect(await eventually { model.detail?.screenshots.cards.first?.screenshot.description?.description == "A chat." })
+            model.close()
+        }
+    }
+
+    @Test func descriptionsCanBeAskedForWhileAnAIIsConnectedAndTheMeetingIsNotKeptFromIt() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try addScreenshot(fixture, to: id, seconds: 5, text: "x")
+            let model = fixture.model()
+            model.open(selecting: id)
+            #expect(model.detail?.screenshots.canDescribe == false)
+            model.isAIConnected = true
+            #expect(model.detail?.screenshots.canDescribe == true)
+            try fixture.store.setAIExcluded(true, for: id)
+            #expect(await eventually { model.detail?.screenshots.canDescribe == false })
+            model.close()
+        }
+    }
+
+    @Test func whatIsGoingOnWithADescriptionReachesItsCard() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            let shot = try addScreenshot(fixture, to: id, seconds: 5, text: "x")
+            let other = try addScreenshot(fixture, to: id, seconds: 9, text: "y")
+            let model = fixture.model()
+            model.open(selecting: id)
+            model.descriptionActivity = [shot: .describing, other: .failed(.rateLimited)]
+            #expect(model.detail?.screenshots.cards.map(\.activity) == [.describing, .failed(.rateLimited)])
+            model.descriptionActivity = [:]
+            #expect(model.detail?.screenshots.cards.allSatisfy { $0.activity == nil } == true)
+            model.close()
+        }
+    }
+
+    @Test func aSearchFindsMeetingsByTheirScreenshotsAndMarksTheMatchingOnes() async throws {
+        try await withFixture { fixture in
+            let first = try fixture.session("Alpha", at: 0)
+            let second = try fixture.session("Beta", at: 10_000)
+            let third = try fixture.session("Gamma", at: 20_000)
+            try fixture.transcribe(second, "Nothing about it")
+            let shot = try addScreenshot(fixture, to: first, seconds: 30, text: nil, described: "A chart of quarterly revenue.")
+            try addScreenshot(fixture, to: first, seconds: 60, text: "Something else")
+            try fixture.transcribe(third, "The revenue grew")
+            let model = fixture.model()
+            model.open(selecting: first)
+            model.setFilter("revenue")
+            #expect(await eventually { Set(model.sections.flatMap(\.rows).map(\.id)) == [first, third] })
+            #expect(model.screenshotMatches[first]?.firstScreenshotID == shot)
+            #expect(model.screenshotMatches[first]?.count == 1)
+            #expect(model.matches[first] == nil && model.matches[third] != nil && model.screenshotMatches[third] == nil)
+            let cards = try #require(model.detail?.screenshots.cards)
+            #expect(cards.map(\.isMatch) == [true, false])
+            #expect(model.detail?.screenshots.matchCount == 1)
+            #expect(model.state.screenshotMatches == model.screenshotMatches)
+            model.setFilter("")
+            #expect(await eventually { model.screenshotMatches.isEmpty })
+            #expect(model.detail?.screenshots.matchCount == 0)
+            model.close()
+        }
+    }
+
+    @Test func aCitationOfAScreenshotOpensItsMeetingAtTheScreenshotsTab() async throws {
+        try await withFixture { fixture in
+            let first = try fixture.session("First", at: 0)
+            let second = try fixture.session("Second", at: 10_000)
+            let shot = try addScreenshot(fixture, to: first, seconds: 5, text: "x")
+            let model = fixture.model()
+            model.open(selecting: second)
+            model.actions.setAskShown(true)
+            model.setFilter("zzz")
+            model.actions.openCitation(AskCitation(sessionID: first, title: "First", date: .now, startMs: 5_000, screenshotID: shot))
+            #expect(model.filter.isEmpty)
+            #expect(model.selectedID == first)
+            #expect(!model.state.isAskShown)
+            #expect(model.state.detailTab == .screenshots)
+            #expect(model.state.screenshotReveal?.screenshotID == shot)
+            #expect(model.state.reveal == nil)
+            #expect(model.detail?.screenshots.cards.map(\.id) == [shot])
+            model.close()
+        }
+    }
+
+    @Test func askingForTheSameScreenshotAgainIsANewRequest() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            let shot = try addScreenshot(fixture, to: id, seconds: 5, text: "x")
+            let model = fixture.model()
+            model.open(selecting: id)
+            let citation = AskCitation(sessionID: id, title: "Call", date: .now, startMs: 5_000, screenshotID: shot)
+            model.actions.openCitation(citation)
+            let first = try #require(model.state.screenshotReveal)
+            model.actions.openCitation(citation)
+            let second = try #require(model.state.screenshotReveal)
+            #expect(second.screenshotID == first.screenshotID && second.number != first.number)
+            model.close()
+        }
+    }
+
+    @Test func theScreenshotRequestEndsWhenThePersonMovesElsewhere() async throws {
+        try await withFixture { fixture in
+            let first = try fixture.session("First", at: 0)
+            let second = try fixture.session("Second", at: 10_000)
+            let shot = try addScreenshot(fixture, to: first, seconds: 5, text: "x")
+            let model = fixture.model()
+            model.open(selecting: first)
+            let citation = AskCitation(sessionID: first, title: "First", date: .now, startMs: 5_000, screenshotID: shot)
+            model.actions.openCitation(citation)
+            model.actions.setTab(.notes)
+            #expect(model.state.screenshotReveal == nil)
+            model.actions.openCitation(citation)
+            model.actions.select(second)
+            #expect(model.state.screenshotReveal == nil)
+            model.actions.openCitation(citation)
+            model.actions.setAskShown(true)
+            #expect(model.state.screenshotReveal == nil)
+            model.actions.setAskShown(false)
+            model.actions.openCitation(citation)
+            model.close()
+            #expect(model.state.screenshotReveal == nil)
+        }
+    }
+
+    @Test func aCitationOfAParagraphDoesNotRevealAScreenshot() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            try fixture.transcribe(id, "Opening words", "Pricing is settled")
+            let model = fixture.model()
+            model.open(selecting: id)
+            model.actions.openCitation(AskCitation(sessionID: id, title: "Call", date: .now, startMs: 10_000))
+            #expect(model.state.detailTab == .transcript)
+            #expect(model.state.screenshotReveal == nil)
+            #expect(model.state.reveal?.startMs == 10_000)
+            model.close()
+        }
+    }
+
+    @Test func theScreenshotActionsReachTheCommands() async throws {
+        try await withFixture { fixture in
+            let id = try fixture.session("Call", at: 0)
+            let model = fixture.model()
+            model.open(selecting: id)
+            model.actions.openScreenshot(11)
+            model.actions.showScreenshotInFinder(12)
+            model.actions.describeScreenshot(13)
+            model.actions.showRecordingSettings()
+            #expect(fixture.commands.openedScreenshots == [11])
+            #expect(fixture.commands.shownScreenshots == [12])
+            #expect(fixture.commands.described == [13])
+            #expect(fixture.commands.settingsShown == [.recording])
             model.close()
         }
     }

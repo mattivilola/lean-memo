@@ -7,7 +7,10 @@ import Testing
 
 @Suite struct MarkdownExportTests {
     private let english = Locale(identifier: "en_GB")
-    private let labels = MarkdownExport.Labels(me: "Me", others: "Others")
+    private let labels = MarkdownExport.Labels(
+        me: "Me", others: "Others", transcript: "Transcript", summary: "Summary", whoAndWhere: "Who and where", participants: "Participants",
+        place: "Place", companies: "Companies", topics: "Topics", decisions: "Decisions", actionItems: "Action items",
+        openQuestions: "Open questions", ownerFormat: "Owner: %@", dueFormat: "Due: %@")
 
     private func session(title: String = "Weekly planning", appName: String? = "Zoom", endedAfter: TimeInterval? = 2_700) -> Session {
         Session(
@@ -75,6 +78,96 @@ import Testing
             Fine, thanks.
 
             """)
+    }
+
+    private let fullNotes = NotesContent(
+        summary: "Pricing is settled.",
+        participants: [.init(name: "Anna Virtanen", detail: "Northwind"), .init(name: "Me", detail: nil)],
+        topics: [.init(title: "Pricing", summary: "The annual plan is chosen.", startMs: 27_000)],
+        decisions: [.init(text: "Launch with the annual plan.", startMs: 27_000)],
+        actionItems: [
+            .init(text: "Send the figures.", owner: "Anna", due: "today", startMs: 27_000), .init(text: "Book interviews.", owner: nil, due: nil, startMs: nil),
+        ],
+        openQuestions: [.init(text: "Who presents?", startMs: 122_000)], companies: ["Northwind", "Zoom"], placeMentioned: "Madrid office")
+
+    @Test func theNotesComeAboveTheTranscript() {
+        let text = MarkdownExport.document(
+            session: session(), segments: [segment(1, .microphone, 42_000, 45_000, "Hello.")], notes: fullNotes, labels: labels, locale: english,
+            timeZone: .gmt)
+        #expect(text == """
+            # Weekly planning
+
+            Tuesday, 8 December 2026 · 14:00–14:45 · 45 min · Zoom
+
+            ## Summary
+
+            Pricing is settled.
+
+            ## Who and where
+
+            **Participants**
+
+            - Anna Virtanen (Northwind)
+            - Me
+
+            **Place:** Madrid office
+
+            **Companies:** Northwind, Zoom
+
+            ## Topics
+
+            - **Pricing** (0:27): The annual plan is chosen.
+
+            ## Decisions
+
+            - Launch with the annual plan. (0:27)
+
+            ## Action items
+
+            - Send the figures. — Owner: Anna · Due: today (0:27)
+            - Book interviews.
+
+            ## Open questions
+
+            - Who presents? (2:02)
+
+            ## Transcript
+
+            **Me** 0:42
+
+            Hello.
+
+            """)
+    }
+
+    @Test func theSavedPlaceOfTheMeetingComesBeforeTheOneTheAIHeard() {
+        var located = session()
+        located.placeName = "Valencia, Spain"
+        let text = MarkdownExport.document(session: located, segments: [], notes: fullNotes, labels: labels, locale: english, timeZone: .gmt)
+        #expect(text.contains("**Place:** Valencia, Spain"))
+        #expect(!text.contains("Madrid office"))
+    }
+
+    @Test func partsTheNotesDoNotHaveAreLeftOut() {
+        let plain = NotesContent(summary: "Short.", decisions: [], actionItems: [], openQuestions: [])
+        let text = MarkdownExport.document(session: session(), segments: [], notes: plain, labels: labels, locale: english, timeZone: .gmt)
+        #expect(text == """
+            # Weekly planning
+
+            Tuesday, 8 December 2026 · 14:00–14:45 · 45 min · Zoom
+
+            ## Summary
+
+            Short.
+
+            ## Transcript
+
+            """)
+    }
+
+    @Test func withoutNotesTheDocumentHasNoTranscriptHeading() {
+        let text = MarkdownExport.document(session: session(), segments: [], notes: nil, labels: labels, locale: english, timeZone: .gmt)
+        #expect(!text.contains("## "))
     }
 
     @Test func documentWithoutAppOrEndTimeOmitsThem() {

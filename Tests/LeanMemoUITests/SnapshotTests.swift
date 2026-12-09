@@ -183,13 +183,13 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             copyConsentLine: {}, setScreenshotAtStart: { _ in }, setScreenshotInterval: { _ in }, setScreenshotOnChange: { _ in },
             setSaveLocation: { _ in }, openLocationSettings: {})
         func recording(
-            cloud: Bool, moving: Bool = false, screenshots: Bool = false, location: PermissionSwitchState? = nil
+            cloud: Bool, moving: Bool = false, screenshots: Bool = false, location: PermissionSwitchState? = nil, aiHost: String? = nil
         ) -> RecordingPaneState {
             RecordingPaneState(
                 folderPath: "/Users/anna/Library/Application Support/Lean Memo", isCloudSynced: cloud, canChangeFolder: !moving, isMoving: moving,
                 consentLanguage: .english, customConsentLine: "", effectiveConsentLine: ConsentLine.text(for: .english),
                 screenshotAtStart: screenshots, screenshotInterval: screenshots ? .minutes5 : .off, screenshotOnChange: screenshots,
-                saveLocation: location ?? PermissionSwitchState(isOn: false, permission: .notAsked))
+                saveLocation: location ?? PermissionSwitchState(isOn: false, permission: .notAsked), aiScreenshotHost: aiHost)
         }
         let meetingsActions = MeetingsPaneActions(
             setAutoRecord: { _ in }, setAppEnabled: { _, _ in }, setUseCalendar: { _ in }, openCalendarSettings: {})
@@ -234,6 +234,9 @@ private let snapshotDirectory = ProcessInfo.processInfo.environment["LEANMEMO_UI
             ("recording-cloud", ["en"], AnyView(RecordingPane(state: recording(cloud: true, moving: true), actions: recordingActions))),
             ("recording-automatic", ["en", "fi", "es"], AnyView(RecordingPane(
                 state: recording(cloud: false, screenshots: true, location: PermissionSwitchState(isOn: true, permission: .allowed)),
+                actions: recordingActions))),
+            ("recording-ai", ["en", "fi", "es"], AnyView(RecordingPane(
+                state: recording(cloud: false, screenshots: true, location: PermissionSwitchState(isOn: true, permission: .allowed), aiHost: "api.openai.com"),
                 actions: recordingActions))),
             ("recording-location-refused", ["en", "fi", "es"], AnyView(RecordingPane(
                 state: recording(cloud: false, location: PermissionSwitchState(isOn: true, permission: .denied)), actions: recordingActions))),

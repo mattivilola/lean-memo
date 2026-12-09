@@ -16,6 +16,9 @@ public struct Session: Codable, FetchableRecord, MutablePersistableRecord, Senda
     public var appID: String?
     public var appName: String?
     public var title: String
+    /// True while the title is the one Lean Memo gave the recording, so that the calendar's title or the AI's may replace it.
+    /// It ends when the person renames the recording and when either of those titles is taken.
+    public var titleIsAutomatic: Bool = true
     public var startedAt: Date
     public var endedAt: Date?
     public var status: Status
@@ -151,8 +154,34 @@ public struct Screenshot: Codable, FetchableRecord, MutablePersistableRecord, Se
     public var text: String?
     public var textStatus: TextStatus
     public var origin: Origin = .manual
+    /// What the AI wrote about the picture; nil until it was described.
+    public var description: ScreenshotDescription?
+    /// `description` as one plain text, for search.
+    public var descriptionText: String?
+    public var descriptionModel: String?
+    public var descriptionHost: String?
+    public var descriptionIsLocal: Bool?
+    public var describedAt: Date?
+
+    /// Which model, on which server, wrote the description; nil while there is none.
+    public var descriptionSource: AISource? {
+        guard let descriptionModel, let descriptionHost, let descriptionIsLocal else { return nil }
+        return AISource(model: descriptionModel, host: descriptionHost, isLocal: descriptionIsLocal)
+    }
 
     public mutating func didInsert(_ inserted: InsertionSuccess) {
         id = inserted.rowID
+    }
+}
+
+extension Screenshot {
+    /// How many characters of the recognised text go to the AI.
+    public static let maxPromptTextLength = 2_000
+
+    /// What the AI is told about the picture: the description of it, or without one the recognised text, cut short. Empty when
+    /// the picture has neither.
+    public var textForAI: String {
+        if let described = description?.description.trimmingCharacters(in: .whitespacesAndNewlines), !described.isEmpty { return described }
+        return String((text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxPromptTextLength))
     }
 }

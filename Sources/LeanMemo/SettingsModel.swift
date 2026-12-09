@@ -158,7 +158,16 @@ final class SettingsModel {
             canChangeFolder: !coordinator.phase.isCapturing && !folderChange.isBusy, isMoving: folderChange.isMoving,
             consentLanguage: settings.consentLineLanguage, customConsentLine: settings.customConsentLine ?? "", effectiveConsentLine: settings.effectiveConsentLine,
             screenshotAtStart: settings.screenshotAtStart, screenshotInterval: settings.screenshotInterval,
-            screenshotOnChange: settings.screenshotOnChange, saveLocation: locationState)
+            screenshotOnChange: settings.screenshotOnChange, saveLocation: locationState, aiScreenshotHost: aiScreenshotHost)
+    }
+
+    /// Where each screenshot is sent, while an AI that is not on this Mac is connected: the server's host, or the subscription.
+    /// The server is read from the endpoint rather than from `connectedAI`, which would read the key from the Keychain every
+    /// time the pane is drawn.
+    private var aiScreenshotHost: String? {
+        if let subscription = ai.subscription { return subscription.sourceHost }
+        guard let endpoint = ai.endpoint, !endpoint.isLocal else { return nil }
+        return endpoint.host
     }
 
     var recordingActions: RecordingPaneActions {

@@ -46,6 +46,7 @@ struct SessionDetail: View {
         Picker(selection: Binding(get: { state.detailTab }, set: { actions.setTab($0) })) {
             Text(t("detail.tab.transcript")).tag(DetailTab.transcript)
             Text(t("detail.tab.notes")).tag(DetailTab.notes)
+            Text(screenshotsTabTitle).tag(DetailTab.screenshots)
         } label: {
             EmptyView()
         }
@@ -57,11 +58,18 @@ struct SessionDetail: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// "Screenshots", or "Screenshots (2)" with how many of them the search finds, when it finds any.
+    private var screenshotsTabTitle: String {
+        let matches = state.query.indexedTerms.isEmpty ? 0 : detail.screenshots.matchCount
+        return matches > 0 ? t("detail.tab.screenshots.matches", matches) : t("detail.tab.screenshots")
+    }
+
     @ViewBuilder private var content: some View {
         Divider()
         switch state.detailTab {
         case .transcript: transcript
         case .notes: NotesView(session: detail.session, state: detail.notes, actions: actions)
+        case .screenshots: ScreenshotsView(state: detail.screenshots, reveal: state.screenshotReveal, actions: actions)
         }
     }
 

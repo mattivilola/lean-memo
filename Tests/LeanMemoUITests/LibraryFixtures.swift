@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ILO Applications S.L.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import CoreGraphics
 import Foundation
 @testable import LeanMemoCore
 @testable import LeanMemoUI
@@ -141,34 +142,134 @@ enum LibraryFixtures {
 
     /// The Library with `filter` typed into the search field and the transcript of `selected` taken from `searchTranscripts`.
     /// `currentMatch` is the position of the match the person has stepped to.
-    static func searchState(filter: String, selected: SessionSummary? = planning, currentMatch: Int = 0) -> LibraryState {
+    static func searchState(
+        filter: String, selected: SessionSummary? = planning, currentMatch: Int = 0, tab: DetailTab = .transcript,
+        screenshots: ScreenshotsState = ScreenshotsState(), screenshotMatches: [Int64: ScreenshotMatch] = [:]
+    ) -> LibraryState {
         let query = SearchQuery(filter)
         return state(
             selected: selected, filter: filter, matches: matches(for: query), segments: selected.flatMap { searchTranscripts[$0.id] } ?? [],
-            currentMatch: currentMatch)
+            currentMatch: currentMatch, tab: tab, screenshots: screenshots, screenshotMatches: screenshotMatches)
     }
 
     /// The notes of `planning`, as the AI wrote them.
     static let notes = SessionNotes(
         sessionID: 7,
         content: NotesContent(
+            title: "Weekly planning: launch checklist",
             summary: "The team went through the launch checklist. Pricing is settled on the annual plan at the lower tier, support hours are fixed, and the onboarding video is the one open risk.",
+            participants: [
+                .init(name: "Anna Virtanen", detail: "Product, Northwind"),
+                .init(name: "Jorge Ruiz", detail: "Marketing"),
+                .init(name: "Me", detail: nil),
+            ],
+            topics: [
+                .init(title: "Pricing", summary: "The annual plan at the lower tier is chosen, and the figures go out the same day.", startMs: 27_000),
+                .init(title: "Support hours", summary: "Nine to six on weekdays from 1 January, email only on weekends.", startMs: 43_000),
+                .init(title: "Onboarding video", summary: "The first cut is ready on Thursday, and two screen recordings are still needed.", startMs: 66_000),
+            ],
             decisions: [
                 .init(text: "Launch with the annual plan at the lower tier.", startMs: 27_000),
                 .init(text: "Support covers nine to six on weekdays from 1 January, with email only on weekends.", startMs: 43_000),
                 .init(text: "Product presents first at the all-hands, then the launch plan.", startMs: 93_000),
             ],
             actionItems: [
-                .init(text: "Send the pricing figures.", owner: "Anna", startMs: 27_000),
-                .init(text: "Finish the first cut of the onboarding video by Thursday.", owner: "Me", startMs: 66_000),
-                .init(text: "Send two screen recordings to finish the video.", owner: nil, startMs: 83_000),
+                .init(text: "Send the pricing figures.", owner: "Anna", due: "today", startMs: 27_000),
+                .init(text: "Finish the first cut of the onboarding video.", owner: "Me", due: "Thursday", startMs: 66_000),
+                .init(text: "Send two screen recordings to finish the video.", owner: nil, due: nil, startMs: 83_000),
             ],
-            openQuestions: [.init(text: "Is the Zoom slot from the partner team confirmed for the last customer interview?", startMs: 122_000)]),
+            openQuestions: [.init(text: "Is the Zoom slot from the partner team confirmed for the last customer interview?", startMs: 122_000)],
+            companies: ["Northwind", "Zoom"], placeMentioned: "Madrid office"),
+        model: "gpt-6-luna", endpointHost: "api.openai.com", isLocal: false, createdAt: now)
+
+    /// The notes of `planning` as they were written before the full template: a summary, decisions, action items and open questions.
+    static let plainNotes = SessionNotes(
+        sessionID: 7,
+        content: NotesContent(
+            summary: notes.content.summary, decisions: notes.content.decisions,
+            actionItems: [.init(text: "Send the pricing figures.", owner: "Anna", startMs: 27_000)],
+            openQuestions: notes.content.openQuestions),
         model: "gpt-6-luna", endpointHost: "api.openai.com", isLocal: false, createdAt: now)
 
     /// The notes of `planning`, written by a model on this Mac.
     static let localNotes = SessionNotes(
         sessionID: 7, content: notes.content, model: "llama-4-8b", endpointHost: "localhost", isLocal: true, createdAt: now)
+
+    private static func shot(
+        _ id: Int64, _ seconds: Int, _ origin: Screenshot.Origin, text: String?, description: ScreenshotDescription? = nil,
+        source: AISource? = nil, size: CGSize = CGSize(width: 1_280, height: 800)
+    ) -> Screenshot {
+        var screenshot = Screenshot(
+            id: id, sessionID: 7, takenAt: day(0, 10, 0).addingTimeInterval(TimeInterval(seconds)), offsetMs: seconds * 1_000,
+            relativePath: "demo/shot-\(id).heic", width: Int(size.width), height: Int(size.height), displayName: "Built-in Display", text: text,
+            textStatus: text == nil ? .pending : .done, origin: origin)
+        if let description {
+            screenshot.description = description
+            screenshot.descriptionText = description.searchText
+            screenshot.descriptionModel = source?.model
+            screenshot.descriptionHost = source?.host
+            screenshot.descriptionIsLocal = source?.isLocal
+            screenshot.describedAt = now
+        }
+        return screenshot
+    }
+
+    private static let describer = AISource(model: "gpt-6-luna", host: "api.openai.com", isLocal: false)
+
+    /// The screenshots of `planning` that the AI described.
+    static let describedScreenshots: [Screenshot] = [
+        shot(
+            101, 3, .start, text: "Launch checklist\nPress kit: ready for review\nPricing page: waiting for a final number\nOnboarding video: in progress",
+            description: ScreenshotDescription(
+                kind: .slide, app: "Keynote", title: "Launch checklist",
+                description: "A slide listing four launch items with their status: the press kit is ready for review, the pricing page waits for a final number and the onboarding video is in progress.",
+                people: [], companies: ["Northwind"], keywords: ["launch", "checklist", "press kit"]),
+            source: describer),
+        shot(
+            102, 29, .manual, text: "Plan | Tier | Price\nAnnual | Lower | 490 €\nAnnual | Higher | 790 €\nMonthly | Lower | 59 €",
+            description: ScreenshotDescription(
+                kind: .spreadsheet, app: "Numbers", title: "Pricing plans",
+                description: "A spreadsheet comparing three pricing plans. The annual plan at the lower tier costs 490 euros a year and is the cheapest of the three. The annual plan at the higher tier costs 790 euros and the monthly plan at the lower tier costs 59 euros a month.",
+                people: [], companies: [], keywords: ["pricing", "annual plan", "tier"]),
+            source: describer),
+        shot(
+            103, 480, .timed, text: "Anna Virtanen\nJorge Ruiz\nMia Lindqvist\nNorthwind weekly planning",
+            description: ScreenshotDescription(
+                kind: .videoCall, app: "Microsoft Teams", title: "Weekly planning",
+                description: "A video call with three participants in a grid. The meeting is called Northwind weekly planning.",
+                people: ["Anna Virtanen", "Jorge Ruiz", "Mia Lindqvist"], companies: ["Northwind"], keywords: ["call"]),
+            source: describer),
+    ]
+
+    /// A screenshot that has its text but no description, and one that is not read yet.
+    static let undescribedScreenshots: [Screenshot] = [
+        shot(104, 900, .change, text: "Customer interviews\nBooked: 5\nNeeded by Friday: 3 more"),
+        shot(105, 1_320, .manual, text: nil, size: CGSize(width: 900, height: 900)),
+    ]
+
+    private static func url(_ screenshot: Screenshot) -> URL { URL(filePath: "/demo/\(screenshot.relativePath)") }
+
+    /// What the Screenshots tab shows for `planning`.
+    static func screenshotsState(
+        _ screenshots: [Screenshot] = describedScreenshots, activity: [Int64: DescriptionActivity] = [:], canDescribe: Bool = true,
+        terms: [String] = []
+    ) -> ScreenshotsState {
+        let matching = ScreenshotsState.matchingIDs(in: screenshots, terms: terms)
+        return ScreenshotsState(
+            cards: screenshots.map {
+                ScreenshotCard(screenshot: $0, url: url($0), activity: $0.id.flatMap { activity[$0] }, isMatch: $0.id.map(matching.contains) ?? false)
+            }, canDescribe: canDescribe)
+    }
+
+    /// Puts demo pictures in the cache the Screenshots tab reads, so the tab shows them without any file.
+    @MainActor static func installDemoPictures() {
+        let accents: [(red: CGFloat, green: CGFloat, blue: CGFloat)] = [(0.39, 0.20, 0.68), (0.13, 0.50, 0.36), (0.80, 0.36, 0.20), (0.15, 0.40, 0.75), (0.55, 0.25, 0.45)]
+        for (index, screenshot) in (describedScreenshots + undescribedScreenshots).enumerated() {
+            guard screenshot.id != 105, let image = testPicture(accent: accents[index % accents.count], width: screenshot.width, height: screenshot.height)
+            else { continue }
+            ThumbnailCache.store(image, for: url(screenshot))
+        }
+    }
 
     /// The answer to a question about all meetings.
     static let answer: AskState.Phase = .answered(
@@ -182,6 +283,9 @@ enum LibraryFixtures {
                     AskCitation(sessionID: 2, title: "Budget kickoff", date: day(380, 9, 30), startMs: 12_000),
                     AskCitation(sessionID: 7, title: "Weekly planning", date: day(0, 10, 0), startMs: 70_000),
                 ]),
+            AskStatement(
+                text: "The pricing table shown on screen lists the annual plan at the lower tier as the cheapest option.",
+                citations: [AskCitation(sessionID: 7, title: "Weekly planning", date: day(0, 10, 0), startMs: 27_000, screenshotID: 102)]),
         ], AISource(model: "gpt-6-luna", host: "api.openai.com", isLocal: false))
 
     /// The Library with the Ask view in the detail column.
@@ -195,7 +299,8 @@ enum LibraryFixtures {
     static func state(
         selected: SessionSummary? = planning, filter: String = "", transcript: TranscriptState? = nil, player: PlayerAvailability = .ready,
         rows: [SessionSummary] = sessions, matches: [Int64: TranscriptMatch] = [:], segments: [Segment] = segments, currentMatch: Int = 0,
-        tab: DetailTab = .transcript, notes: NotesState = .none, attendees: [String] = []
+        tab: DetailTab = .transcript, notes: NotesState = .none, attendees: [String] = [], screenshots: ScreenshotsState = ScreenshotsState(),
+        screenshotMatches: [Int64: ScreenshotMatch] = [:]
     ) -> LibraryState {
         let query = SearchQuery(filter)
         let detail = selected.map { session in
@@ -207,16 +312,18 @@ enum LibraryFixtures {
                     currentIndex: currentMatch)
             }
             return LibraryDetail(
-                session: session, transcript: transcript, player: player, search: search, notes: notes, attendees: attendees)
+                session: session, transcript: transcript, player: player, search: search, notes: notes, attendees: attendees,
+                screenshots: screenshots)
         }
         return LibraryState(
-            sections: LibrarySection.make(rows: rows, query: query, matches: matches, calendar: calendar), hasSessions: !rows.isEmpty,
-            filter: filter, query: query, matches: matches, selectedID: selected?.id, detail: detail, detailTab: tab, now: now, calendar: calendar)
+            sections: LibrarySection.make(rows: rows, query: query, matches: matches, screenshotMatches: screenshotMatches, calendar: calendar),
+            hasSessions: !rows.isEmpty, filter: filter, query: query, matches: matches, screenshotMatches: screenshotMatches, selectedID: selected?.id, detail: detail, detailTab: tab, now: now, calendar: calendar)
     }
 
     static var noActions: LibraryActions { LibraryActions(
         select: { _ in }, setFilter: { _ in }, rename: { _, _ in }, showInFinder: { _ in }, exportMarkdown: { _ in }, transcribeAgain: { _ in },
         delete: { _ in }, togglePlayback: {}, seek: { _ in }, skip: { _ in }, playFrom: { _ in }, setSpeed: { _ in }, setBalance: { _ in },
         nextMatch: {}, previousMatch: {}, setTab: { _ in }, writeNotes: { _ in }, setAIExcluded: { _, _ in }, showAISettings: {},
-        setAskShown: { _ in }, ask: { _, _ in }, cancelAsk: {}, openCitation: { _ in }, revealInTranscript: { _ in }) }
+        setAskShown: { _ in }, ask: { _, _ in }, cancelAsk: {}, openCitation: { _ in }, revealInTranscript: { _ in }, openScreenshot: { _ in },
+        showScreenshotInFinder: { _ in }, describeScreenshot: { _ in }, showRecordingSettings: {}) }
 }

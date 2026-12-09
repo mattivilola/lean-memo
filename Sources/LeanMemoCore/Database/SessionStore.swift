@@ -93,7 +93,7 @@ public final class SessionStore: Sendable {
 
     public func renameSession(id: Int64, title: String) throws {
         try database.writer.write { db in
-            try db.execute(sql: "UPDATE session SET title = ? WHERE id = ?", arguments: [title, id])
+            try db.execute(sql: "UPDATE session SET title = ?, titleIsAutomatic = 0 WHERE id = ?", arguments: [title, id])
         }
     }
 

@@ -138,3 +138,31 @@ public struct TranscriptMatch: Equatable, Sendable {
         self.firstText = firstText
     }
 }
+
+/// What a search found in the screenshots of one session.
+public struct ScreenshotMatch: Equatable, Sendable {
+    /// How many screenshots of the session contain every indexed term, in their recognised text and description together.
+    public var count: Int
+    /// The earliest of those screenshots.
+    public var firstScreenshotID: Int64
+    /// Where it was taken, in milliseconds from the start of the recording.
+    public var firstOffsetMs: Int?
+    /// The text of that screenshot the terms were found in: the recognised text or the description, whichever has them.
+    public var text: String
+
+    public init(count: Int, firstScreenshotID: Int64, firstOffsetMs: Int?, text: String) {
+        self.count = count
+        self.firstScreenshotID = firstScreenshotID
+        self.firstOffsetMs = firstOffsetMs
+        self.text = text
+    }
+
+    /// The one of the two texts that has every term, the recognised text first; when neither has them all, the one that has the
+    /// first term. Empty when the screenshot has no text.
+    static func text(recognised: String?, description: String?, terms: [String]) -> String {
+        let candidates = [recognised, description].compactMap { $0 }.filter { !$0.isEmpty }
+        if let complete = candidates.first(where: { TextMatches.contains($0, allOf: terms) }) { return complete }
+        if let term = terms.first, let partial = candidates.first(where: { TextMatches.contains($0, allOf: [term]) }) { return partial }
+        return candidates.first ?? ""
+    }
+}

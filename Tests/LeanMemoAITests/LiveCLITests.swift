@@ -65,4 +65,37 @@ struct LiveCLITests {
             images: [try picture(of: "BANANA")], schema: schema)
         #expect(try answer(data).lowercased().contains("banana"))
     }
+
+    @Test(arguments: [AIProviderKind.codex, .antigravity]) func theNotesOfAMeetingAreWritten(kind: AIProviderKind) async throws {
+        guard let provider = await provider(for: kind) else { return }
+        let input = NotesInput(
+            title: "Call", startedAt: Date(timeIntervalSince1970: 1_780_000_000), kind: .meeting, placeName: "Helsinki",
+            eventTitle: "Launch planning", attendees: [SessionAttendee(name: "Anna Virtanen", email: "anna@example.com", isOrganizer: true)],
+            paragraphs: [
+                TranscriptParagraph(
+                    id: 1, track: .system, startMs: 2_000, endMs: 9_000,
+                    text: "Hi, Anna here from Northwind. Let us settle the launch date for the new app."),
+                TranscriptParagraph(
+                    id: 2, track: .microphone, startMs: 10_000, endMs: 18_000,
+                    text: "I suggest the fifteenth of March. I will write the press release by Friday."),
+                TranscriptParagraph(
+                    id: 3, track: .system, startMs: 19_000, endMs: 27_000,
+                    text: "Agreed, the fifteenth of March it is. Who books the venue is still open."),
+            ])
+        let notes = try await NotesWriter(provider: provider).write(input)
+        #expect(!notes.summary.isEmpty)
+        #expect(!notes.topics.isEmpty)
+        #expect(notes.decisions.contains { $0.text.localizedCaseInsensitiveContains("March") })
+        #expect(notes.actionItems.contains { $0.text.localizedCaseInsensitiveContains("press release") })
+        #expect(notes.participants.contains { $0.name.localizedCaseInsensitiveContains("Anna") })
+        #expect(notes.companies.contains { $0.localizedCaseInsensitiveContains("Northwind") })
+    }
+
+    @Test(arguments: [AIProviderKind.codex, .antigravity]) func aScreenshotIsDescribed(kind: AIProviderKind) async throws {
+        guard let provider = await provider(for: kind) else { return }
+        let description = try await ScreenshotDescriber(provider: provider).describe(
+            jpeg: try picture(of: "BANANA"), meetingTitle: "Launch planning", offsetMs: 65_000, recognizedText: "BANANA")
+        #expect(!description.description.isEmpty)
+        #expect(description.searchText.localizedCaseInsensitiveContains("banana"))
+    }
 }

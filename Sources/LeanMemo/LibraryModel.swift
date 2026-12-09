@@ -13,6 +13,12 @@ protocol LibraryCommands: AnyObject {
     func rename(sessionID: Int64, to title: String)
     func delete(sessionID: Int64)
     func showInFinder(sessionID: Int64)
+    /// Shows the picture of a screenshot in Finder.
+    func showInFinder(screenshotID: Int64)
+    /// Opens the picture of a screenshot in the default app.
+    func open(screenshotID: Int64)
+    /// Has the AI describe a screenshot, or describe it again.
+    func describe(screenshotID: Int64)
     func exportMarkdown(sessionID: Int64)
     func transcribeAgain(sessionID: Int64)
     /// Writes the notes of a meeting, or writes them again.
@@ -40,6 +46,7 @@ final class LibraryModel {
     /// The search whose results the list and the transcript show. It follows `filter` once the transcript search has answered.
     private(set) var query = SearchQuery("")
     private(set) var matches: [Int64: TranscriptMatch] = [:]
+    private(set) var screenshotMatches: [Int64: ScreenshotMatch] = [:]
     private(set) var selectedID: Int64?
     private(set) var filterFocusRequest = 0
     private(set) var hasSessions = false
@@ -55,6 +62,8 @@ final class LibraryModel {
     private(set) var isAskShown = false
     /// The moment of the open transcript the person was sent to by a citation or a time in the notes, until they move elsewhere.
     private(set) var reveal: TranscriptReveal?
+    /// The screenshot of the open Screenshots tab the person was sent to by a citation, until they move elsewhere.
+    private(set) var screenshotReveal: ScreenshotReveal?
     /// Whether an AI is connected, for whoever owns the connection to set. A question that is being answered is cancelled when it ends.
     var isAIConnected = false {
         didSet {
@@ -66,6 +75,10 @@ final class LibraryModel {
     /// What is going on with the notes of each meeting, for whoever writes them to set.
     var notesActivity: [Int64: NotesActivity] = [:] {
         didSet { if notesActivity != oldValue { refreshDetail() } }
+    }
+    /// What is going on with the description of each screenshot, for whoever describes them to set.
+    var descriptionActivity: [Int64: DescriptionActivity] = [:] {
+        didSet { if descriptionActivity != oldValue { refreshDetail() } }
     }
 
     @ObservationIgnored let playback = PlaybackState()
@@ -79,8 +92,10 @@ final class LibraryModel {
     /// A time to play from once the audio of the meeting a citation opened is loaded.
     @ObservationIgnored private var pendingPlay: (sessionID: Int64, seconds: TimeInterval)?
     @ObservationIgnored private var revealCount = 0
+    @ObservationIgnored private var screenshotRevealCount = 0
     @ObservationIgnored private var rows: [SessionSummary] = []
     @ObservationIgnored private var segments: [Segment] = []
+    @ObservationIgnored private var screenshots: [Screenshot] = []
     @ObservationIgnored private var attendees: [String] = []
     @ObservationIgnored private var isOpen = false
     @ObservationIgnored private var isCapturing = false
@@ -89,11 +104,14 @@ final class LibraryModel {
     @ObservationIgnored private var sessionsTask: Task<Void, Never>?
     @ObservationIgnored private var segmentsTask: Task<Void, Never>?
     @ObservationIgnored private var attendeesTask: Task<Void, Never>?
+    @ObservationIgnored private var screenshotsTask: Task<Void, Never>?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     /// Which of the selected transcript's matching paragraphs the person has stepped to.
     @ObservationIgnored private var matchIndex = 0
     /// The paragraphs that matched, kept while neither they nor the terms change.
     @ObservationIgnored private var paragraphMatches: (paragraphs: [TranscriptParagraph], terms: [String], ids: [Int64])?
+    /// The screenshots that matched, kept while neither they nor the terms change.
+    @ObservationIgnored private var screenshotMatchIDs: (screenshots: [Screenshot], terms: [String], ids: Set<Int64>)?
 
     init(
         store: SessionStore?, commands: any LibraryCommands, defaults: UserDefaults = .standard,
@@ -111,9 +129,9 @@ final class LibraryModel {
 
     var state: LibraryState {
         LibraryState(
-            sections: sections, hasSessions: hasSessions, filter: filter, query: query, matches: matches, selectedID: selectedID,
-            detail: detail, detailTab: detailTab, isAskShown: isAskShown, ask: askState, filterFocusRequest: filterFocusRequest,
-            reveal: reveal)
+            sections: sections, hasSessions: hasSessions, filter: filter, query: query, matches: matches,
+            screenshotMatches: screenshotMatches, selectedID: selectedID, detail: detail, detailTab: detailTab, isAskShown: isAskShown,
+            ask: askState, filterFocusRequest: filterFocusRequest, reveal: reveal, screenshotReveal: screenshotReveal)
     }
 
     private var askState: AskState {
@@ -173,9 +191,12 @@ final class LibraryModel {
         pendingPlay = nil
         attendeesTask?.cancel()
         attendeesTask = nil
+        screenshotsTask?.cancel()
+        screenshotsTask = nil
         searchTask?.cancel()
         searchTask = nil
         segments = []
+        screenshots = []
         attendees = []
         loadedAudioID = nil
         selectedID = nil
@@ -183,12 +204,15 @@ final class LibraryModel {
         detailTab = .transcript
         isAskShown = false
         reveal = nil
+        screenshotReveal = nil
         ask.reset()
         filter = ""
         query = SearchQuery("")
         matches = [:]
+        screenshotMatches = [:]
         matchIndex = 0
         paragraphMatches = nil
+        screenshotMatchIDs = nil
         rebuildSections()
         player.unload()
         playback.setParagraphs([])
@@ -224,7 +248,7 @@ final class LibraryModel {
     }
 
     private func rebuildSections() {
-        sections = LibrarySection.make(rows: rows, query: query, matches: matches, calendar: .current)
+        sections = LibrarySection.make(rows: rows, query: query, matches: matches, screenshotMatches: screenshotMatches, calendar: .current)
     }
 
     func setFilter(_ filter: String) {
@@ -234,34 +258,37 @@ final class LibraryModel {
     }
 
     /// Shows what the filter finds. A filter that only titles can answer is shown at once; otherwise the list changes once, when the
-    /// search of the transcripts has answered. A newer search replaces an older one that is still running.
+    /// search of the transcripts and the screenshots has answered. A newer search replaces an older one that is still running.
     private func search() {
         searchTask?.cancel()
         searchTask = nil
         let query = SearchQuery(filter)
         guard let store, !query.indexedTerms.isEmpty else {
-            show(query: query, matches: [:])
+            show(query: query, matches: [:], screenshotMatches: [:])
             return
         }
         searchTask = Task { [weak self] in
             do {
-                let matches = try await store.searchTranscripts(query)
+                async let transcripts = store.searchTranscripts(query)
+                async let screenshots = store.searchScreenshots(query)
+                let (matches, screenshotMatches) = try await (transcripts, screenshots)
                 guard !Task.isCancelled else { return }
-                self?.show(query: query, matches: matches)
+                self?.show(query: query, matches: matches, screenshotMatches: screenshotMatches)
             } catch is CancellationError {
                 return
             } catch {
-                AppLog.app.error("searching the transcripts failed: \(String(describing: error), privacy: .public)")
-                self?.show(query: query, matches: [:])
+                AppLog.app.error("searching the library failed: \(String(describing: error), privacy: .public)")
+                self?.show(query: query, matches: [:], screenshotMatches: [:])
             }
         }
     }
 
-    private func show(query: SearchQuery, matches: [Int64: TranscriptMatch]) {
-        guard query != self.query || matches != self.matches else { return }
+    private func show(query: SearchQuery, matches: [Int64: TranscriptMatch], screenshotMatches: [Int64: ScreenshotMatch]) {
+        guard query != self.query || matches != self.matches || screenshotMatches != self.screenshotMatches else { return }
         if query.indexedTerms != self.query.indexedTerms { matchIndex = 0 }
         self.query = query
         self.matches = matches
+        self.screenshotMatches = screenshotMatches
         rebuildSections()
         refreshDetail()
     }
@@ -274,6 +301,7 @@ final class LibraryModel {
         guard id != selectedID || segmentsTask == nil else { return }
         if id != selectedID { matchIndex = 0 }
         reveal = nil
+        screenshotReveal = nil
         selectedID = id
         segmentsTask?.cancel()
         segmentsTask = nil
@@ -283,7 +311,10 @@ final class LibraryModel {
         if id != pendingPlay?.sessionID { pendingPlay = nil }
         attendeesTask?.cancel()
         attendeesTask = nil
+        screenshotsTask?.cancel()
+        screenshotsTask = nil
         segments = []
+        screenshots = []
         attendees = []
         playback.setParagraphs([])
         audioFailed = false
@@ -294,6 +325,7 @@ final class LibraryModel {
             return
         }
         segments = (try? store.segments(for: id)) ?? []
+        screenshots = (try? store.screenshots(for: id)) ?? []
         notes = try? store.notes(for: id)
         notesTask = Task { [weak self] in
             do {
@@ -319,6 +351,17 @@ final class LibraryModel {
                 }
             } catch {
                 AppLog.app.error("observing the attendees failed: \(String(describing: error), privacy: .public)")
+            }
+        }
+        screenshotsTask = Task { [weak self] in
+            do {
+                for try await screenshots in store.observeScreenshots(for: id) {
+                    guard let self, self.selectedID == id, screenshots != self.screenshots else { continue }
+                    self.screenshots = screenshots
+                    self.refreshDetail()
+                }
+            } catch {
+                AppLog.app.error("observing the screenshots failed: \(String(describing: error), privacy: .public)")
             }
         }
         segmentsTask = Task { [weak self] in
@@ -357,6 +400,7 @@ final class LibraryModel {
         detail.notes = NotesState.make(
             session: session, hasTranscript: session.transcriptStatus == .done, notes: notes, activity: notesActivity[session.id],
             isConnected: isAIConnected)
+        detail.screenshots = screenshotsState(for: session)
         if case .ready(let paragraphs) = detail.transcript {
             detail.search = TranscriptSearch(
                 terms: query.indexedTerms, paragraphIDs: matchingParagraphIDs(in: paragraphs, terms: query.indexedTerms), currentIndex: matchIndex)
@@ -369,6 +413,26 @@ final class LibraryModel {
         } else {
             playback.setParagraphs([])
         }
+    }
+
+    private func screenshotsState(for session: SessionSummary) -> ScreenshotsState {
+        let ids = matchingScreenshotIDs()
+        let cards = screenshots.compactMap { screenshot -> ScreenshotCard? in
+            guard let id = screenshot.id, let store else { return nil }
+            return ScreenshotCard(
+                screenshot: screenshot, url: store.storage.url(forRelativePath: screenshot.relativePath), activity: descriptionActivity[id],
+                isMatch: ids.contains(id))
+        }
+        return ScreenshotsState(cards: cards, canDescribe: isAIConnected && !session.aiExcluded)
+    }
+
+    private func matchingScreenshotIDs() -> Set<Int64> {
+        let terms = query.indexedTerms
+        guard !terms.isEmpty else { return [] }
+        if let cached = screenshotMatchIDs, cached.terms == terms, cached.screenshots == screenshots { return cached.ids }
+        let ids = ScreenshotsState.matchingIDs(in: screenshots, terms: terms)
+        screenshotMatchIDs = (screenshots, terms, ids)
+        return ids
     }
 
     private func matchingParagraphIDs(in paragraphs: [TranscriptParagraph], terms: [String]) -> [Int64] {
@@ -453,12 +517,14 @@ final class LibraryModel {
         guard tab != detailTab else { return }
         detailTab = tab
         reveal = nil
+        screenshotReveal = nil
     }
 
     func setAskShown(_ isShown: Bool) {
         guard isShown != isAskShown else { return }
         isAskShown = isShown
         reveal = nil
+        screenshotReveal = nil
         if isShown { ask.requestFocus() }
     }
 
@@ -466,11 +532,18 @@ final class LibraryModel {
         ask.ask(question, in: scope)
     }
 
-    /// Opens the meeting a citation points to at its Transcript tab and shows the cited paragraph. The audio plays from there when it can,
-    /// now or once it is loaded.
+    /// Opens the meeting a citation points to and shows what it cites: the paragraph at its Transcript tab, where the audio plays from
+    /// there when it can, now or once it is loaded; or the screenshot at its Screenshots tab.
     func openCitation(_ citation: AskCitation) {
         if filter != "" { setFilter("") }
         isAskShown = false
+        if let screenshotID = citation.screenshotID {
+            detailTab = .screenshots
+            select(citation.sessionID)
+            screenshotRevealCount += 1
+            screenshotReveal = ScreenshotReveal(screenshotID: screenshotID, number: screenshotRevealCount)
+            return
+        }
         detailTab = .transcript
         let seconds = TimeInterval(citation.startMs) / 1000
         if selectedID == citation.sessionID, canPlay {
@@ -522,6 +595,10 @@ final class LibraryModel {
             setAIExcluded: { [commands] in commands.setAIExcluded($1, for: $0) },
             showAISettings: { [commands] in commands.showSettings(.ai) }, setAskShown: { [self] in setAskShown($0) },
             ask: { [self] in askQuestion($0, in: $1) }, cancelAsk: { [ask] in ask.cancel() },
-            openCitation: { [self] in openCitation($0) }, revealInTranscript: { [self] in revealInTranscript($0) })
+            openCitation: { [self] in openCitation($0) }, revealInTranscript: { [self] in revealInTranscript($0) },
+            openScreenshot: { [commands] in commands.open(screenshotID: $0) },
+            showScreenshotInFinder: { [commands] in commands.showInFinder(screenshotID: $0) },
+            describeScreenshot: { [commands] in commands.describe(screenshotID: $0) },
+            showRecordingSettings: { [commands] in commands.showSettings(.recording) })
     }
 }

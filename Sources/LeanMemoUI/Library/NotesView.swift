@@ -57,15 +57,98 @@ private struct ReadyNotes: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                whoAndWhere
+                topics
                 points(t("notes.decisions"), notes.content.decisions.map { Item(text: $0.text, detail: nil, startMs: $0.startMs) })
                 points(
                     t("notes.actionItems"),
-                    notes.content.actionItems.map { Item(text: $0.text, detail: $0.owner.map { t("notes.owner", $0) }, startMs: $0.startMs) })
+                    notes.content.actionItems.map { Item(text: $0.text, detail: detail(of: $0), startMs: $0.startMs) })
                 points(t("notes.openQuestions"), notes.content.openQuestions.map { Item(text: $0.text, detail: nil, startMs: $0.startMs) })
                 footer
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// "Owner: Anna · Due: Friday", with what the notes know of the two.
+    private func detail(of item: NotesContent.ActionItem) -> String? {
+        let parts = [item.owner.map { t("notes.owner", $0) }, item.due.map { t("notes.due", $0) }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// Where the recording was made: the place the Mac was in, else the place of the calendar event, else the one the notes found.
+    private var place: String? { session.place ?? notes.content.placeMentioned }
+
+    @ViewBuilder private var whoAndWhere: some View {
+        let content = notes.content
+        if !content.participants.isEmpty || place != nil || !content.companies.isEmpty {
+            section(t("notes.whoAndWhere")) {
+                Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: 8) {
+                    if !content.participants.isEmpty {
+                        GridRow(alignment: .firstTextBaseline) {
+                            Text(t("notes.participants")).foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                ForEach(Array(content.participants.enumerated()), id: \.offset) { _, participant in
+                                    participantLine(participant)
+                                }
+                            }
+                        }
+                    }
+                    if let place {
+                        GridRow(alignment: .firstTextBaseline) {
+                            Text(t("notes.place")).foregroundStyle(.secondary)
+                            Text(place).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    if !content.companies.isEmpty {
+                        GridRow(alignment: .firstTextBaseline) {
+                            Text(t("notes.companies")).foregroundStyle(.secondary)
+                            Text(content.companies.joined(separator: ", ")).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .font(.body)
+            }
+        }
+    }
+
+    private func participantLine(_ participant: NotesContent.Participant) -> some View {
+        let name = Text(verbatim: participant.name)
+        let line = participant.detail.map { detail in Text("\(name)\(Text(verbatim: " · \(detail)").foregroundStyle(.secondary))") } ?? name
+        return line.textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var topics: some View {
+        if !notes.content.topics.isEmpty {
+            section(t("notes.topics")) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(notes.content.topics.enumerated()), id: \.offset) { _, topic in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(topic.title)
+                                    .fontWeight(.medium)
+                                    .textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if !topic.summary.isEmpty {
+                                    Text(topic.summary)
+                                        .textSelection(.enabled)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            Spacer(minLength: 8)
+                            chip(for: topic.startMs)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func chip(for startMs: Int?) -> some View {
+        if let startMs {
+            let time = ClockTime.string(milliseconds: startMs)
+            SourceChip(title: time, accessibilityLabel: t("notes.showInTranscript", time)) { actions.revealInTranscript(startMs) }
         }
     }
 
@@ -100,12 +183,7 @@ private struct ReadyNotes: View {
                                 }
                             }
                             Spacer(minLength: 8)
-                            if let startMs = item.startMs {
-                                let time = ClockTime.string(milliseconds: startMs)
-                                SourceChip(title: time, accessibilityLabel: t("notes.showInTranscript", time)) {
-                                    actions.revealInTranscript(startMs)
-                                }
-                            }
+                            chip(for: item.startMs)
                         }
                     }
                 }

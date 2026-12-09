@@ -4,9 +4,9 @@
 import Foundation
 import LeanMemoCore
 
-/// The two views of a meeting in the Library's detail column.
+/// The views of a meeting in the Library's detail column.
 public enum DetailTab: String, CaseIterable, Sendable {
-    case transcript, notes
+    case transcript, notes, screenshots
 }
 
 /// What the app is doing to write the notes of one meeting. It lives in memory only; a meeting with neither has nothing going on.

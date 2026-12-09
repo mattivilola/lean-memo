@@ -121,6 +121,64 @@ extension SessionStore {
     }
 }
 
+extension SessionStore {
+    /// The screenshots that contain the best matches for any of `terms`, for a question about all meetings: at most `maxScreenshots`,
+    /// best match first, and never from a session kept from the AI or from a picture that belongs to no recording. Pictures are
+    /// taken in order of match quality while their text fits in `maxCharacters` characters, and are returned by the date of
+    /// their meeting, then by time. Empty when no term is long enough for the index.
+    public func screenshotExcerpts(
+        matching terms: [String], maxScreenshots: Int = 20, maxCharacters: Int
+    ) async throws -> [ScreenshotExcerpt] {
+        let query = SearchQuery(terms.joined(separator: " "))
+        guard !query.indexedTerms.isEmpty, maxCharacters > 0 else { return [] }
+        let expression = query.anyTermExpression
+        return try await database.writer.read { db in
+            let hits = try Screenshot.fetchAll(
+                db,
+                sql: """
+                    SELECT screenshot.* FROM screenshot_fts
+                    JOIN screenshot ON screenshot.id = screenshot_fts.rowid
+                    JOIN session ON session.id = screenshot.sessionID
+                    WHERE screenshot_fts MATCH ? AND session.aiExcluded = 0
+                    ORDER BY bm25(screenshot_fts), screenshot.id
+                    LIMIT ?
+                    """,
+                arguments: [expression, maxScreenshots])
+            var sessions: [Int64: Session] = [:]
+            var characters = 0
+            var excerpts: [ScreenshotExcerpt] = []
+            for hit in hits {
+                guard let sessionID = hit.sessionID else { continue }
+                if sessions[sessionID] == nil { sessions[sessionID] = try Session.fetchOne(db, key: sessionID) }
+                guard let session = sessions[sessionID], let excerpt = Self.excerpt(of: hit, in: session),
+                      characters + excerpt.text.count <= maxCharacters
+                else { continue }
+                characters += excerpt.text.count
+                excerpts.append(excerpt)
+            }
+            return excerpts.sorted { ($0.startedAt, $0.sessionID, $0.offsetMs) < ($1.startedAt, $1.sessionID, $1.offsetMs) }
+        }
+    }
+
+    /// Every screenshot of a session that has something to say, in the order they were taken, for a question about one meeting. Empty
+    /// when the session does not exist or is kept from the AI.
+    public func screenshotExcerpts(forSession sessionID: Int64) throws -> [ScreenshotExcerpt] {
+        try database.writer.read { db in
+            guard let session = try Session.fetchOne(db, key: sessionID), !session.aiExcluded else { return [] }
+            return try Self.screenshotRequest(sessionID).fetchAll(db).compactMap { Self.excerpt(of: $0, in: session) }
+        }
+    }
+
+    private static func excerpt(of screenshot: Screenshot, in session: Session) -> ScreenshotExcerpt? {
+        let text = screenshot.textForAI
+        guard let id = screenshot.id, let sessionID = session.id, !text.isEmpty else { return nil }
+        let offset = screenshot.offsetMs ?? max(Int(screenshot.takenAt.timeIntervalSince(session.startedAt) * 1000), 0)
+        return ScreenshotExcerpt(
+            sessionID: sessionID, screenshotID: id, title: session.title, startedAt: session.startedAt, offsetMs: offset,
+            kind: screenshot.description?.kind, screenshotTitle: screenshot.description?.title, text: text)
+    }
+}
+
 private struct TranscriptParagraphKey: Hashable {
     var sessionID: Int64
     var paragraphID: Int64

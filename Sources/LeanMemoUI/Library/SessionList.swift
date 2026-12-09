@@ -55,7 +55,9 @@ struct SessionList: View {
             ForEach(state.sections) { section in
                 Section {
                     ForEach(section.rows) { row in
-                        SessionRow(row: row, match: state.matches[row.id], terms: state.query.indexedTerms, isSelected: row.id == state.selectedID)
+                        SessionRow(
+                            row: row, match: state.matches[row.id], screenshotMatch: state.screenshotMatches[row.id],
+                            terms: state.query.indexedTerms, isSelected: row.id == state.selectedID)
                             .tag(row.id)
                             .listRowSeparator(.hidden)
                             .contextMenu { SessionMenuItems(session: row, actions: actions, rename: rename, askToDelete: askToDelete) }
@@ -141,6 +143,8 @@ private struct SessionRow: View {
     let row: SessionSummary
     /// What the transcript search found in the session, with the terms it looked for, or nil.
     let match: TranscriptMatch?
+    /// What the screenshot search found in the session; shown when the transcript has no match.
+    let screenshotMatch: ScreenshotMatch?
     let terms: [String]
     let isSelected: Bool
     @Environment(\.controlActiveState) private var activeState
@@ -160,7 +164,9 @@ private struct SessionRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 if let match {
-                    snippet(match)
+                    snippet(text: match.firstText, count: match.count, inScreenshot: false)
+                } else if let screenshotMatch {
+                    snippet(text: screenshotMatch.text, count: screenshotMatch.count, inScreenshot: true)
                 }
             }
             Spacer(minLength: 4)
@@ -172,21 +178,28 @@ private struct SessionRow: View {
     }
 
     /// The matching passage, with the terms in the primary colour and semibold, and how many passages matched when there are several.
-    private func snippet(_ match: TranscriptMatch) -> some View {
+    /// A passage of a screenshot has a camera symbol before it.
+    private func snippet(text: String, count: Int, inScreenshot: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            SearchSnippetText.make(SearchSnippet.make(text: match.firstText, terms: terms))
+            if inScreenshot {
+                Image(systemName: "camera")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(t("library.match.inScreenshot"))
+            }
+            SearchSnippetText.make(SearchSnippet.make(text: text, terms: terms))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if match.count > 1 {
-                Text(match.count.formatted(.number.locale(locale)))
+            if count > 1 {
+                Text(count.formatted(.number.locale(locale)))
                     .font(.caption2.weight(.medium).monospacedDigit())
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1)
                     .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                    .accessibilityLabel(t.plural("library.matches", count: match.count))
+                    .accessibilityLabel(t.plural("library.matches", count: count))
             }
         }
     }

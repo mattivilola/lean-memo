@@ -140,6 +140,27 @@ public final class AppDatabase: Sendable {
                 t.add(column: "origin", .text).notNull().defaults(to: Screenshot.Origin.manual.rawValue)
             }
         }
+        // What the AI wrote about a screenshot, searched like the transcripts. Every title that exists was set by someone or by the
+        // calendar, so none is ever replaced by the AI's.
+        migrator.registerMigration("v7") { db in
+            try db.alter(table: "session") { t in
+                t.add(column: "titleIsAutomatic", .boolean).notNull().defaults(to: false)
+            }
+            try db.alter(table: "screenshot") { t in
+                t.add(column: "description", .text)
+                t.add(column: "descriptionText", .text)
+                t.add(column: "descriptionModel", .text)
+                t.add(column: "descriptionHost", .text)
+                t.add(column: "descriptionIsLocal", .boolean)
+                t.add(column: "describedAt", .datetime)
+            }
+            try db.create(virtualTable: "screenshot_fts", using: FTS5()) { t in
+                t.synchronize(withTable: "screenshot")
+                t.tokenizer = FTS5TokenizerDescriptor(components: ["trigram", "case_sensitive", "0", "remove_diacritics", "1"])
+                t.column("text")
+                t.column("descriptionText")
+            }
+        }
         return migrator
     }
 }

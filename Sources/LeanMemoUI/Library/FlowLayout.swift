@@ -55,15 +55,20 @@ struct FlowLayout: Layout {
     }
 }
 
-/// A small button that opens a place in a recording: a time in the notes, or a meeting and time in an answer.
+/// A small button that opens a place in a recording: a time in the notes, or a meeting and time in an answer. A `symbol` goes before
+/// the text.
 struct SourceChip: View {
     let title: String
+    var symbol: String?
     let accessibilityLabel: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            HStack(spacing: 4) {
+                if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+                Text(title)
+            }
                 .font(.caption.weight(.medium).monospacedDigit())
                 .lineLimit(1)
                 .foregroundStyle(BrandColor.accent)

@@ -51,7 +51,6 @@ public final class SessionContext {
         }
     }
 
-    /// `session` carries the title it was created with, which is the title that a calendar event may replace.
     func gather(for session: Session) async {
         guard let store, let id = session.id else { return }
         if settings.useCalendar, calendar.status == .allowed {
@@ -59,7 +58,7 @@ public final class SessionContext {
             let events = await calendar.events(from: start.addingTimeInterval(-CalendarMatch.lookBehind), to: start.addingTimeInterval(CalendarMatch.lookAhead))
             if let event = CalendarMatch.event(among: events, at: start) {
                 do {
-                    try store.saveEvent(SessionEvent(event), for: id, automaticTitle: session.title)
+                    try store.saveEvent(SessionEvent(event), for: id)
                 } catch {
                     AppLog.app.error("could not save the calendar event: \(String(describing: error), privacy: .public)")
                 }

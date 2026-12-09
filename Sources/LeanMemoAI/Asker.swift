@@ -4,14 +4,16 @@
 import Foundation
 import LeanMemoCore
 
-/// Answers a question about one meeting or all meetings, using only what the transcripts say.
+/// Answers a question about one meeting or all meetings, using only what the transcripts and the screenshots of the meetings say.
 ///
-/// A question about one meeting sends that meeting's whole transcript. A question about all meetings takes three steps: the model
-/// names search terms, the library finds the best passages for them, and the model answers from those passages only.
+/// A question about one meeting sends that meeting's whole transcript and what the AI wrote about its screenshots. A question about
+/// all meetings takes three steps: the model names search terms, the library finds the best passages and screenshots for them, and
+/// the model answers from those only.
 public struct Asker: Sendable {
-    /// The transcript of one meeting is not sent when it has more characters than this.
+    /// A meeting is not sent when its transcript and screenshots have more characters than this.
     public static let maxMeetingCharacters = 400_000
-    /// The passages sent for a question about all meetings have at most this many characters of transcript text.
+    /// The passages and screenshots sent for a question about all meetings have at most this many characters of text, the passages
+    /// first.
     public static let maxExcerptCharacters = 60_000
     /// The most search terms the model may name.
     static let maxTerms = 8
@@ -45,7 +47,8 @@ public struct Asker: Sendable {
             """)
 
     static let termsSystem = """
-        You prepare a search of meeting transcripts for a question. Give up to \(maxTerms) search terms that the passages answering \
+        You prepare a search of meeting transcripts and of descriptions of the screenshots taken during the meetings for a question. \
+        Give up to \(maxTerms) search terms that the passages answering \
         the question would contain.
 
         - Terms are lower case and at least 3 characters long.
@@ -56,11 +59,13 @@ public struct Asker: Sendable {
         """
 
     static let answerSystem = """
-        You answer a question about meetings using only the numbered excerpts of their transcripts.
+        You answer a question about meetings using only the numbered excerpts of their transcripts and of the screenshots taken during \
+        them.
 
         - Answer only from the excerpts. Never use other knowledge and never invent names, numbers or facts.
         - When the excerpts do not answer the question, set "found" to false and give no statements.
         - Every statement names the excerpts it rests on in "sources", by their numbers.
+        - Say "shown on screen" when a statement rests only on a screenshot.
         - Answer in the language of the question. Keep each statement to one or two sentences.
         - In an excerpt, "Me" is the person who recorded the meeting and "Others" is everyone else, who cannot be told apart.
         - \(PromptFormat.noEmotion)
@@ -81,13 +86,21 @@ public struct Asker: Sendable {
     /// answers it; in that case no answer was asked for if no passage matched. Throws `AIError.tooLong` before anything is sent
     /// when a meeting's transcript is longer than `maxMeetingCharacters`.
     public func ask(_ question: String, in scope: AskScope) async throws -> [AskStatement] {
-        let excerpts: [TranscriptExcerpt]
+        let excerpts: [Excerpt]
         switch scope {
         case .meeting(let id):
-            excerpts = try store.excerpts(forSession: id)
-            guard excerpts.reduce(0, { $0 + $1.text.count }) <= Self.maxMeetingCharacters else { throw AIError.tooLong }
+            let transcript = try store.excerpts(forSession: id)
+            let screenshots = try store.screenshotExcerpts(forSession: id)
+            guard transcript.reduce(0, { $0 + $1.text.count }) + screenshots.reduce(0, { $0 + $1.text.count }) <= Self.maxMeetingCharacters else {
+                throw AIError.tooLong
+            }
+            excerpts = transcript.map(Excerpt.transcript) + screenshots.map(Excerpt.screenshot)
         case .allMeetings:
-            excerpts = try await store.excerpts(matching: try await terms(for: question), maxCharacters: Self.maxExcerptCharacters)
+            let terms = try await terms(for: question)
+            let transcript = try await store.excerpts(matching: terms, maxCharacters: Self.maxExcerptCharacters)
+            let screenshots = try await store.screenshotExcerpts(
+                matching: terms, maxCharacters: Self.maxExcerptCharacters - transcript.reduce(0) { $0 + $1.text.count })
+            excerpts = transcript.map(Excerpt.transcript) + screenshots.map(Excerpt.screenshot)
         }
         guard !excerpts.isEmpty else { return [] }
         let data = try await provider.complete(
@@ -99,8 +112,7 @@ public struct Asker: Sendable {
             guard !text.isEmpty else { return nil }
             var citations: [AskCitation] = []
             for number in statement.sources where excerpts.indices.contains(number - 1) {
-                let excerpt = excerpts[number - 1]
-                let citation = AskCitation(sessionID: excerpt.sessionID, title: excerpt.title, date: excerpt.startedAt, startMs: excerpt.startMs)
+                let citation = excerpts[number - 1].citation
                 if !citations.contains(citation) { citations.append(citation) }
             }
             return AskStatement(text: text, citations: citations)
@@ -120,14 +132,40 @@ public struct Asker: Sendable {
         return Array(terms.prefix(Self.maxTerms))
     }
 
-    func answerPrompt(question: String, excerpts: [TranscriptExcerpt]) -> String {
+    private func answerPrompt(question: String, excerpts: [Excerpt]) -> String {
         var lines = ["Question: \(question)", "", "Excerpts:"]
         for (index, excerpt) in excerpts.enumerated() {
-            let when = PromptFormat.date(excerpt.startedAt, calendar: calendar)
-            let time = PromptFormat.time(milliseconds: excerpt.startMs)
-            lines.append("[\(index + 1)] \(excerpt.title), \(when), at \(time), \(PromptFormat.side(excerpt.track)): \(excerpt.text)")
+            switch excerpt {
+            case .transcript(let excerpt):
+                let when = PromptFormat.date(excerpt.startedAt, calendar: calendar)
+                let time = PromptFormat.time(milliseconds: excerpt.startMs)
+                lines.append("[\(index + 1)] \(excerpt.title), \(when), at \(time), \(PromptFormat.side(excerpt.track)): \(excerpt.text)")
+            case .screenshot(let excerpt):
+                let when = PromptFormat.date(excerpt.startedAt, calendar: calendar)
+                let time = PromptFormat.time(milliseconds: excerpt.offsetMs)
+                let what = [excerpt.kind?.rawValue, excerpt.screenshotTitle].compactMap { $0 }.joined(separator: ", ")
+                let text = excerpt.text.split(whereSeparator: \.isNewline).joined(separator: " ")
+                lines.append("[\(index + 1)] \(excerpt.title), \(when), at \(time), screenshot (\(what.isEmpty ? "recognised text" : what)): \(text)")
+            }
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// A piece of a meeting that goes to the model with the question.
+    private enum Excerpt {
+        case transcript(TranscriptExcerpt)
+        case screenshot(ScreenshotExcerpt)
+
+        var citation: AskCitation {
+            switch self {
+            case .transcript(let excerpt):
+                AskCitation(sessionID: excerpt.sessionID, title: excerpt.title, date: excerpt.startedAt, startMs: excerpt.startMs)
+            case .screenshot(let excerpt):
+                AskCitation(
+                    sessionID: excerpt.sessionID, title: excerpt.title, date: excerpt.startedAt, startMs: excerpt.offsetMs,
+                    screenshotID: excerpt.screenshotID)
+            }
+        }
     }
 
     private struct Terms: Decodable {

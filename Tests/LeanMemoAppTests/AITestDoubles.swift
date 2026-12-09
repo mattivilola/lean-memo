@@ -69,7 +69,15 @@ final class MemoryKeyStore: AIKeyStore {
 final class ScriptedProvider: LLMProvider {
     private let answer: @Sendable (String) throws -> String
     private let delay: Duration
-    private let state = Mutex((calls: [String](), inFlight: 0, mostInFlight: 0))
+    /// One request the model was asked.
+    struct Request: Equatable {
+        var schema: String
+        var system: String
+        var user: String
+        var images: [Data]
+    }
+
+    private let state = Mutex((requests: [Request](), inFlight: 0, mostInFlight: 0))
 
     init(delay: Duration = .zero, answer: @escaping @Sendable (String) throws -> String) {
         self.delay = delay
@@ -82,12 +90,13 @@ final class ScriptedProvider: LLMProvider {
     }
 
     /// The schema names the model was asked with, in order.
-    var calls: [String] { state.withLock { $0.calls } }
+    var calls: [String] { state.withLock { $0.requests.map(\.schema) } }
+    var requests: [Request] { state.withLock { $0.requests } }
     var mostInFlight: Int { state.withLock { $0.mostInFlight } }
 
     func complete(system: String, user: String, images: [Data], schema: ResponseSchema) async throws -> Data {
         state.withLock {
-            $0.calls.append(schema.name)
+            $0.requests.append(Request(schema: schema.name, system: system, user: user, images: images))
             $0.inFlight += 1
             $0.mostInFlight = max($0.mostInFlight, $0.inFlight)
         }
@@ -98,7 +107,16 @@ final class ScriptedProvider: LLMProvider {
     }
 }
 
-let notesJSON = #"{"summary":"The team agreed.","decisions":[],"actionItems":[],"openQuestions":[]}"#
+let notesJSON = """
+    {"title":null,"summary":"The team agreed.","participants":[],"topics":[],"decisions":[],"actionItems":[],"openQuestions":[],\
+    "companies":[],"placeMentioned":null}
+    """
+
+/// The answer of the model to a request for the description of a screenshot.
+let descriptionJSON = """
+    {"kind":"slide","app":"Keynote","title":"Launch checklist","description":"A slide with four launch items.","people":[],\
+    "companies":["Northwind"],"keywords":["launch"]}
+    """
 
 /// Runs no program. It answers each call from a closure and records what it was asked.
 final class StubCommandRunner: CommandRunner {

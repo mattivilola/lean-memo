@@ -20,6 +20,9 @@ public enum ScreenshotEvent: Sendable {
 public final class ScreenshotService {
     /// Called for everything the person should see.
     public var onEvent: @MainActor (ScreenshotEvent) -> Void = { _ in }
+    /// Called with the id of a screenshot that was just taken, once its text has been read or could not be. Not called for the
+    /// screenshots whose text is read again at launch.
+    public var onTextRead: @MainActor (Int64) -> Void = { _ in }
 
     private var store: SessionStore?
     private let capturer: any ScreenCapturing
@@ -155,6 +158,7 @@ public final class ScreenshotService {
         recognizing.insert(id)
         track { [self] in
             await read(image, of: id, in: store)
+            onTextRead(id)
         }
     }
 

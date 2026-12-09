@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var coordinator: CaptureCoordinator?
     private var transcription: TranscriptionService?
     private var notes: NotesService?
+    private var descriptions: DescriptionService?
     private var library: Library?
     private var hotkeys: GlobalHotKeys?
     private var license: LicenseManager?
@@ -83,7 +84,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             workerURL: Bundle.main.url(forAuxiliaryExecutable: "LeanMemoWorker"))
         self.transcription = transcription
         let ai = AIConnection(settings: settings, keys: KeychainAIKeyStore(), http: AllowListedHTTPClient())
-        let notes = NotesService(settings: settings, ai: { [unowned ai] in ai.connectedAI })
+        let aiQueue = AIQueue()
+        let descriptions = DescriptionService(settings: settings, ai: { [unowned ai] in ai.connectedAI }, queue: aiQueue)
+        descriptions.setStore(library.store)
+        self.descriptions = descriptions
+        let notes = NotesService(settings: settings, ai: { [unowned ai] in ai.connectedAI }, queue: aiQueue, descriptions: descriptions)
         notes.setStore(library.store)
         self.notes = notes
 
@@ -115,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.updates = updates
         let commands = AppCommands(
             coordinator: coordinator, library: library, settings: settings, screenshots: screenshots, transcription: transcription, notes: notes,
-            updates: updates, presentSettings: { [weak self] in self?.showSettings($0) },
+            descriptions: descriptions, updates: updates, presentSettings: { [weak self] in self?.showSettings($0) },
             presentLibrary: { [weak self] in self?.showLibrary($0) }, presentWhatsNew: { [weak self] in self?.showWhatsNew() },
             presentWelcomeGuide: { [weak self] in self?.showWelcomeGuide() })
         self.commands = commands
@@ -151,6 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.onVisibilityChange = { [weak overlay] in overlay?.update() }
         let feedback = ScreenshotFeedback(commands: commands, artwork: artwork) { [unowned overlay] in overlay.freeTop(on: $0) }
         screenshotFeedback = feedback
+        screenshots.onTextRead = { [weak descriptions] id in descriptions?.screenshotRecognised(id: id) }
         screenshots.onEvent = { [weak coordinator, automaticScreenshots, feedback] event in
             switch event {
             case .permissionNeeded: coordinator?.setAttention(.screenRecordingPermission, isRaised: true)
@@ -172,15 +178,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             of: { [ai] in ai.isConnected },
             apply: { [weak libraryWindow, weak notes] isConnected in
                 libraryWindow?.setAIConnected(isConnected)
-                // Without a connection nothing may be written: the notes under way and those that wait are dropped.
+                // Without a connection nothing may be written: the notes and descriptions under way and those that wait are dropped.
                 if !isConnected { notes?.cancelAll() }
             })
         observeChanges(of: { [notes] in notes.activity }, apply: { [weak libraryWindow] in libraryWindow?.setNotesActivity($0) })
+        observeChanges(of: { [descriptions] in descriptions.activity }, apply: { [weak libraryWindow] in libraryWindow?.setDescriptionActivity($0) })
         observeChanges(
             of: { [transcription] in transcription.state.running?.fraction },
             apply: { [weak libraryWindow] in libraryWindow?.setTranscriptionProgress($0) })
         library.onChange = { [
-            weak coordinator, weak popover, weak screenshots, weak sessionContext, weak transcription, weak libraryWindow, weak notes
+            weak coordinator, weak popover, weak screenshots, weak sessionContext, weak transcription, weak libraryWindow, weak notes,
+            weak descriptions
         ] store in
             coordinator?.setStore(store)
             popover?.setStore(store)
@@ -189,6 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             transcription?.libraryChanged(store)
             libraryWindow?.setStore(store)
             notes?.setStore(store)
+            descriptions?.setStore(store)
         }
         observeChanges(of: { [coordinator] in coordinator.phase.isCapturing }, apply: { [weak libraryWindow] in libraryWindow?.setCapturing($0) })
         settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: UserDefaults.standard, queue: .main) { [weak self] _ in

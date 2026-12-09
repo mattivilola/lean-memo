@@ -145,6 +145,16 @@ import Testing
         }
     }
 
+    /// The Screenshots tab builds the keys of the origins from their names, and the kinds' keys are in a switch, so the source check above
+    /// cannot see them.
+    @Test(arguments: languages) func everyScreenshotKindAndOriginHasItsString(language: String) throws {
+        let strings = try table(language)
+        for kind in ScreenshotKind.allCases { #expect(strings[kind.localizationKey] != nil, "\(language): \(kind)") }
+        for origin in [Screenshot.Origin.manual, .start, .timed, .change] {
+            #expect(strings["screenshots.origin.\(origin.rawValue)"] != nil, "\(language): \(origin)")
+        }
+    }
+
     private static func placeholders(in string: String) -> [String] {
         string.matches(of: /%[0-9$]*[@d]/).map { String($0.output) }.sorted()
     }

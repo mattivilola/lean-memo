@@ -53,6 +53,7 @@ final class StubProvider: LLMProvider {
         var system: String
         var user: String
         var schema: String
+        var images: [Data] = []
     }
 
     private let answers: Mutex<[String: [Result<String, AIError>]]>
@@ -70,7 +71,7 @@ final class StubProvider: LLMProvider {
     var calls: [Call] { recorded.withLock { $0 } }
 
     func complete(system: String, user: String, images: [Data], schema: ResponseSchema) async throws -> Data {
-        recorded.withLock { $0.append(Call(system: system, user: user, schema: schema.name)) }
+        recorded.withLock { $0.append(Call(system: system, user: user, schema: schema.name, images: images)) }
         let next = answers.withLock { answers -> Result<String, AIError>? in
             guard var queue = answers[schema.name], !queue.isEmpty else { return nil }
             let first = queue.count > 1 ? queue.removeFirst() : queue[0]

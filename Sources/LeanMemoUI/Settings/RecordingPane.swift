@@ -16,12 +16,14 @@ public struct RecordingPaneState: Equatable, Sendable {
     public var screenshotInterval: ScreenshotInterval
     public var screenshotOnChange: Bool
     public var saveLocation: PermissionSwitchState
+    /// The server screenshots are sent to, set only while an AI is connected to a server that is not on this Mac.
+    public var aiScreenshotHost: String?
 
     public init(
         folderPath: String, isCloudSynced: Bool, canChangeFolder: Bool, isMoving: Bool,
         consentLanguage: ConsentLanguage, customConsentLine: String, effectiveConsentLine: String,
         screenshotAtStart: Bool = false, screenshotInterval: ScreenshotInterval = .off, screenshotOnChange: Bool = false,
-        saveLocation: PermissionSwitchState = PermissionSwitchState(isOn: false, permission: .notAsked)
+        saveLocation: PermissionSwitchState = PermissionSwitchState(isOn: false, permission: .notAsked), aiScreenshotHost: String? = nil
     ) {
         self.folderPath = folderPath
         self.isCloudSynced = isCloudSynced
@@ -34,6 +36,7 @@ public struct RecordingPaneState: Equatable, Sendable {
         self.screenshotInterval = screenshotInterval
         self.screenshotOnChange = screenshotOnChange
         self.saveLocation = saveLocation
+        self.aiScreenshotHost = aiScreenshotHost
     }
 }
 
@@ -104,7 +107,11 @@ public struct RecordingPane: View {
         } header: {
             Text(t("recording.screenshots"))
         } footer: {
-            Text(t("recording.screenshots.detail"))
+            if let host = state.aiScreenshotHost {
+                Text("\(t("recording.screenshots.detail")) \(t("recording.screenshots.ai", host))")
+            } else {
+                Text(t("recording.screenshots.detail"))
+            }
         }
     }
 

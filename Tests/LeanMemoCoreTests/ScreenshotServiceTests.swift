@@ -274,4 +274,53 @@ private final class Harness {
             #expect(try other.screenshot(id: id)?.textStatus == .done)
         }
     }
+
+    @Test func theTextReadIsReportedWithTheTextAlreadyStored() async throws {
+        try await withHarness { harness in
+            var reported: [(id: Int64, text: String?)] = []
+            harness.service.onTextRead = { id in reported.append((id, try? harness.store.screenshot(id: id)?.text)) }
+            harness.recognizer.text = "Agenda"
+            await harness.take()
+            let id = try #require(harness.savedScreenshots.first?.id)
+            #expect(reported.map(\.id) == [id])
+            #expect(reported.first?.text == "Agenda")
+        }
+    }
+
+    @Test func aTextThatCouldNotBeReadIsReportedToo() async throws {
+        try await withHarness { harness in
+            var reported: [Int64] = []
+            harness.service.onTextRead = { reported.append($0) }
+            harness.recognizer.fails = true
+            await harness.take()
+            let id = try #require(harness.savedScreenshots.first?.id)
+            #expect(reported == [id])
+        }
+    }
+
+    @Test func textReadAgainAtLaunchIsNotReported() async throws {
+        try await withHarness { harness in
+            await harness.take()
+            let id = try #require(harness.savedScreenshots.first?.id)
+            try await harness.store.database.writer.write { db in
+                try db.execute(sql: "UPDATE screenshot SET text = NULL, textStatus = 'pending' WHERE id = ?", arguments: [id])
+            }
+            var reported: [Int64] = []
+            harness.service.onTextRead = { reported.append($0) }
+            harness.service.start()
+            await harness.service.idle()
+            #expect(try harness.store.screenshot(id: id)?.textStatus == .done)
+            #expect(reported.isEmpty)
+        }
+    }
+
+    @Test func aScreenshotTakenOutsideARecordingIsReportedWithNoSession() async throws {
+        try await withHarness { harness in
+            var reported: [Int64] = []
+            harness.service.onTextRead = { reported.append($0) }
+            await harness.take()
+            let id = try #require(reported.first)
+            #expect(try harness.store.screenshot(id: id)?.sessionID == nil)
+        }
+    }
 }

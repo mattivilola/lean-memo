@@ -172,6 +172,9 @@ private struct CitationChip: View {
         let time = ClockTime.string(milliseconds: citation.startMs)
         let date = citation.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, timeZone: timeZone))
         SourceChip(
-            title: "\(citation.title) · \(date) · \(time)", accessibilityLabel: t("ask.citation.accessibility", citation.title, time), action: open)
+            title: "\(citation.title) · \(date) · \(time)", symbol: citation.screenshotID == nil ? nil : "camera",
+            accessibilityLabel: t(
+                citation.screenshotID == nil ? "ask.citation.accessibility" : "ask.citation.screenshot.accessibility", citation.title, time),
+            action: open)
     }
 }

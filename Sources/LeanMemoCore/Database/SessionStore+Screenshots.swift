@@ -36,8 +36,46 @@ extension SessionStore {
 
     /// The session's screenshots in the order they were taken.
     public func screenshots(for sessionID: Int64) throws -> [Screenshot] {
-        try database.writer.read { db in
-            try Screenshot.filter(Column("sessionID") == sessionID).order(Column("takenAt"), Column("id")).fetchAll(db)
+        try database.writer.read { db in try Self.screenshotRequest(sessionID).fetchAll(db) }
+    }
+
+    /// The session's screenshots in the order they were taken. Follows changes, such as a description being saved.
+    public func observeScreenshots(for sessionID: Int64) -> AsyncValueObservation<[Screenshot]> {
+        ValueObservation
+            .tracking { db in try Self.screenshotRequest(sessionID).fetchAll(db) }
+            .values(in: database.writer)
+    }
+
+    static func screenshotRequest(_ sessionID: Int64) -> QueryInterfaceRequest<Screenshot> {
+        Screenshot.filter(Column("sessionID") == sessionID).order(Column("takenAt"), Column("id"))
+    }
+
+    /// Saves what the AI wrote about a picture, with where it was written, replacing an earlier description. Does nothing when the
+    /// picture no longer exists.
+    public func saveDescription(_ description: ScreenshotDescription, source: AISource, at date: Date, for screenshotID: Int64) throws {
+        try database.writer.write { db in
+            guard var screenshot = try Screenshot.fetchOne(db, key: screenshotID) else { return }
+            screenshot.description = description
+            screenshot.descriptionText = description.searchText
+            screenshot.descriptionModel = source.model
+            screenshot.descriptionHost = source.host
+            screenshot.descriptionIsLocal = source.isLocal
+            screenshot.describedAt = date
+            try screenshot.update(db)
+        }
+    }
+
+    /// Takes the description off a picture, so that it is described again when notes are written.
+    public func removeDescription(for screenshotID: Int64) throws {
+        try database.writer.write { db in
+            guard var screenshot = try Screenshot.fetchOne(db, key: screenshotID) else { return }
+            screenshot.description = nil
+            screenshot.descriptionText = nil
+            screenshot.descriptionModel = nil
+            screenshot.descriptionHost = nil
+            screenshot.descriptionIsLocal = nil
+            screenshot.describedAt = nil
+            try screenshot.update(db)
         }
     }
 

@@ -16,14 +16,18 @@ public struct LibrarySection: Identifiable, Equatable, Sendable {
     }
 
     /// Groups `rows`, which must be newest first, by day. A non-empty `query` keeps the sessions whose title contains every term,
-    /// ignoring case and diacritics, and the sessions that have an entry in `matches`, the result of the transcript search for it.
-    /// One pass, and the calendar is asked only when a row falls outside the day before it.
-    public static func make(rows: [SessionSummary], query: SearchQuery, matches: [Int64: TranscriptMatch] = [:], calendar: Calendar) -> [LibrarySection] {
+    /// ignoring case and diacritics, and the sessions that have an entry in `matches` or in `screenshotMatches`, the results of the
+    /// transcript search and of the screenshot search for it. One pass, and the calendar is asked only when a row falls outside the day
+    /// before it.
+    public static func make(
+        rows: [SessionSummary], query: SearchQuery, matches: [Int64: TranscriptMatch] = [:],
+        screenshotMatches: [Int64: ScreenshotMatch] = [:], calendar: Calendar
+    ) -> [LibrarySection] {
         var sections: [LibrarySection] = []
         var dayStart = Date.distantFuture
         var dayEnd = Date.distantPast
         for row in rows {
-            if !query.isEmpty, matches[row.id] == nil, !query.matchesTitle(row.title) { continue }
+            if !query.isEmpty, matches[row.id] == nil, screenshotMatches[row.id] == nil, !query.matchesTitle(row.title) { continue }
             if row.startedAt >= dayStart, row.startedAt < dayEnd {
                 sections[sections.count - 1].rows.append(row)
                 continue
@@ -135,10 +139,11 @@ public struct LibraryDetail: Equatable, Sendable {
     public var notes: NotesState
     /// The names of the people invited to the calendar event the recording belongs to, without the person using the Mac.
     public var attendees: [String]
+    public var screenshots: ScreenshotsState
 
     public init(
         session: SessionSummary, transcript: TranscriptState, player: PlayerAvailability, search: TranscriptSearch? = nil,
-        notes: NotesState = .none, attendees: [String] = []
+        notes: NotesState = .none, attendees: [String] = [], screenshots: ScreenshotsState = ScreenshotsState()
     ) {
         self.session = session
         self.transcript = transcript
@@ -146,6 +151,7 @@ public struct LibraryDetail: Equatable, Sendable {
         self.search = search
         self.notes = notes
         self.attendees = attendees
+        self.screenshots = screenshots
     }
 
     /// `transcriptionProgress` is the progress of the transcription now running, from 0 to 1, when the app knows it.
@@ -168,6 +174,8 @@ public struct LibraryState: Sendable {
     public var query: SearchQuery
     /// The transcript search result for `query`, by session id.
     public var matches: [Int64: TranscriptMatch]
+    /// The screenshot search result for `query`, by session id.
+    public var screenshotMatches: [Int64: ScreenshotMatch]
     public var selectedID: Int64?
     public var detail: LibraryDetail?
     /// Which view of the selected meeting is shown.
@@ -179,14 +187,17 @@ public struct LibraryState: Sendable {
     public var filterFocusRequest: Int
     /// The moment of the open transcript to show, or nil when nobody asked for one. It ends when the person moves elsewhere.
     public var reveal: TranscriptReveal?
+    /// The screenshot of the open Screenshots tab to show, or nil when nobody asked for one. It ends when the person moves elsewhere.
+    public var screenshotReveal: ScreenshotReveal?
     /// The moment the day headings ("Today", "Yesterday") are judged against.
     public var now: Date
     public var calendar: Calendar
 
     public init(
         sections: [LibrarySection], hasSessions: Bool, filter: String = "", query: SearchQuery = SearchQuery(""),
-        matches: [Int64: TranscriptMatch] = [:], selectedID: Int64? = nil, detail: LibraryDetail? = nil, detailTab: DetailTab = .transcript,
-        isAskShown: Bool = false, ask: AskState = AskState(), filterFocusRequest: Int = 0, reveal: TranscriptReveal? = nil, now: Date = .now,
+        matches: [Int64: TranscriptMatch] = [:], screenshotMatches: [Int64: ScreenshotMatch] = [:], selectedID: Int64? = nil,
+        detail: LibraryDetail? = nil, detailTab: DetailTab = .transcript, isAskShown: Bool = false, ask: AskState = AskState(),
+        filterFocusRequest: Int = 0, reveal: TranscriptReveal? = nil, screenshotReveal: ScreenshotReveal? = nil, now: Date = .now,
         calendar: Calendar = .current
     ) {
         self.sections = sections
@@ -194,6 +205,7 @@ public struct LibraryState: Sendable {
         self.filter = filter
         self.query = query
         self.matches = matches
+        self.screenshotMatches = screenshotMatches
         self.selectedID = selectedID
         self.detail = detail
         self.detailTab = detailTab
@@ -201,6 +213,7 @@ public struct LibraryState: Sendable {
         self.ask = ask
         self.filterFocusRequest = filterFocusRequest
         self.reveal = reveal
+        self.screenshotReveal = screenshotReveal
         self.now = now
         self.calendar = calendar
     }
@@ -240,6 +253,12 @@ public struct LibraryActions {
     public var openCitation: (AskCitation) -> Void
     /// Switches to the Transcript tab, shows the paragraph that holds a time in milliseconds and plays from it when the audio can play.
     public var revealInTranscript: (Int) -> Void
+    /// Opens a screenshot's picture in the default app.
+    public var openScreenshot: (Int64) -> Void
+    public var showScreenshotInFinder: (Int64) -> Void
+    /// Has the AI describe a screenshot, or describe it again.
+    public var describeScreenshot: (Int64) -> Void
+    public var showRecordingSettings: () -> Void
 
     public init(
         select: @escaping (Int64?) -> Void, setFilter: @escaping (String) -> Void, rename: @escaping (Int64, String) -> Void,
@@ -249,7 +268,9 @@ public struct LibraryActions {
         setBalance: @escaping (PlaybackState.Balance) -> Void, nextMatch: @escaping () -> Void, previousMatch: @escaping () -> Void,
         setTab: @escaping (DetailTab) -> Void, writeNotes: @escaping (Int64) -> Void, setAIExcluded: @escaping (Int64, Bool) -> Void,
         showAISettings: @escaping () -> Void, setAskShown: @escaping (Bool) -> Void, ask: @escaping (String, AskScope) -> Void,
-        cancelAsk: @escaping () -> Void, openCitation: @escaping (AskCitation) -> Void, revealInTranscript: @escaping (Int) -> Void
+        cancelAsk: @escaping () -> Void, openCitation: @escaping (AskCitation) -> Void, revealInTranscript: @escaping (Int) -> Void,
+        openScreenshot: @escaping (Int64) -> Void, showScreenshotInFinder: @escaping (Int64) -> Void,
+        describeScreenshot: @escaping (Int64) -> Void, showRecordingSettings: @escaping () -> Void
     ) {
         self.select = select
         self.setFilter = setFilter
@@ -275,5 +296,9 @@ public struct LibraryActions {
         self.cancelAsk = cancelAsk
         self.openCitation = openCitation
         self.revealInTranscript = revealInTranscript
+        self.openScreenshot = openScreenshot
+        self.showScreenshotInFinder = showScreenshotInFinder
+        self.describeScreenshot = describeScreenshot
+        self.showRecordingSettings = showRecordingSettings
     }
 }

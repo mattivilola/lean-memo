@@ -154,8 +154,9 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
 
     /// The Library window with the notes the AI wrote for the selected meeting.
     @Test func renderNotesImages() throws {
-        // Shorter than the notes of the other pictures, so the footer with the model and the Write Again button fits in the window.
+        // The notes are longer than the window; with one topic fewer the picture ends inside the decisions, not on their heading.
         var notes = LibraryFixtures.notes
+        notes.content.topics.removeLast()
         notes.content.decisions.removeLast()
         notes.content.actionItems.removeLast()
         var state = LibraryFixtures.state(tab: .notes, notes: .ready(notes, .available))
@@ -164,6 +165,17 @@ private let outputDirectory = ProcessInfo.processInfo.environment["LEANMEMO_WEBS
         for scheme in [ColorScheme.light, .dark] {
             let playback = PlaybackState(sessionID: LibraryFixtures.planning.id, position: 0, duration: 2_520, paragraphs: LibraryFixtures.paragraphs)
             try renderLibrary(state, playback: playback, as: "notes", scheme: scheme)
+        }
+    }
+
+    /// The Library window with the pictures taken during the selected meeting, each with the AI's description.
+    @Test func renderScreenshotsImages() throws {
+        LibraryFixtures.installDemoPictures()
+        var state = LibraryFixtures.state(tab: .screenshots, screenshots: LibraryFixtures.screenshotsState())
+        state.detail?.search = nil
+        for scheme in [ColorScheme.light, .dark] {
+            let playback = PlaybackState(sessionID: LibraryFixtures.planning.id, position: 0, duration: 2_520, paragraphs: LibraryFixtures.paragraphs)
+            try renderLibrary(state, playback: playback, as: "screenshots", scheme: scheme)
         }
     }
 

@@ -20,6 +20,7 @@ final class AppCommands {
     private let screenshots: ScreenshotService
     private let transcription: TranscriptionService
     private let notes: NotesService
+    private let descriptions: DescriptionService
     private let updates: Updates
     private let presentSettings: (SettingsPane?) -> Void
     private let presentLibrary: (Int64?) -> Void
@@ -33,7 +34,7 @@ final class AppCommands {
 
     init(
         coordinator: CaptureCoordinator, library: Library, settings: AppSettings, screenshots: ScreenshotService,
-        transcription: TranscriptionService, notes: NotesService, updates: Updates,
+        transcription: TranscriptionService, notes: NotesService, descriptions: DescriptionService, updates: Updates,
         presentSettings: @escaping (SettingsPane?) -> Void,
         presentLibrary: @escaping (Int64?) -> Void, presentWhatsNew: @escaping () -> Void,
         presentWelcomeGuide: @escaping () -> Void
@@ -44,6 +45,7 @@ final class AppCommands {
         self.screenshots = screenshots
         self.transcription = transcription
         self.notes = notes
+        self.descriptions = descriptions
         self.updates = updates
         self.presentSettings = presentSettings
         self.presentLibrary = presentLibrary
@@ -141,6 +143,18 @@ final class AppCommands {
         NSWorkspace.shared.activateFileViewerSelecting([store.storage.url(forRelativePath: screenshot.relativePath)])
     }
 
+    /// Shows the picture of a screenshot in Finder.
+    func showInFinder(screenshotID: Int64) {
+        guard let screenshot = try? store?.screenshot(id: screenshotID) else { return }
+        showInFinder(screenshot: screenshot)
+    }
+
+    /// Opens the picture of a screenshot in the default app.
+    func open(screenshotID: Int64) {
+        guard let store, let screenshot = try? store.screenshot(id: screenshotID) else { return }
+        NSWorkspace.shared.open(store.storage.url(forRelativePath: screenshot.relativePath))
+    }
+
     func deleteScreenshot(id: Int64) {
         perform("deleting a screenshot") { try store?.deleteScreenshot(id: id) }
     }
@@ -179,7 +193,13 @@ final class AppCommands {
         notes.write(sessionID: sessionID)
     }
 
-    /// Keeps a meeting from the AI, or allows it again. Notes being written for it are dropped; notes already written stay.
+    /// Has the connected AI describe a screenshot, or describe it again.
+    func describe(screenshotID: Int64) {
+        descriptions.describe(screenshotID: screenshotID)
+    }
+
+    /// Keeps a meeting from the AI, or allows it again. Notes and descriptions being written for it are dropped; the ones already
+    /// written stay.
     func setAIExcluded(_ isExcluded: Bool, for sessionID: Int64) {
         perform("changing whether a meeting is kept from the AI") { try store?.setAIExcluded(isExcluded, for: sessionID) }
         if isExcluded { notes.cancel(sessionID: sessionID) }
@@ -190,7 +210,7 @@ final class AppCommands {
         guard let store, let session = try? store.session(id: sessionID), session.status != .recording else { return }
         let segments = (try? store.segments(for: sessionID)) ?? []
         let text = MarkdownExport.document(
-            session: session, segments: segments, labels: MarkdownExport.Labels(me: L10n.string("transcript.me"), others: L10n.string("transcript.others")))
+            session: session, segments: segments, notes: (try? store.notes(for: sessionID))?.content, labels: Self.exportLabels)
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
         panel.nameFieldStringValue = MarkdownExport.fileName(for: session)
@@ -209,6 +229,16 @@ final class AppCommands {
         } else {
             panel.begin(completionHandler: write)
         }
+    }
+
+    private static var exportLabels: MarkdownExport.Labels {
+        MarkdownExport.Labels(
+            me: L10n.string("transcript.me"), others: L10n.string("transcript.others"), transcript: L10n.string("detail.tab.transcript"),
+            summary: L10n.string("notes.summary"), whoAndWhere: L10n.string("notes.whoAndWhere"),
+            participants: L10n.string("notes.participants"), place: L10n.string("notes.place"), companies: L10n.string("notes.companies"),
+            topics: L10n.string("notes.topics"), decisions: L10n.string("notes.decisions"), actionItems: L10n.string("notes.actionItems"),
+            openQuestions: L10n.string("notes.openQuestions"), ownerFormat: L10n.string("notes.owner", "%@"),
+            dueFormat: L10n.string("notes.due", "%@"))
     }
 
     private func perform(_ description: String, _ work: () throws -> Void) {

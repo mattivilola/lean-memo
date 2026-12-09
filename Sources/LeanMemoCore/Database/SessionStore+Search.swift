@@ -29,3 +29,34 @@ extension SessionStore {
         }
     }
 }
+
+extension SessionStore {
+    /// The sessions with at least one screenshot whose recognised text and description together contain every indexed term of `query`,
+    /// by session id. A screenshot that belongs to no recording is not searched. Sessions kept from the AI are searched too: this
+    /// search never leaves the Mac. Empty when the query has no indexed term.
+    public func searchScreenshots(_ query: SearchQuery) async throws -> [Int64: ScreenshotMatch] {
+        guard !query.indexedTerms.isEmpty else { return [:] }
+        let expression = query.matchExpression
+        let terms = query.indexedTerms
+        return try await database.writer.read { db in
+            // With one MIN() in the query, SQLite takes the bare columns from the row that has the minimum.
+            let rows = try Row.fetchCursor(
+                db,
+                sql: """
+                    SELECT screenshot.sessionID, COUNT(*) AS count, MIN(screenshot.takenAt) AS firstTakenAt, screenshot.id AS firstID,
+                           screenshot.offsetMs AS firstOffsetMs, screenshot.text AS firstText, screenshot.descriptionText AS firstDescription
+                    FROM screenshot_fts JOIN screenshot ON screenshot.id = screenshot_fts.rowid
+                    WHERE screenshot_fts MATCH ? AND screenshot.sessionID IS NOT NULL
+                    GROUP BY screenshot.sessionID
+                    """,
+                arguments: [expression])
+            var matches: [Int64: ScreenshotMatch] = [:]
+            while let row = try rows.next() {
+                matches[row["sessionID"]] = ScreenshotMatch(
+                    count: row["count"], firstScreenshotID: row["firstID"], firstOffsetMs: row["firstOffsetMs"],
+                    text: ScreenshotMatch.text(recognised: row["firstText"], description: row["firstDescription"], terms: terms))
+            }
+            return matches
+        }
+    }
+}
