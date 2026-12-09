@@ -29,11 +29,49 @@ private struct SettingsPaneHost: View {
     }
 }
 
-/// The one Settings window: toolbar tabs, one pane at a time, and a height that follows the pane.
+/// Where the Settings window goes for a pane.
+enum SettingsWindowFrame {
+    /// The frame for a window showing a pane `paneHeight` tall, with `chromeHeight` of title bar and toolbar. The window keeps its top-left corner
+    /// and its width, and takes the pane's height unless that is more than `visible` (a screen's visible frame) can hold; the pane then scrolls.
+    /// It moves up or down only as far as it must to lie within `visible`. Without a screen the pane's full height is used.
+    static func frame(paneHeight: CGFloat, chromeHeight: CGFloat, current: NSRect, visible: NSRect?) -> NSRect {
+        let height = chromeHeight + (visible.map { min(paneHeight, max($0.height - chromeHeight, 0)) } ?? paneHeight)
+        var frame = NSRect(x: current.minX, y: current.maxY - height, width: current.width, height: height)
+        if let visible { frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - height) }
+        return frame
+    }
+}
+
+/// Shows a pane at its full height and scrolls it when the window is shorter.
+final class SettingsScrollView: NSScrollView {
+    init() {
+        super.init(frame: .zero)
+        hasVerticalScroller = true
+        hasHorizontalScroller = false
+        autohidesScrollers = true
+        // The panes are exactly as wide as the window, so a scroller must not take any of that width.
+        scrollerStyle = .overlay
+        drawsBackground = false
+        borderType = .noBorder
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("Programmatic views only")
+    }
+
+    /// Makes `pane` the document and scrolls to its top. Hosting views are flipped, so the top is the origin and a pane shorter than the window stays at the top.
+    func show(_ pane: NSView) {
+        if documentView !== pane { documentView = pane }
+        contentView.scroll(to: .zero)
+        reflectScrolledClipView(contentView)
+    }
+}
+
+/// The one Settings window: toolbar tabs, one pane at a time, and a height that follows the pane up to the height of the screen.
 @MainActor
 final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDelegate {
     private let window: NSWindow
-    private let container = NSView()
+    private let scrollView = SettingsScrollView()
     private let model: SettingsModel
     private let artwork: BrandArtwork?
     private var hosts: [SettingsPane: NSHostingController<SettingsPaneHost>] = [:]
@@ -48,7 +86,7 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
         super.init()
         window.isReleasedWhenClosed = false
         window.delegate = self
-        window.contentView = container
+        window.contentView = scrollView
         let toolbar = NSToolbar(identifier: "LeanMemoSettings")
         toolbar.delegate = self
         toolbar.displayMode = .iconAndLabel
@@ -82,13 +120,10 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
 
     private func select(_ pane: SettingsPane, animate: Bool) {
         let host = hosts[pane] ?? makeHost(for: pane)
-        if let old = hosts[current], old !== host { old.view.removeFromSuperview() }
         current = pane
         window.title = pane.title()
         window.toolbar?.selectedItemIdentifier = NSToolbarItem.Identifier(pane.rawValue)
-        host.view.autoresizingMask = [.width, .minYMargin]
         host.view.alphaValue = animate ? 0 : 1
-        if host.view.superview == nil { container.addSubview(host.view) }
         resize(to: host, animate: animate)
         if animate {
             NSAnimationContext.runAnimationGroup { context in
@@ -113,13 +148,12 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
 
     private func resize(to host: NSHostingController<SettingsPaneHost>, animate: Bool) {
         let size = host.sizeThatFits(in: CGSize(width: SettingsLayout.paneWidth, height: .greatestFiniteMagnitude))
-        let content = NSRect(origin: .zero, size: size)
-        var frame = window.frameRect(forContentRect: content)
-        frame.origin = window.frame.origin
-        frame.origin.y += window.frame.height - frame.height
-        host.view.frame = NSRect(x: 0, y: 0, width: size.width, height: size.height)
+        let chromeHeight = window.frameRect(forContentRect: NSRect(origin: .zero, size: size)).height - size.height
+        let frame = SettingsWindowFrame.frame(
+            paneHeight: size.height, chromeHeight: chromeHeight, current: window.frame, visible: (window.screen ?? NSScreen.main)?.visibleFrame)
+        host.view.frame = NSRect(origin: .zero, size: size)
+        scrollView.show(host.view)
         window.setFrame(frame, display: true, animate: animate)
-        host.view.frame = NSRect(x: 0, y: container.bounds.height - size.height, width: container.bounds.width, height: size.height)
     }
 
     // MARK: Toolbar
