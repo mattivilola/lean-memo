@@ -37,14 +37,14 @@
     // In the same edit, set the matching HTML data-link anchors' href and enabled
     // label, and remove aria-disabled. This keeps the links usable without JavaScript.
     window.LEAN_MEMO_LINKS = Object.freeze({
-      download: '',
+      download: 'https://github.com/mattivilola/lean-memo/releases/latest/download/Lean-Memo.dmg',
       buy: 'https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH',
-      source: '',
-      releases: '',
+      source: 'https://github.com/mattivilola/lean-memo',
+      releases: 'https://github.com/mattivilola/lean-memo/releases',
       privacy: '',
       terms: '',
       refunds: '',
-      licence: '',
+      licence: 'https://github.com/mattivilola/lean-memo/blob/main/LICENSE',
       legalNotice: '',
       support: '',
       leanTerm: 'https://leanterm.com/',
@@ -265,7 +265,6 @@
     .price-card { padding: clamp(1.35rem, 3.8vw, 2.75rem); border: 1px solid var(--line); border-radius: var(--radius); background: var(--soft); }
     .price { color: var(--ink); font-size: clamp(2.15rem, 5vw, 4rem); font-weight: 750; letter-spacing: -.055em; line-height: 1.06; }
     .price-note { margin-top: .5rem; color: var(--muted); }
-    body:has(.hero a[data-link="download"][href]) .purchase-note { display: none; }
     .price-details { margin: 1.25rem 0; padding: 1rem 0 0 1.2rem; border-top: 1px solid var(--line); }
     .price-details li { padding: .17rem 0; }
     .faq { border-top: 1px solid var(--line); }
@@ -337,7 +336,7 @@
         <a href="#faq">FAQ</a>
       </nav>
       <div class="actions">
-        <a class="button secondary" role="link" data-link="download" data-label="Download" aria-disabled="true">Download soon</a>
+        <a class="button secondary" data-link="download" href="https://github.com/mattivilola/lean-memo/releases/latest/download/Lean-Memo.dmg">Download now</a>
         <a class="button" data-link="buy" href="https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH">Buy now</a>
       </div>
     </div>
@@ -350,11 +349,10 @@
         <h1 id="hero-title">Lean Memo remembers your meetings. <span>Right on your Mac.</span></h1>
         <p>A native macOS menu-bar app that records both sides of calls, transcribes them on your Mac, and makes them searchable. Open source. €69 once for the official v1 licence.</p>
         <div class="actions">
-          <a class="button" role="link" data-link="download" data-label="Download for Mac" aria-disabled="true">Download coming soon</a>
+          <a class="button" data-link="download" href="https://github.com/mattivilola/lean-memo/releases/latest/download/Lean-Memo.dmg">Download now</a>
           <a class="button secondary" data-link="buy" href="https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH">Buy now</a>
         </div>
-        <p class="requirements">macOS 26 or later · Apple silicon</p>
-        <p class="requirements purchase-note">You can buy a v1 licence now. The signed Mac download is coming soon.</p>
+        <p class="requirements">macOS 26 or later · Apple silicon · <a data-link="releases" href="https://github.com/mattivilola/lean-memo/releases">Releases</a></p>
       </div>
       <figure class="demo" id="hero-demo">
         <div class="demo-window" aria-hidden="true">
@@ -516,9 +514,9 @@
       <div>
         <!-- CLAIM-PENDING: Add performance, battery or memory figures only after measurement. -->
         <p>Lean Memo is licensed under AGPL-3.0 or later. Its source code lets anyone verify the privacy claims.</p>
-        <p>You can build it yourself for free. The v1 licence is for the upcoming signed, notarized build with automatic updates and support.</p>
+        <p>You can build it yourself for free. The official build is signed and notarized and includes automatic updates and support.</p>
         <div class="actions source-actions">
-          <a class="button secondary" role="link" data-link="source" data-label="View source" aria-disabled="true">Source coming soon</a>
+          <a class="button secondary" data-link="source" href="https://github.com/mattivilola/lean-memo">View source</a>
         </div>
       </div>
     </section>
@@ -536,7 +534,7 @@
           <li>All 1.x updates included. Version 2.0 will be a paid upgrade.</li>
           <li>14-day refund.</li>
         </ul>
-        <p class="price-note purchase-note">The signed Mac download is coming soon. This checkout is for the v1 licence.</p>
+        <p class="price-note">The official build requires a licence key to record.</p>
         <div class="actions">
           <a class="button" data-link="buy" href="https://buy.polar.sh/polar_cl_QVdkLgZV4fYzUScxWh6gTLrpKsJ6IWi5arRGr4TRcoH">Buy now</a>
         </div>
@@ -552,7 +550,7 @@
         <details><summary>Where is my data?</summary><p>The app stores audio, transcripts and screenshots in the recordings folder you choose. Check that the folder is local if you want those files to stay on your Mac.</p></details>
         <details><summary>Which Macs does it run on?</summary><p>Lean Memo requires an Apple silicon Mac running macOS 26 or later.</p></details>
         <details><summary>Which languages does it transcribe?</summary><p>You can select English, Finnish or Spanish, or let the local model detect the language automatically.</p></details>
-        <details><summary>Why pay if it is open source?</summary><p>You can build Lean Memo yourself for free. The paid licence is for the upcoming signed and notarized v1 build, automatic updates and support.</p></details>
+        <details><summary>Why pay if it is open source?</summary><p>You can build Lean Memo yourself for free. The paid licence activates the official build, which includes automatic updates and support.</p></details>
         <details><summary>Does it join my calls as a bot?</summary><p>No. Lean Memo records on your Mac and nothing joins the call.</p></details>
         <details><summary>Do I need an AI subscription?</summary><p>No. Recording, transcription and search run locally and need no AI subscription.</p></details>
       </div>
@@ -607,11 +605,11 @@
         <a role="link" data-link="privacy" data-label="Privacy policy" aria-disabled="true">Privacy policy (soon)</a>
         <a role="link" data-link="terms" data-label="Terms" aria-disabled="true">Terms (soon)</a>
         <a role="link" data-link="refunds" data-label="Refunds" aria-disabled="true">Refunds (soon)</a>
-        <a role="link" data-link="licence" data-label="Licence" aria-disabled="true">Licence (soon)</a>
+        <a data-link="licence" href="https://github.com/mattivilola/lean-memo/blob/main/LICENSE">Licence</a>
         <a role="link" data-link="legalNotice" data-label="Legal notice" aria-disabled="true">Legal notice (soon)</a>
         <a role="link" data-link="support" data-label="Support" aria-disabled="true">Support (soon)</a>
-        <a role="link" data-link="source" data-label="Source" aria-disabled="true">Source (soon)</a>
-        <a role="link" data-link="releases" data-label="Releases" aria-disabled="true">Releases (soon)</a>
+        <a data-link="source" href="https://github.com/mattivilola/lean-memo">Source</a>
+        <a data-link="releases" href="https://github.com/mattivilola/lean-memo/releases">Releases</a>
       </nav>
     </div>
   </footer>
