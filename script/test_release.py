@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from subprocess import CompletedProcess
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -184,6 +184,17 @@ class GitHubTests(unittest.TestCase):
         responses = [CompletedProcess([], 1, "", "HTTP 404"), CompletedProcess([], 0, json.dumps([draft]), "")]
         with patch.object(release, "command", side_effect=responses):
             self.assertEqual(release.gh_api("releases/tags/v0.1.1"), draft)
+
+    def test_a_draft_that_is_listed_late_is_waited_for(self) -> None:
+        draft = {"tag_name": "v0.1.1", "draft": True, "id": 123}
+        with patch.object(release, "gh_api", side_effect=[None, None, draft]), patch.object(release.time, "sleep") as sleep:
+            self.assertEqual(release.created_draft("v0.1.1"), draft)
+        self.assertEqual(sleep.call_args_list, [call(release.DRAFT_READ_PAUSE)] * 2)
+
+    def test_a_draft_that_never_appears_is_given_up_on(self) -> None:
+        with patch.object(release, "gh_api", return_value=None) as read, patch.object(release.time, "sleep"):
+            self.assertIsNone(release.created_draft("v0.1.1"))
+        self.assertEqual(read.call_count, release.DRAFT_READ_ATTEMPTS)
 
     def test_github_missing_tag_commit_422_is_distinct_from_other_failures(self) -> None:
         with patch.object(release, "command") as run:

@@ -51,6 +51,9 @@ FEED_URL = f"https://github.com/{REPO}/releases/latest/download/{APPCAST_NAME}"
 ASSET_BASE_URL = f"https://github.com/{REPO}/releases/download"
 INSTALL_PATH = Path(f"/Applications/{APP_NAME}.app")
 SYSTEM_REQUIREMENT = "Requires macOS 26 or later and Apple silicon."
+# GitHub lists a draft release a moment after it is created.
+DRAFT_READ_ATTEMPTS = 6
+DRAFT_READ_PAUSE = 10.0
 
 
 class ReleaseError(RuntimeError):
@@ -353,6 +356,17 @@ def gh_api(path: str) -> dict[str, Any] | list[Any] | None:
         return json.loads(result.stdout or "null")
     except json.JSONDecodeError as error:
         raise ReleaseError(f"GitHub returned invalid JSON for {path}") from error
+
+
+def created_draft(tag: str) -> dict[str, Any] | list[Any] | None:
+    """Reads the draft release just created, waiting for GitHub to list it."""
+    for attempt in range(DRAFT_READ_ATTEMPTS):
+        if attempt:
+            time.sleep(DRAFT_READ_PAUSE)
+        draft = gh_api(f"releases/tags/{tag}")
+        if draft is not None:
+            return draft
+    return None
 
 
 def remote_release_state(version: str, source_sha: str) -> dict[str, Any] | None:
@@ -984,7 +998,7 @@ def publish(version: str) -> None:
             "--title", f"{APP_NAME} {version}",
             "--notes-file", str(notes_path),
         ])
-        release_data = gh_api(f"releases/tags/{tag}")
+        release_data = created_draft(tag)
     if not isinstance(release_data, dict):
         raise ReleaseError(f"Could not read GitHub draft release {tag}")
     already_published = not release_data.get("draft", False)
