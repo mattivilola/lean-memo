@@ -5,6 +5,8 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
+- Storage now tells its two settings apart: **Deleted automatically** is the daily rule for audio, and **Clean up now** deletes older recordings once, by hand.
+
 ## 0.2.0 - 2026-12-09
 
 - Audio can now be kept for 6 months or 1 year, next to 7, 30 and 90 days and forever.

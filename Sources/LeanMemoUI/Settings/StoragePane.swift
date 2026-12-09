@@ -108,6 +108,7 @@ public struct StoragePane: View {
     public var body: some View {
         SettingsForm {
             usageSection
+            retentionSection
             cleanUpSection
         }
         .onAppear(perform: actions.appeared)
@@ -134,6 +135,13 @@ public struct StoragePane: View {
             }
             StorageBreakdown(usage: state.usage)
             diskRow
+        }
+    }
+
+    // MARK: Automatic deletion
+
+    private var retentionSection: some View {
+        Section(t("storage.retention.title")) {
             Picker(t("storage.retention"), selection: Binding(get: { state.retention }, set: { actions.setRetention($0) })) {
                 Text(t("retention.sevenDays")).tag(AudioRetention.days7)
                 Text(t("retention.thirtyDays")).tag(AudioRetention.days30)
@@ -165,6 +173,7 @@ public struct StoragePane: View {
 
     private var cleanUpSection: some View {
         Section(t("storage.cleanup")) {
+            Text(t("storage.cleanup.detail")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Picker(t("storage.cleanup.age"), selection: Binding(get: { state.age }, set: { actions.setAge($0) })) {
                 ForEach(CleanUp.Age.allCases, id: \.self) { Text(title(of: $0)).tag($0) }
             }

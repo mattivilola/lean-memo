@@ -199,9 +199,11 @@
 "storage.other" = "Muut";
 "storage.none" = "Ei mitään";
 "storage.disk" = "%1$@ vapaana, yhteensä %2$@ (%3$@)";
+"storage.retention.title" = "Poistetaan automaattisesti";
 "storage.retention" = "Säilytä äänet";
-"storage.retention.detail" = "Vanhemmat äänitiedostot poistetaan automaattisesti. Kokousluettelo säilyy.";
-"storage.cleanup" = "Siivous";
+"storage.retention.detail" = "Lean Memo poistaa tätä vanhemmat äänet itse joka päivä. Kuvakaappaukset, litteraatit, muistiinpanot ja kokousluettelo säilyvät.";
+"storage.cleanup" = "Siivoa nyt";
+"storage.cleanup.detail" = "Poista vanhemmat tallenteet kerralla käsin. Valitset, poistetaanko vain ääni- ja kuvakaappaustiedostot vai kokoukset kokonaan.";
 "storage.cleanup.age" = "Tallenteen ikä vähintään";
 "storage.age.all" = "Kaikki tallenteet";
 "storage.cleanup.summary" = "%1$@, ääntä %2$@ ja näyttökuvia %3$@";

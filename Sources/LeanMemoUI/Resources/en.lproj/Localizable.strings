@@ -199,9 +199,11 @@
 "storage.other" = "Other";
 "storage.none" = "None";
 "storage.disk" = "%1$@ free of %2$@ on %3$@";
+"storage.retention.title" = "Deleted automatically";
 "storage.retention" = "Keep audio for";
-"storage.retention.detail" = "Older audio files are deleted automatically. The list of meetings is kept.";
-"storage.cleanup" = "Clean up";
+"storage.retention.detail" = "Every day, Lean Memo deletes audio older than this by itself. Screenshots, transcripts, notes and the list of meetings are kept.";
+"storage.cleanup" = "Clean up now";
+"storage.cleanup.detail" = "Delete older recordings once, by hand. You choose whether only their audio and screenshot files go, or the meetings as a whole.";
 "storage.cleanup.age" = "Recordings older than";
 "storage.age.all" = "All recordings";
 "storage.cleanup.summary" = "%1$@, %2$@ of audio and %3$@ of screenshots";

@@ -199,9 +199,11 @@
 "storage.other" = "Otros";
 "storage.none" = "Ninguno";
 "storage.disk" = "%1$@ libres de %2$@ en %3$@";
+"storage.retention.title" = "Se elimina automáticamente";
 "storage.retention" = "Conservar el audio";
-"storage.retention.detail" = "Los archivos de audio antiguos se eliminan automáticamente. La lista de reuniones se conserva.";
-"storage.cleanup" = "Limpieza";
+"storage.retention.detail" = "Cada día, Lean Memo elimina por sí solo el audio más antiguo que esto. Las capturas de pantalla, las transcripciones, las notas y la lista de reuniones se conservan.";
+"storage.cleanup" = "Limpiar ahora";
+"storage.cleanup.detail" = "Elimina las grabaciones antiguas una vez, a mano. Tú eliges si se eliminan solo sus archivos de audio y capturas de pantalla o las reuniones enteras.";
 "storage.cleanup.age" = "Grabaciones de más de";
 "storage.age.all" = "Todas las grabaciones";
 "storage.cleanup.summary" = "%1$@, %2$@ de audio y %3$@ de capturas";
