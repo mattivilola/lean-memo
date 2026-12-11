@@ -88,6 +88,10 @@ public struct RecordingIndicatorView: View {
         HStack(spacing: 0) {
             controls
             if state != .paused {
+                iconButton(microphoneTitle, color: state == .muted ? BrandColor.Screen.recording : BrandColor.Screen.muted,
+                           action: actions.toggleMicrophoneMute) {
+                    Image(systemName: state == .muted ? "mic.slash.fill" : "mic.fill")
+                }
                 iconButton(t("action.screenshot"), action: actions.takeScreenshot) { Image(systemName: "camera.fill") }
             }
             if automaticScreenshots != .off {
@@ -109,7 +113,7 @@ public struct RecordingIndicatorView: View {
                 Button(t("action.resume"), action: actions.resume)
             } else {
                 Button(t("action.pause"), action: actions.pause)
-                Button(state == .muted ? t("action.unmute") : t("action.mute"), action: actions.toggleMicrophoneMute)
+                Button(microphoneTitle, action: actions.toggleMicrophoneMute)
             }
             if state != .paused {
                 Divider()
@@ -142,17 +146,24 @@ public struct RecordingIndicatorView: View {
         .accessibilityValue(stateDescription)
     }
 
-    private func iconButton(_ title: String, action: @escaping () -> Void, @ViewBuilder symbol: () -> some View) -> some View {
+    private func iconButton(
+        _ title: String, color: Color = BrandColor.Screen.muted, action: @escaping () -> Void,
+        @ViewBuilder symbol: () -> some View
+    ) -> some View {
         Button(action: action) {
             symbol()
                 .font(.caption)
-                .foregroundStyle(BrandColor.Screen.muted)
+                .foregroundStyle(color)
                 .frame(minWidth: 24, minHeight: 24)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(title)
         .accessibilityLabel(title)
+    }
+
+    private var microphoneTitle: String {
+        state == .muted ? t("action.unmute") : t("action.mute")
     }
 
     private var toggleTitle: String {
