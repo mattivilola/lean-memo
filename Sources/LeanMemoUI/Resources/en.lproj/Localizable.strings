@@ -575,6 +575,14 @@
 "screenshots.kind.other" = "Other";
 "screenshots.textOnScreen" = "Text on screen";
 "screenshots.open" = "Open";
+"screenshots.view" = "View Screenshot";
+"screenshots.previous" = "Previous Screenshot";
+"screenshots.next" = "Next Screenshot";
+"screenshots.saveAs" = "Save As…";
+"screenshots.zoomIn" = "Zoom In";
+"screenshots.zoomOut" = "Zoom Out";
+"screenshots.fit" = "Fit to Window";
+"screenshots.unavailable" = "This screenshot is unavailable.";
 "screenshots.quickLook" = "Quick Look";
 "screenshots.copyImage" = "Copy Image";
 "screenshots.describe" = "Describe";

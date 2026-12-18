@@ -51,7 +51,7 @@ struct ScreenshotThumbnail: View {
     let url: URL
     /// The size of the picture in pixels, so the space is kept before the picture is decoded.
     let pixelSize: CGSize
-    /// Called when the picture is clicked: it is shown large.
+    /// Called when the picture is clicked: it opens in the screenshot viewer.
     let preview: () -> Void
     @State private var image: CGImage?
     @State private var isMissing = false
@@ -62,7 +62,7 @@ struct ScreenshotThumbnail: View {
         Button(action: preview) { picture(in: shape) }
             .buttonStyle(.plain)
             .disabled(image == nil)
-            .help(t("screenshots.quickLook"))
+            .help(t("screenshots.view"))
             .pointerStyle(.zoomIn)
             .accessibilityHidden(true)
             .task(id: url) {

@@ -17,7 +17,7 @@ struct ScreenshotsView: View {
     let actions: LibraryActions
     @State private var markedNumber: Int?
     @State private var previewedURL: URL?
-    @State private var previewMenu: ScreenshotPreviewMenu?
+    @State private var viewer: ScreenshotViewer?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let t = Strings()
 
@@ -34,17 +34,18 @@ struct ScreenshotsView: View {
                         ForEach(state.cards) { card in
                             ScreenshotCardView(
                                 card: card, canDescribe: state.canDescribe, isMarked: isMarked(card), actions: actions,
-                                preview: { previewedURL = card.url })
+                                preview: { showViewer(card.url, in: urls) }, quickLook: { previewedURL = card.url })
                                 .id(card.id)
                         }
                     }
                     .padding(20)
                 }
                 .quickLookPreview($previewedURL, in: urls)
-                .onChange(of: previewedURL == nil ? [] : urls, initial: true) { _, previews in
-                    previewMenu = previews.isEmpty ? nil : ScreenshotPreviewMenu(urls: previews, title: t("screenshots.copyImage"))
+                .onChange(of: urls) { _, files in viewer?.updateFiles(files) }
+                .onDisappear {
+                    viewer?.close()
+                    viewer = nil
                 }
-                .onDisappear { previewMenu = nil }
                 .task {
                     // The cards have not been laid out when the tab appears, so the screenshot asked for is scrolled to a moment later.
                     await Task.yield()
@@ -61,6 +62,13 @@ struct ScreenshotsView: View {
                 }
             }
         }
+    }
+
+    private func showViewer(_ url: URL, in files: [URL]) {
+        let window = viewer ?? ScreenshotViewer()
+        viewer = window
+        window.display(url, in: files)
+        window.makeKeyAndOrderFront(nil)
     }
 
     /// A card that matches the search, or that a citation pointed to, is marked the way the transcript marks a match.
@@ -85,6 +93,7 @@ private struct ScreenshotCardView: View {
     let isMarked: Bool
     let actions: LibraryActions
     let preview: () -> Void
+    let quickLook: () -> Void
     @State private var isExpanded = false
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
@@ -133,7 +142,8 @@ private struct ScreenshotCardView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAction(named: t("notes.showInTranscript", time)) { actions.revealInTranscript(offsetMs) }
-        .accessibilityAction(named: t("screenshots.quickLook"), preview)
+        .accessibilityAction(named: t("screenshots.view"), preview)
+        .accessibilityAction(named: t("screenshots.quickLook"), quickLook)
         .accessibilityAction(named: t("screenshots.open")) { actions.openScreenshot(id) }
         .accessibilityAction(named: t("row.showInFinder")) { actions.showScreenshotInFinder(id) }
         .accessibilityActions {
@@ -162,7 +172,8 @@ private struct ScreenshotCardView: View {
                 .foregroundStyle(.secondary)
             Spacer(minLength: 8)
             Menu {
-                Button(t("screenshots.quickLook"), systemImage: "eye", action: preview)
+                Button(t("screenshots.view"), systemImage: "photo", action: preview)
+                Button(t("screenshots.quickLook"), systemImage: "eye", action: quickLook)
                 Button(t("screenshots.open"), systemImage: "arrow.up.forward.app") { actions.openScreenshot(id) }
                 Button(t("row.showInFinder"), systemImage: "folder") { actions.showScreenshotInFinder(id) }
                 if canDescribe, card.activity != .describing {
