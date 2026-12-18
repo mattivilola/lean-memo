@@ -4,6 +4,7 @@
 import AppKit
 import LeanMemoCore
 import LeanMemoUI
+import Observation
 import SwiftUI
 
 /// A borderless panel that floats over every Space without taking focus from the app in front.
@@ -63,8 +64,14 @@ private struct NoticeHost: View {
     }
 }
 
-private struct IndicatorHost: View {
+@MainActor @Observable
+final class IndicatorPresentation {
+    var isPresented = false
+}
+
+struct IndicatorHost: View {
     let coordinator: CaptureCoordinator
+    let presentation: IndicatorPresentation
     let model: SettingsModel
     let automaticScreenshots: AutomaticScreenshots
     let meter: LiveMeter
@@ -72,15 +79,23 @@ private struct IndicatorHost: View {
     let artwork: BrandArtwork?
 
     var body: some View {
-        RecordingIndicatorView(state: state, meter: meter, actions: actions, automaticScreenshots: model.automaticScreenshotsStatus(automaticScreenshots))
-            .environment(\.brandArtwork, artwork)
+        Group {
+            if let state = Self.state(for: coordinator.phase, isPresented: presentation.isPresented) {
+                RecordingIndicatorView(state: state, meter: meter, actions: actions, automaticScreenshots: model.automaticScreenshotsStatus(automaticScreenshots))
+            } else {
+                EmptyView()
+            }
+        }
+        .environment(\.brandArtwork, artwork)
     }
 
-    private var state: RecordingIndicatorState {
-        switch coordinator.phase {
-        case .paused: .paused
-        case .recording(let capture) where capture.isMicMuted: .muted
-        default: .recording
+    static func state(for phase: CapturePhase, isPresented: Bool) -> RecordingIndicatorState? {
+        guard isPresented else { return nil }
+        switch phase {
+        case .paused: return .paused
+        case .recording(let capture) where capture.isMicMuted: return .muted
+        case .recording: return .recording
+        default: return nil
         }
     }
 }
@@ -103,6 +118,7 @@ final class OverlayController {
     private var noticeTask: Task<Void, Never>?
     private let bannerPanel: FloatingPanel
     private let indicatorPanel: FloatingPanel
+    private let indicatorPresentation = IndicatorPresentation()
     private var autoHideTask: Task<Void, Never>?
     private var resizeObservers: [any NSObjectProtocol] = []
     private var lastSizes: [ObjectIdentifier: NSSize] = [:]
@@ -119,8 +135,8 @@ final class OverlayController {
         bannerPanel = FloatingPanel(rootView: BannerHost(coordinator: coordinator, actions: commands.bannerActions, artwork: artwork))
         indicatorPanel = FloatingPanel(
             rootView: IndicatorHost(
-                coordinator: coordinator, model: model, automaticScreenshots: automaticScreenshots, meter: meterDriver.meter,
-                actions: commands.indicatorActions, artwork: artwork))
+                coordinator: coordinator, presentation: indicatorPresentation, model: model, automaticScreenshots: automaticScreenshots,
+                meter: meterDriver.meter, actions: commands.indicatorActions, artwork: artwork))
         for panel in [bannerPanel, indicatorPanel] {
             resizeObservers.append(NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self, weak panel] _ in
                 MainActor.assumeIsolated {
@@ -180,7 +196,14 @@ final class OverlayController {
         case .automatic: isShown = isActive && !isStatusItemOnScreen()
         }
         meterDriver.setVisible(isShown, for: .indicator)
-        if isShown { show(indicatorPanel) } else { hide(indicatorPanel) }
+        if isShown {
+            indicatorPresentation.isPresented = true
+            show(indicatorPanel)
+        } else {
+            hide(indicatorPanel) { [indicatorPresentation] in
+                indicatorPresentation.isPresented = false
+            }
+        }
     }
 
     // MARK: Launch notice
@@ -255,14 +278,20 @@ final class OverlayController {
         }
     }
 
-    private func hide(_ panel: FloatingPanel) {
-        guard panel.isVisible else { return }
+    private func hide(_ panel: FloatingPanel, afterFade: (@MainActor () -> Void)? = nil) {
+        guard panel.isVisible else {
+            afterFade?()
+            return
+        }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.15
             panel.animator().alphaValue = 0
         } completionHandler: {
             MainActor.assumeIsolated {
-                if panel.alphaValue == 0 { panel.orderOut(nil) }
+                if panel.alphaValue == 0 {
+                    panel.orderOut(nil)
+                    afterFade?()
+                }
             }
         }
     }

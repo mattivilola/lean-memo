@@ -71,25 +71,68 @@ struct RecordingBadge: View {
     let ring: Color
     var breathes = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.holdsIllustrationsStill) private var holdsStill
+    @State private var isWindowVisible = false
+    private let powerMonitor = PowerMonitor.shared
 
-    var body: some View {
-        if breathes && !reduceMotion {
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-                dot(glow: 0.35 + 0.35 * (sin(context.date.timeIntervalSinceReferenceDate * .pi) + 1) / 2)
-            }
-        } else {
-            dot(glow: breathes ? 0.5 : 0)
-        }
+    private var shouldPulse: Bool {
+        AnimationActivityPolicy.shouldPulseBadge(
+            breathes: breathes, reduceMotion: reduceMotion, holdsStill: holdsStill,
+            lowPowerMode: powerMonitor.isLowPowerModeEnabled, windowVisible: isWindowVisible)
     }
 
-    private func dot(glow: Double) -> some View {
+    var body: some View {
         Circle()
             .fill(color)
             .frame(width: diameter, height: diameter)
             .overlay(Circle().strokeBorder(ring, lineWidth: 2).padding(-2))
-            .shadow(color: color.opacity(glow), radius: 5)
+            .background { glow }
+            .background {
+                if breathes {
+                    Color.clear
+                        .onWindowVisibilityChange { isWindowVisible = $0 }
+                }
+            }
             .padding(2)
             .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var glow: some View {
+        let glowDiameter = ring == .clear ? diameter : diameter + 4
+        if shouldPulse {
+            PulsingGlow(diameter: glowDiameter, color: color)
+        } else if breathes {
+            Circle()
+                .fill(color)
+                .frame(width: glowDiameter, height: glowDiameter)
+                .shadow(color: color.opacity(0.5), radius: 5)
+        }
+    }
+}
+
+private struct PulsingGlow: View {
+    private static let shadowMargin: CGFloat = 12
+
+    let diameter: CGFloat
+    let color: Color
+    @State private var isHigh = false
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: diameter, height: diameter)
+            .shadow(color: color, radius: 5)
+            // Keep the shadow inside the offscreen texture before rasterizing so the blur is not clipped.
+            .padding(Self.shadowMargin)
+            .drawingGroup()
+            .padding(-Self.shadowMargin)
+            .opacity(isHigh ? 0.70 : 0.35)
+            .onAppear {
+                isHigh = false
+                withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
+                    isHigh = true
+                }
+            }
     }
 }
 

@@ -140,6 +140,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             transcription: transcription, updates: updates, ai: ai,
             contextAccess: ContextAccess(settings: settings, location: location, calendar: calendar))
         let meterDriver = MeterDriver(recorder: recorder)
+        observeChanges(of: { [coordinator] in
+            if case .paused = coordinator.phase { true } else { false }
+        }, apply: { [meterDriver] in meterDriver.setPaused($0) })
         let artwork = MenuBarArtwork.image(named: "idle", isTemplate: true).map {
             BrandArtwork(appIcon: Image(nsImage: NSApp.applicationIconImage), symbol: Image(nsImage: $0), menuBar: MenuBarArtwork.guideIcons)
         }
@@ -291,6 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let timer = Timer(timeInterval: 86_400, repeats: true) { [weak coordinator] _ in
             MainActor.assumeIsolated { coordinator?.runRetention() }
         }
+        timer.tolerance = 3_600
         RunLoop.main.add(timer, forMode: .common)
         retentionTimer = timer
     }

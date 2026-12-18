@@ -101,36 +101,48 @@ private struct CountdownBanner: View {
     let deadline: Date
     let actions: BannerActions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.holdsIllustrationsStill) private var holdsStill
+    @State private var isWindowVisible = false
+    private let powerMonitor = PowerMonitor.shared
     private let t = Strings()
 
+    private var isPaused: Bool {
+        AnimationActivityPolicy.shouldPauseTimeline(holdsStill: holdsStill, windowVisible: isWindowVisible)
+    }
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: reduceMotion ? 1 : 1.0 / 30)) { context in
-            let remaining = max(deadline.timeIntervalSince(context.date), 0)
-            HStack(spacing: 12) {
-                AppIcon(size: 44)
-                VStack(alignment: .leading, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(t("status.detected", app))
-                            .font(.headline)
-                            .foregroundStyle(BrandColor.Screen.ink)
-                            .lineLimit(1)
+        HStack(spacing: 12) {
+            AppIcon(size: 44)
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(t("status.detected", app))
+                        .font(.headline)
+                        .foregroundStyle(BrandColor.Screen.ink)
+                        .lineLimit(1)
+                    TimelineView(.animation(minimumInterval: 1, paused: isPaused)) { context in
+                        let remaining = max(deadline.timeIntervalSince(context.date), 0)
                         Text(t("banner.countdown", Int(remaining.rounded(.up))))
                             .font(.subheadline)
                             .monospacedDigit()
                             .foregroundStyle(BrandColor.Screen.muted)
                             .lineLimit(1)
                     }
-                    .accessibilityElement(children: .combine)
-                    buttons
                 }
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 12)
-            .padding(.bottom, 15)
-            .overlay(alignment: .bottomLeading) {
-                CountdownLine(fraction: (reduceMotion ? remaining.rounded(.up) : remaining) / CaptureStateMachine.countdown)
+                .accessibilityElement(children: .combine)
+                buttons
             }
         }
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 15)
+        .overlay(alignment: .bottomLeading) {
+            let coarseStep = reduceMotion || powerMonitor.isLowPowerModeEnabled
+            TimelineView(.animation(minimumInterval: coarseStep ? 1 : 1.0 / 30, paused: isPaused)) { context in
+                let remaining = max(deadline.timeIntervalSince(context.date), 0)
+                CountdownLine(fraction: (coarseStep ? remaining.rounded(.up) : remaining) / CaptureStateMachine.countdown)
+            }
+        }
+        .onWindowVisibilityChange { isWindowVisible = $0 }
     }
 
     private var buttons: some View {
@@ -162,14 +174,14 @@ private struct CountdownLine: View {
     let fraction: Double
 
     var body: some View {
-        GeometryReader { proxy in
-            Rectangle()
-                .fill(BrandColor.Screen.accent)
-                .frame(width: proxy.size.width * min(max(fraction, 0), 1), height: 3)
-                .shadow(color: BrandColor.Screen.accent.opacity(0.8), radius: 4)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-        }
-        .accessibilityHidden(true)
+        let clamped = min(max(fraction, 0), 1)
+        Rectangle()
+            .fill(BrandColor.Screen.accent)
+            .frame(height: 3)
+            .shadow(color: BrandColor.Screen.accent.opacity(0.8), radius: 4)
+            .scaleEffect(x: clamped, y: 1, anchor: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .accessibilityHidden(true)
     }
 }
 

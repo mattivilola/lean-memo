@@ -265,6 +265,7 @@ final class AudioPlayer {
             let timer = Timer(timeInterval: Self.positionInterval, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.tick() }
             }
+            timer.tolerance = Self.positionInterval * 0.2
             RunLoop.main.add(timer, forMode: .common)
             self.timer = timer
         } else if !shouldRun {

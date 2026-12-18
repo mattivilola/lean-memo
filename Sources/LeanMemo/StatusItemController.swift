@@ -4,6 +4,7 @@
 import AppKit
 import LeanMemoCore
 import LeanMemoUI
+import QuartzCore
 
 /// The menu-bar item: the indicator for the capture state, the popover on click and a menu on right click.
 @MainActor
@@ -18,6 +19,7 @@ final class StatusItemController: NSObject {
     private var frameTimer: Timer?
     private var appearanceObservation: NSKeyValueObservation?
     private var observers: [any NSObjectProtocol] = []
+    private var lastIsOnScreen: Bool?
 
     /// Called when the item may have appeared on or disappeared from the screen.
     var onVisibilityChange: () -> Void = {}
@@ -74,6 +76,9 @@ final class StatusItemController: NSObject {
         if let version = updates.availableVersion { description += ". " + L10n.string("updates.available", version) }
         button.setAccessibilityValue(description)
         button.toolTip = "\(AppIdentity.displayName): \(description)"
+        let visible = isOnScreen
+        lastIsOnScreen = visible
+        let shouldAnimate = !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled && visible
         let suffix = isDark ? "-on-dark" : ""
         switch state {
         case .idle: button.image = MenuBarArtwork.image(named: "idle", isTemplate: true)
@@ -83,11 +88,11 @@ final class StatusItemController: NSObject {
         case .muted: button.image = MenuBarArtwork.image(named: "muted\(suffix)", isTemplate: false)
         case .recording:
             button.image = MenuBarArtwork.image(named: "recording\(suffix)", isTemplate: false)
-            if !reduceMotion { startPulse(on: button) }
+            if shouldAnimate { startPulse(on: button) }
         case .detected:
-            renderDetected(on: button)
+            renderDetected(on: button, animate: shouldAnimate)
         case .processing:
-            renderProcessing(on: button)
+            renderProcessing(on: button, animate: shouldAnimate)
         }
     }
 
@@ -99,11 +104,12 @@ final class StatusItemController: NSObject {
         pulse.autoreverses = true
         pulse.repeatCount = .infinity
         pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        pulse.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 20)
         button.layer?.add(pulse, forKey: Self.pulseKey)
     }
 
-    private func renderDetected(on button: NSStatusBarButton) {
-        guard !reduceMotion, case .countdown(_, let deadline) = coordinator.phase else {
+    private func renderDetected(on button: NSStatusBarButton, animate: Bool) {
+        guard animate, case .countdown(_, let deadline) = coordinator.phase else {
             button.image = MenuBarArtwork.image(named: "detected", isTemplate: true)
             return
         }
@@ -115,8 +121,8 @@ final class StatusItemController: NSObject {
         startFrameTimer(interval: 1.0 / 20) { update() }
     }
 
-    private func renderProcessing(on button: NSStatusBarButton) {
-        guard !reduceMotion else {
+    private func renderProcessing(on button: NSStatusBarButton, animate: Bool) {
+        guard animate else {
             button.image = MenuBarArtwork.image(named: "processing", isTemplate: true)
             return
         }
@@ -133,6 +139,7 @@ final class StatusItemController: NSObject {
         let timer = Timer(timeInterval: interval, repeats: true) { _ in
             MainActor.assumeIsolated { tick() }
         }
+        timer.tolerance = interval * 0.2
         RunLoop.main.add(timer, forMode: .common)
         frameTimer = timer
     }
@@ -157,6 +164,9 @@ final class StatusItemController: NSObject {
         observers.append(workspace.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.render() }
         })
+        observers.append(NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.render() }
+        })
         let notifications: [(Notification.Name, AnyObject?)] = [
             (NSWindow.didChangeOcclusionStateNotification, statusItem.button?.window),
             (NSWindow.didChangeScreenNotification, statusItem.button?.window),
@@ -164,7 +174,11 @@ final class StatusItemController: NSObject {
         ]
         for (name, object) in notifications {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.onVisibilityChange() }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.onVisibilityChange()
+                    if self.isOnScreen != self.lastIsOnScreen { self.render() }
+                }
             })
         }
     }

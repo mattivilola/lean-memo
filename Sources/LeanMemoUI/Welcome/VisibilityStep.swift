@@ -12,6 +12,8 @@ struct VisibilityStep: View {
         toggleAutomaticScreenshots: {})
     private static let noBannerActions = BannerActions(skip: {}, recordNow: {}, neverRecord: {}, copyConsentLine: {}, close: {})
     @Environment(\.holdsIllustrationsStill) private var holdsStill
+    @State private var isWindowVisible = false
+    private let powerMonitor = PowerMonitor.shared
     private let t = Strings()
 
     var body: some View {
@@ -44,13 +46,16 @@ struct VisibilityStep: View {
 
     /// The banner counts down from 5 again and again, so that it looks as it does when a call is detected.
     @ViewBuilder private var banner: some View {
-        if holdsStill {
-            bannerPicture(deadline: .now.addingTimeInterval(3.5))
-        } else {
-            TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 5)) { context in
-                bannerPicture(deadline: context.date.addingTimeInterval(5))
+        Group {
+            if holdsStill || !isWindowVisible || powerMonitor.isLowPowerModeEnabled {
+                bannerPicture(deadline: .now.addingTimeInterval(3.5))
+            } else {
+                TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 5)) { context in
+                    bannerPicture(deadline: context.date.addingTimeInterval(5))
+                }
             }
         }
+        .onWindowVisibilityChange { isWindowVisible = $0 }
     }
 
     private func bannerPicture(deadline: Date) -> some View {
