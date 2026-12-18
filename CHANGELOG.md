@@ -5,6 +5,10 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
+## 1.3.4 - 2026-12-18
+
+- **Less work while idle.** To save battery, Lean Memo stops animating hidden recording controls and runs the audio meter only when you’re recording with the controls open. Low Power Mode also cuts back on animations.
+
 ## 1.3.3 - 2026-12-18
 
 - **Browse, copy and save screenshots.** Click a meeting screenshot and use the arrow keys or swipe to browse. Right-click any image or use **Copy Image** (⌘C) or **Save As…** (⌘S). Quick Look is still in the screenshot’s menu.
