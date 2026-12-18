@@ -5,6 +5,8 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
+## 1.3.2 - 2026-12-18
+
 - **Copy Image** stays available when you right-click a meeting screenshot after moving left or right in Quick Look.
 
 ## 1.3.1 - 2026-12-11
