@@ -5,6 +5,8 @@ under **What's New** and is the text of its GitHub release.
 
 ## Unreleased
 
+- **Copy Image** stays available when you right-click a meeting screenshot after moving left or right in Quick Look.
+
 ## 1.3.1 - 2026-12-11
 
 - **Mute your mic from the floating recording controls.** Click the mic beside the timer to mute or unmute your voice in Lean Memo. A red slashed mic shows when you’re muted, and the other people’s audio keeps recording.

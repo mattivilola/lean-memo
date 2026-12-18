@@ -576,6 +576,7 @@
 "screenshots.textOnScreen" = "Näytön teksti";
 "screenshots.open" = "Avaa";
 "screenshots.quickLook" = "Pikakatselu";
+"screenshots.copyImage" = "Kopioi kuva";
 "screenshots.describe" = "Kuvaa";
 "screenshots.describeAgain" = "Kuvaa uudelleen";
 "screenshots.copyDescription" = "Kopioi kuvaus";

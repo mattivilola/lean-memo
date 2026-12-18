@@ -17,6 +17,7 @@ struct ScreenshotsView: View {
     let actions: LibraryActions
     @State private var markedNumber: Int?
     @State private var previewedURL: URL?
+    @State private var previewMenu: ScreenshotPreviewMenu?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let t = Strings()
 
@@ -26,6 +27,7 @@ struct ScreenshotsView: View {
                 symbol: "camera", title: t("screenshots.none.title"), message: t("screenshots.none.message"),
                 buttonTitle: t("screenshots.openRecordingSettings"), button: actions.showRecordingSettings)
         } else {
+            let urls = state.cards.map(\.url)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 12) {
@@ -38,7 +40,11 @@ struct ScreenshotsView: View {
                     }
                     .padding(20)
                 }
-                .quickLookPreview($previewedURL, in: state.cards.map(\.url))
+                .quickLookPreview($previewedURL, in: urls)
+                .onChange(of: previewedURL == nil ? [] : urls, initial: true) { _, previews in
+                    previewMenu = previews.isEmpty ? nil : ScreenshotPreviewMenu(urls: previews, title: t("screenshots.copyImage"))
+                }
+                .onDisappear { previewMenu = nil }
                 .task {
                     // The cards have not been laid out when the tab appears, so the screenshot asked for is scrolled to a moment later.
                     await Task.yield()

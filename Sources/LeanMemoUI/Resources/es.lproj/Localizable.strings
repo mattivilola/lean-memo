@@ -576,6 +576,7 @@
 "screenshots.textOnScreen" = "Texto en pantalla";
 "screenshots.open" = "Abrir";
 "screenshots.quickLook" = "Vista rápida";
+"screenshots.copyImage" = "Copiar imagen";
 "screenshots.describe" = "Describir";
 "screenshots.describeAgain" = "Describir de nuevo";
 "screenshots.copyDescription" = "Copiar descripción";
