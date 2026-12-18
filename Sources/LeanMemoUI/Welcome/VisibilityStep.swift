@@ -49,6 +49,7 @@ struct VisibilityStep: View {
         Group {
             if holdsStill || !isWindowVisible || powerMonitor.isLowPowerModeEnabled {
                 bannerPicture(deadline: .now.addingTimeInterval(3.5))
+                    .environment(\.holdsIllustrationsStill, true)
             } else {
                 TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 5)) { context in
                     bannerPicture(deadline: context.date.addingTimeInterval(5))

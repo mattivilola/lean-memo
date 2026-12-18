@@ -26,12 +26,27 @@ import Testing
         #expect(IndicatorHost.state(for: .paused(capture), isPresented: true) == .paused)
     }
 
-    @Test func meterDriverSupportsPauseAndViewerToggling() {
+    @Test func meterSamplesOnlyWhileRecordingWithAVisibleViewer() {
         let driver = MeterDriver(recorder: RecorderAdapter { _ in })
+        let capture = ActiveCapture(origin: .note, startedAt: .now, isMicMuted: false)
+        driver.setVisible(true, for: .popover)
+        #expect(!driver.isSampling)
+        driver.setPhase(.recording(capture))
+        #expect(driver.isSampling)
         driver.setVisible(true, for: .indicator)
-        driver.setPaused(true)
-        driver.setPaused(false)
+        driver.setVisible(false, for: .popover)
+        #expect(driver.isSampling)
+        driver.setPhase(.paused(capture))
+        #expect(!driver.isSampling)
+        driver.setPhase(.recording(capture))
+        #expect(driver.isSampling)
         driver.setVisible(false, for: .indicator)
+        #expect(!driver.isSampling)
+        driver.setVisible(true, for: .popover)
+        #expect(driver.isSampling)
+        driver.meter.update(elapsed: 12, microphone: 1, system: 1)
+        driver.setPhase(.idle)
+        #expect(!driver.isSampling)
         #expect(driver.meter.elapsed == 0)
     }
 }
